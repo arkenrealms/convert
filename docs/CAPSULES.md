@@ -45,6 +45,7 @@ under "Registers". Licences are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTIC
 | `arken_fmt_exr_v1` | `exr` | `exr` (image) | – | – | `tinyexr-1.0.13-v1`, `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_exr_v1/NOTES.md) |
 | `arken_fmt_fb2_v1` | `fb2` | `fb2` (document) | `fb2` (document) | – | – | [NOTES](../capsule/arken_fmt_fb2_v1/NOTES.md) |
 | `arken_fmt_geo_v1` | `geojson`, `kml`, `gpx` | `geojson`, `kml`, `gpx` (data) | `geojson`, `kml`, `gpx` (data) | – | – | [NOTES](../capsule/arken_fmt_geo_v1/NOTES.md) |
+| `arken_fmt_geo2_v1` | `tcx`, `fit`, `kmz`, `topojson`, `wkt` | `tcx`, `fit`, `kmz`, `topojson`, `wkt` (data) | `tcx`, `wkt` (data) | – | `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_geo2_v1/NOTES.md) |
 | `arken_fmt_gifw_v1` | – | – | *`gif`* (image) | – | – | [NOTES](../capsule/arken_fmt_gifw_v1/NOTES.md) |
 | `arken_fmt_gltf_v1` | `glb`, `gltf` | `glb`, `gltf` (mesh) | `glb`, `gltf` (mesh) | – | – | [NOTES](../capsule/arken_fmt_gltf_v1/NOTES.md) |
 | `arken_fmt_gzip_v1` | `gzip` | `gzip` (archive) | `gzip` (archive) | – | `zlib-1.3.1-v1` | [NOTES](../capsule/arken_fmt_gzip_v1/NOTES.md) |
