@@ -25,7 +25,8 @@ third-party code. Nothing in a notebook is executed, fetched or rendered.
 - Language: `language_info.name`, else `kernelspec.language`, else a known kernel name, else (old
   versions) the first code cell's. A VS Code `languageId`, or the version 3 cell language,
   overrides it for one cell.
-- Of each output the text is used: streams (consecutive pieces of one stream are joined),
+- Of each output the text is used: streams (consecutive pieces of one
+  stream are joined, then cleaned; version 2 pieces stay apart),
   `text/markdown`, else `text/plain`, else `text/latex`; LaTeX also replaces IPython's
   `<IPython.core.display...>` placeholder. Tracebacks, or `name: value` when there is none.
 
@@ -42,6 +43,7 @@ third-party code. Nothing in a notebook is executed, fetched or rendered.
   left alone. A magic that is the only body of a block becomes `pass  # %magic`. A cell magic
   comments its whole cell except `%%time`, `%%timeit`, `%%capture`, `%%prun`, `%%memit` and `%%px`,
   whose body is Python. Cells in another language are commented (counted).
+  Text that would read as another cell marker (`# %%`, or `%% ` in commented text) is kept and counted.
 - **Document**: an own Markdown reader with ATX and setext headings, paragraphs with hard breaks,
   nested lists, fenced and indented code, block quotes, thematic breaks, pipe tables, bold,
   italic, code spans (as text), links (inline, reference, autolink), images (alternative text
@@ -64,7 +66,7 @@ conflicts), `depth_limit` (256 levels), `not_notebook` (no `nbformat`), `unsuppo
 `invalid_options`.
 
 Limits come from the registry: source and output bytes, model bytes (cell and output text; then
-blocks, runs, table cells and copied link targets) and items (cells, outputs and blocks, each).
+blocks, runs, table cells, link definitions and copied link targets) and items (cells, outputs and blocks, each).
 Inside: quote depth 8, list depth 32 (the model shows 9), 1024 table columns, 256 open brackets, and paragraphs above
 256 KiB stay one unformatted run (counted).
 
@@ -93,6 +95,12 @@ punctuation beside emphasis, and numeric character references.
 The test executable covers exact results per variant, every rejection, truncation at every
 prefix, 18000 seeded mutations (all clean under AddressSanitizer and UBSan, as were 5082 truncations and mutations of corpus files), limits at their boundaries, 48 hostile repeated constructs at 200 KB, and the
 registry route of both samples.
+
+Independent review: 180 notebooks from three repositories (171 fully converted; every cell source and
+text output of the 172 that nbformat also reads found in order in the Markdown; all 166 IPython-valid notebooks parse as Python; jupytext
+reads back the same cell types) and 75 hostile inputs (mostly 250 KB) under the sanitizers. It fixed blank stream
+pieces that were dropped, escape sequences split between pieces, needless fence closing after fences in
+list items, unbudgeted link definitions, uncounted cell markers and a report value cut inside a character.
 
 In the assembled server `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass with this capsule;
 `docs/FORMATS.md` must be regenerated when it is merged.
