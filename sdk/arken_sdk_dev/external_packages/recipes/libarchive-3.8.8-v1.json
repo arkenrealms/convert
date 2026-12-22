@@ -324,7 +324,7 @@
     },
     {
       "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_rar5.c",
-      "sha256": "49ab5133d88b932d0836366839a51f8c0b862e7200b1832bc2576c810ea9dea3",
+      "sha256": "df160c3ad26f9536a454d1856519cb5bca109ad8330c4563470361a3feaea148",
       "replacementPath": "libarchive/archive_read_support_format_rar5.c",
       "expectedSourceSha256": "6a5bdb9d5aec936af933b601fa2b68ed268e73d69675998bdcbe2382c2e97b48"
     },

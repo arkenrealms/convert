@@ -24,8 +24,8 @@ void arken_fmt_libarchive_register(registry::Registry& target) {
             "Read only. Stored, MSZIP and LZX folders, data block checksums verified. DOS local times are read as UTC. Quantum "
             "compression, cabinet sets (multi-volume), InstallShield cabinets and names that are not UTF-8 are rejected."},
         {la::Format::lha, "LHA/LZH archive", {"lha", "lzh"}, "application/x-lzh-compressed", "lh0-level1",
-            "Read only. Header levels 0 to 3; methods lh0, lh4 (stored lz4), lh5, lh6, lh7 and directories, header checksums and "
-            "CRC-16 verified. DOS local times are read as UTC. Methods lh1, lh2, lh3, lzs, lz5 and pm*, and names that are not UTF-8, are rejected."},
+            "Read only. Header levels 0 to 3; methods lh0, lz4 (stored), lh5, lh6, lh7 and directories, header checksums and "
+            "CRC-16 verified. DOS local times are read as UTC. Methods lh1 to lh4, lzs, lz5 and pm*, and names that are not UTF-8, are rejected."},
         {la::Format::cpio, "cpio archive", {"cpio"}, "application/x-cpio", "newc-directory-file-symlink",
             "Read only. newc, newc with checksums (verified), odc, old binary (both byte orders) and afio large headers. Hard links become copies; "
             "devices are skipped and counted. A './' prefix, absolute or '..' paths and duplicate paths are rejected."},
