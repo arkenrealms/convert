@@ -88,7 +88,6 @@ public:
                     repeats_ = false;
                     break;
                 case BlockKind::table:
-                    numbering_.reset();
                     table(block.rows);
                     break;
                 default: throw Stop{Error::invalid_document};
@@ -126,6 +125,14 @@ private:
         std::int64_t y = 0, height = 0;
         std::vector<std::int64_t> columns;
     };
+    // Headings at the end of a slide and the state before them: they move on with the text they head.
+    struct Held {
+        std::vector<Rich> headings;
+        std::size_t segments = 0, xml = 0, relationships = 0;
+        std::int64_t height = 0, used = 0;
+        std::uint64_t replaced = 0;
+        std::map<std::string, std::size_t, std::less<>> links;
+    };
 
     // ---- Slides ----
     void openSlide(bool continued) {
@@ -133,6 +140,8 @@ private:
         open_ = true;
         used_ = 0;
         segments_.clear();
+        held_ = {};
+        onlyHeadings_ = true;
         links_.clear();
         relationships_ = "<Relationship Id=\"rId1\" Type=\"" + std::string(officeRelationship) + "slideLayout\" Target=\"../slideLayouts/slideLayout2.xml\"/>";
         starts_.fill(0);
@@ -144,8 +153,38 @@ private:
     // Opens the slide that body content needs, if none is open.
     void ensure() { if (!open_) openSlide(false); }
     void overflow() {
+        const auto held = std::move(held_);
+        if (!held.headings.empty()) {
+            segments_.resize(held.segments);
+            segments_.back().xml.resize(held.xml);
+            segments_.back().height = held.height;
+            used_ = held.used;
+            relationships_.resize(held.relationships);
+            links_ = held.links;
+            report_.charactersReplaced = held.replaced;
+        }
         finishSlide();
         openSlide(true);
+        for (const auto& heading : held.headings) flow(heading, Style{Kind::heading});
+    }
+    // Called before a heading is written whole.
+    void hold(const Rich& heading) {
+        if (onlyHeadings_) return; // Already at the top of its slide.
+        if (held_.headings.empty())
+            held_ = {{}, segments_.size(), segments_.back().xml.size(), relationships_.size(), segments_.back().height, used_, report_.charactersReplaced, links_};
+        held_.headings.push_back(heading);
+    }
+    void content() {
+        onlyHeadings_ = false;
+        held_ = {};
+    }
+    // No text needs more lines than all slides hold, so longer ones fail before their lines are stored.
+    std::vector<Line> wrap(const Rich& source, const Measure& measure) const {
+        constexpr std::size_t slideLines = 40; // Above any slide's: 388.8 pt of 8 pt text.
+        const auto most = static_cast<std::size_t>(limits_.maximumSlides) * slideLines;
+        auto lines = Wrap(source, measure, most);
+        if (lines.size() > most) throw Stop{Error::slide_limit};
+        return lines;
     }
     void finishSlide() {
         if (!open_) return;
@@ -295,7 +334,7 @@ private:
             if (!span->link.empty()) children += "<a:hlinkClick r:id=\"" + relationshipFor(span->link) + "\"/>";
             properties += children.empty() ? "/>" : ">" + children + "</a:rPr>";
             while (from < to) {
-                const auto line = std::min(source.text.find('\n', from), to);
+                const auto line = std::min(std::string_view(source.text).substr(0, to).find('\n', from), to);
                 if (line > from) {
                     out += "<a:r>" + properties + "<a:t>";
                     text(out, std::string_view(source.text).substr(from, line - from));
@@ -306,14 +345,14 @@ private:
             }
         }
     }
-    static std::string direction(const Rich& source) { return RightToLeft(source.text) ? " algn=\"r\" rtl=\"1\"" : std::string(); }
+    static std::string direction(bool rightToLeft) { return rightToLeft ? " algn=\"r\" rtl=\"1\"" : std::string(); }
     // A title or subtitle, in the largest listed size that is estimated to fit its box.
     std::string titleParagraph(const Rich& title, const Box& box, std::int64_t preferred) {
         std::int64_t size = preferred;
         for (const std::int64_t candidate : {4400, 3600, 3200, 2800, 2400, 2000, 1600, 1400, 1200, 1000}) {
             if (candidate > preferred) continue;
             size = candidate;
-            const auto lines = Wrap(title, {box.width - 2 * insetX, size, false, false});
+            const auto lines = wrap(title, {box.width - 2 * insetX, size, false, false});
             if (static_cast<std::int64_t>(lines.size()) * LineHeight(size) * 9 / 10 <= box.height - 2 * insetY) break;
         }
         std::string out = "<a:p>";
@@ -343,29 +382,33 @@ private:
         const std::int64_t size = code ? 1400 : bodySizes[style.level];
         const std::int64_t left = list ? levelIndent * static_cast<std::int64_t>(style.level + 1) : style.kind == Kind::quote ? levelIndent : 0;
         const std::int64_t right = style.kind == Kind::quote ? levelIndent : 0;
-        const auto lines = Wrap(source, {geometry_.body.width - 2 * insetX - left - right, size, code, false});
+        const auto lines = wrap(source, {geometry_.body.width - 2 * insetX - left - right, size, code, false});
         const auto lineHeight = LineHeight(size);
         const auto room = [&] { return (capacity() - used_ - textInset() - paragraphGap) / lineHeight; };
         const auto fresh = (capacity() - 2 * insetY - paragraphGap) / lineHeight;
         const std::int64_t keep = style.kind == Kind::heading ? 2 : 0; // Never leave a heading at the foot of a slide.
+        const bool rtl = RightToLeft(source.text);
         std::size_t at = 0;
         for (;;) {
             const auto rest = static_cast<std::int64_t>(lines.size() - at);
             const auto free = room();
-            if (rest + keep <= free || (rest <= free && (segments_.empty() || rest + keep > fresh))) {
-                paragraph(source, style, lines[at].begin, source.text.size(), rest, at > 0, left, right, code ? size : 0);
+            if (rest + keep <= free || (rest <= free && (segments_.empty() || onlyHeadings_ || rest + keep > fresh))) {
+                if (style.kind != Kind::heading) content();
+                else if (at == 0) hold(source);
+                paragraph(source, style, lines[at].begin, source.text.size(), rest, at > 0, left, right, code ? size : 0, rtl);
                 return;
             }
-            if (!segments_.empty() && (rest + keep <= fresh || free < 3)) { overflow(); continue; }
+            if (!segments_.empty() && ((rest + keep <= fresh && !onlyHeadings_) || free < 3)) { overflow(); continue; }
             const auto take = std::max<std::int64_t>(free, 1);
             ++report_.paragraphsSplit;
-            paragraph(source, style, lines[at].begin, lines[at + static_cast<std::size_t>(take) - 1].end, take, at > 0, left, right, code ? size : 0);
+            content();
+            paragraph(source, style, lines[at].begin, lines[at + static_cast<std::size_t>(take) - 1].end, take, at > 0, left, right, code ? size : 0, rtl);
             at += static_cast<std::size_t>(take);
             overflow();
         }
     }
     void paragraph(const Rich& source, const Style& style, std::size_t begin, std::size_t end, std::int64_t lines, bool rest,
-                   std::int64_t left, std::int64_t right, std::int64_t size) {
+                   std::int64_t left, std::int64_t right, std::int64_t size, bool rtl) {
         if (segments_.empty() || segments_.back().table) {
             Segment segment;
             segment.y = used_;
@@ -380,7 +423,7 @@ private:
         const bool list = style.kind == Kind::bullet || style.kind == Kind::ordered;
         if (list && !rest) {
             if (style.level) out += " lvl=\"" + std::to_string(style.level) + "\"";
-            out += direction(source);
+            out += direction(rtl);
             if (style.kind == Kind::bullet) {
                 out += box ? "><a:buFont typeface=\"Arial\"/><a:buChar char=\"\xe2\x80\xa2\"/></a:pPr>" : "/>";
                 std::fill(starts_.begin() + static_cast<std::ptrdiff_t>(style.level), starts_.end(), 0u);
@@ -396,7 +439,7 @@ private:
         } else {
             if (!list) starts_.fill(0);
             out += " marL=\"" + N(left) + "\"" + (right ? " marR=\"" + N(right) + "\"" : std::string()) + (style.level ? " lvl=\"" + std::to_string(style.level) + "\"" : std::string())
-                + " indent=\"0\"" + (style.kind == Kind::code ? std::string() : direction(source)) + "><a:buNone/></a:pPr>";
+                + " indent=\"0\"" + (style.kind == Kind::code ? std::string() : direction(rtl)) + "><a:buNone/></a:pPr>";
         }
         runs(out, source, begin, end, size, style.kind == Kind::code);
         out += "</a:p>";
@@ -406,7 +449,7 @@ private:
     }
 
     // ---- Tables ----
-    struct CellText { Rich text; std::vector<Line> lines; };
+    struct CellText { Rich text; std::vector<Line> lines; bool rightToLeft = false; };
     struct RowText { std::vector<CellText> cells; std::size_t lines = 1; };
     struct Grid { std::vector<std::int64_t> widths; std::int64_t size = 1400, inset = insetX, gap = insetY; };
     static constexpr std::int64_t shapeGap = 91440;
@@ -424,6 +467,7 @@ private:
                 for (const auto& run : cell) text = text || run.text.find_first_not_of(" \t\n\r") != std::string::npos || !run.link.empty();
         if (!text) { ++report_.emptyBlocksSkipped; return; }
         ++report_.tables;
+        numbering_.reset(); // Like other blocks, only a table that is shown ends a list.
         report_.tableCellsPadded += rows.size() * columns - cells;
         for (std::size_t first = 0; first < columns; first += maximumColumns) {
             if (first) ++report_.tablePartsAdded;
@@ -436,7 +480,8 @@ private:
         for (std::size_t i = 0; i < grid.widths.size() && first + i < row.size(); ++i) {
             auto& cell = out.cells[i];
             cell.text = Flatten(row[first + i], Shape::rich, report_);
-            cell.lines = Wrap(cell.text, {grid.widths[i] - 2 * grid.inset, grid.size, false, header});
+            cell.rightToLeft = RightToLeft(cell.text.text);
+            cell.lines = wrap(cell.text, {grid.widths[i] - 2 * grid.inset, grid.size, false, header});
             out.lines = std::max(out.lines, cell.lines.size());
         }
         return out;
@@ -467,6 +512,7 @@ private:
         ensure();
         bool started = false;
         const auto start = [&](bool withHeader) {
+            content();
             Segment segment;
             segment.table = true;
             segment.header = withHeader;
@@ -482,7 +528,7 @@ private:
             segment.xml += "<a:tr h=\"" + N(height) + "\">";
             for (const auto& cell : row.cells) {
                 segment.xml += "<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p>";
-                const auto align = direction(cell.text);
+                const auto align = direction(cell.rightToLeft);
                 if (!align.empty()) segment.xml += "<a:pPr" + align + "/>";
                 if (from < cell.lines.size()) {
                     const auto last = std::min(cell.lines.size(), from + lines) - 1;
@@ -511,10 +557,13 @@ private:
             const auto body = r ? measure(rows[r], first, grid, false) : RowText{};
             const auto& row = r ? body : header;
             if (!r) {
-                // Keep the header with the first data row (or its first lines).
+                // Keep the header with the first data row (or the first lines of one taller than a slide).
                 auto wanted = heightOf(header.lines);
-                if (repeat) wanted += heightOf(std::min<std::size_t>(measuredLines(rows[1], first, grid), 3));
-                if (!segments_.empty() && capacity() - used_ - shapeGap < wanted) overflow();
+                if (repeat) {
+                    const auto lines = measuredLines(rows[1], first, grid);
+                    wanted += heightOf(static_cast<std::int64_t>(lines) <= fresh(true) ? lines : 3);
+                }
+                if (!segments_.empty() && !onlyHeadings_ && capacity() - used_ - shapeGap < wanted) overflow();
             }
             const bool again = repeat && r > 0;
             std::size_t at = 0;
@@ -527,7 +576,9 @@ private:
                     break;
                 }
                 // Nothing but a repeated header on this slide: moving on would not help.
-                const bool bare = used_ <= (again ? heightOf(header.lines) : 0);
+                // Neither would leaving the section's heading or the header row behind on their own.
+                const bool leading = room >= 3 && ((!started && onlyHeadings_) || (again && r == 1 && at == 0));
+                const bool bare = leading || used_ <= (again ? heightOf(header.lines) : 0);
                 if (!bare && (rest <= fresh(again) || room < 3)) {
                     if (started) resume(again);
                     else overflow();
@@ -568,6 +619,8 @@ private:
     Rich base_;            // Title of the current section.
     bool repeats_ = false; // The next opened slide repeats the title slide's title.
     bool open_ = false, continued_ = false;
+    bool onlyHeadings_ = true; // The open slide's body holds no other text and no table.
+    Held held_;
     std::int64_t used_ = 0;
     std::vector<Segment> segments_;
     std::map<std::string, std::size_t, std::less<>> links_;
