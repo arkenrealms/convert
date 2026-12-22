@@ -314,6 +314,19 @@ void Writing() {
     Check(pnm::Encode(Image{}, Format::ppm).error == Error::invalid_image, "empty image accepted");
 }
 void LimitBoundaries() {
+    // A later picture beyond a limit fails the file instead of being reported as trailing bytes.
+    pnm::Limits later;
+    later.maximumDimension = 4;
+    later.maximumPixels = 8;
+    later.maximumHeaderBytes = 32;
+    const auto second = [&](const std::string& next) { return Read("P5 1 1 255 A" + next, Format::pnm, later); };
+    Check(second("P5 4 2 255 ABCDEFGH").details.frames == 2, "later picture at the limits");
+    Check(second("P5 5 1 255 ABCDE").error == Error::dimension_limit, "later picture too wide");
+    Check(second("P5 3 3 255 ABCDEFGHI").error == Error::pixel_limit, "later picture with too many pixels");
+    Check(second("P5 #" + std::string(40, 'x') + "\n1 1 255 A").error == Error::header_limit, "later picture with a long header");
+    const auto stray = second("P5 x y");
+    Check(stray && stray.details.frames == 1 && stray.details.trailingBytes == 6, "stray bytes after the picture");
+
     const auto text = "P6\n3 2\n255\nabcdefghijklmnopqr"s;
     pnm::Limits limits;
     limits.maximumSourceBytes = text.size();

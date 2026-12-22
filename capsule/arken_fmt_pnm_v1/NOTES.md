@@ -27,8 +27,8 @@ The Netpbm family, model kind `image`, family `image`. No third-party code.
   delimits the raster, and a comment line after the last field. They apply when they alone fit the file
   size exactly (or, for the second, when no other delimiter follows); `header_end_inferred` reports it.
 - **Several pictures** in a binary file or PAM: the first is converted; `frameCount`, `frames` and
-  `frames_dropped` tell the rest. The extents of the later pictures are checked: a truncated one fails
-  the file. Other bytes after the last picture are `trailing_bytes_ignored`.
+  `frames_dropped` tell the rest. The extents of the later pictures are checked: a truncated one, or
+  one beyond the limits below, fails the file. Other bytes after the last picture are `trailing_bytes_ignored`.
 - **PAM**: header lines in any order, blank and comment lines, CRLF, spaces around values. Tuple types
   BLACKANDWHITE, GRAYSCALE, RGB and their `_ALPHA` forms; the depth must match. Without TUPLTYPE it is
   assumed from DEPTH 1-4 (`tuple_type_assumed`). Alpha is straight, as in the model.
