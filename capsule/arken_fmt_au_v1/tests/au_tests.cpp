@@ -149,6 +149,22 @@ void Registry() {
     bool reported = false;
     for (const auto& [name, value] : converted.report) reported = reported || (name == "float_source" && value == "true");
     Check(reported, "float source not reported");
+    // Bytes after the declared data are counted; a never-patched zero size is not an empty file.
+    const auto entry = [](const registry::Report& report, std::string_view wanted) {
+        for (const auto& [name, value] : report) if (name == wanted) return value;
+        return std::string();
+    };
+    auto extended = File(3, 1, {0x12, 0x34, 0x56, 0x78, 0x01, 0x02, 0x03});
+    extended[11] = std::byte{4};
+    auto counted = formats.convert("au", "au", extended);
+    Check(bool(counted) && counted.bytes.size() == 28 && entry(counted.report, "trailing_bytes_dropped") == "3", "trailing bytes not reported");
+    extended[11] = std::byte{0};
+    Check(formats.convert("au", "au", extended).failure->code == "unfinalized_header", "zero data size lost the audio silently");
+    Check(bool(formats.convert("au", "au", File(3, 1, {}))), "empty AU rejected");
+    extended.pop_back();
+    extended[8] = extended[9] = extended[10] = extended[11] = std::byte{0xff};
+    counted = formats.convert("au", "au", extended);
+    Check(bool(counted) && counted.bytes.size() == 30 && entry(counted.report, "unknown_length_header") == "true", "unknown length not reported");
     options.set("float_bit_depth", "12");
     Check(formats.convert("au", "au", real, options).failure->code == "invalid_options", "bad float_bit_depth accepted");
 }

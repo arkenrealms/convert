@@ -262,6 +262,9 @@ DecodeResult DecodeWave(Bytes b, Frame frame, const DecodeOptions& options, cons
     }
     if (!haveFormat) return Fail("invalid_layout", "The file has no format chunk.");
     if (!haveData) return Fail("invalid_layout", "The file has no audio data chunk.");
+    // Header sizes written before the audio and never patched: do not call that an empty file.
+    if (data.empty() && trailing != 0)
+        return Fail("unfinalized_header", "The recording was never finalised: its data size is zero.");
     // Streamed writers can be cut inside a sample frame; a finalised header cannot.
     if (streamed && layout.width != 0) {
         const std::size_t rest = data.size() % (std::size_t(layout.width) * layout.channels);

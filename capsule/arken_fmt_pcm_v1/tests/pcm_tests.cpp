@@ -498,6 +498,18 @@ void WaveContainers() {
     Rejects(pcm::DecodeW64(bad), "truncated", "absurd W64 chunk size");
 }
 
+// Recorders write their header first and patch the sizes at the end. When that never
+// happened the audio is still there, so an empty result would lose it.
+void Unfinalized() {
+    const auto four = Floats({0.5, -0.5, 0.25, 1.0}, 4, false);
+    auto wav = Wav(3, 1, 32, 4, four);
+    Patch(wav, 4, 36, 4);
+    Patch(wav, 40, 0, 4);
+    Rejects(pcm::DecodeWavVariant(wav), "unfinalized_header", "zero data size");
+    Check(bool(pcm::DecodeWavVariant(Wav(3, 1, 32, 4, {}))), "empty float WAV rejected");
+    Rejects(pcm::DecodeAiffVariant(Aifc("fl32", 1, 32, 0, four)), "unfinalized_header", "zero frame count");
+    Check(bool(pcm::DecodeAiffVariant(Aifc("fl32", 1, 32, 0, {}))), "empty float AIFF rejected");
+}
 void AiffAndCaf() {
     // Integer AIFF belongs to the built-in decoder unless its rate is fractional.
     Out words;
@@ -527,6 +539,10 @@ void AiffAndCaf() {
     Check(bool(decoded) && decoded.audio.frames == 100 && Entry(decoded.report, "padding_frames_trimmed") == "28", "ima4 frame count");
     Rejects(pcm::DecodeAiffVariant(Aifc("ima4", 1, 16, 2, File(67))), "partial_frame", "ima4 partial packet");
     Rejects(pcm::DecodeAiffVariant(Aifc("ima4", 1, 16, 1, File(68))), "invalid_header", "ima4 packet count");
+    // libsndfile's stereo files declare packets / channels.
+    decoded = pcm::DecodeAiffVariant(Aifc("ima4", 2, 16, 2, File(272)));
+    Check(bool(decoded) && decoded.audio.frames == 256 && Entry(decoded.report, "declared_frames_ignored") == "2", "libsndfile stereo ima4");
+    Rejects(pcm::DecodeAiffVariant(Aifc("ima4", 2, 16, 1, File(272))), "invalid_header", "stereo ima4 packet count");
 
     decoded = pcm::DecodeCaf(Caf("lpcm", 0, 2, 1, 1, 16, words.bytes));
     Check(bool(decoded) && decoded.audio.samples == std::vector<std::int32_t>{1, -1} && pcm::SniffCaf(Caf("lpcm", 0, 2, 1, 1, 16, words.bytes)), "big-endian CAF");
@@ -737,6 +753,7 @@ int main(int argc, char** argv) {
         Adpcm();
         RoundTrips();
         WaveContainers();
+        Unfinalized();
         AiffAndCaf();
         Mutations();
         Registry();

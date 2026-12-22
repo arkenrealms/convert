@@ -10,7 +10,7 @@ inline constexpr std::string_view revision = "arken-fmt-au-v1-r2";
 enum class Error : std::uint32_t {
     none, source_limit, truncated, wrong_magic, invalid_header, unsupported_encoding,
     channel_limit, sample_rate_limit, sample_limit, unsupported_bit_depth, invalid_audio, output_limit,
-    invalid_option
+    invalid_option, unfinalized_header
 };
 struct Limits {
     std::uint64_t maximumSourceBytes = 256ull * 1024 * 1024;
@@ -26,6 +26,8 @@ struct DecodeResult {
     arken::audio::v1::Audio audio;
     std::uint32_t annotationBytes = 0; // header annotation skipped, never carried
     std::uint32_t encoding = 0;        // the header's encoding number
+    std::uint64_t trailingBytes = 0;   // bytes after the declared audio data, never carried
+    bool unknownLength = false;        // the header held 0xffffffff: the data ran to the end of the file
     // IEEE float sources only: values beyond +-1.0 and NaN samples (see samples.hpp).
     bool floatSource = false;
     std::uint64_t clippedSamples = 0, nanSamples = 0;

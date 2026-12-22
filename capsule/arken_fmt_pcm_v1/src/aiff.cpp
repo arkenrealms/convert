@@ -123,6 +123,8 @@ DecodeResult DecodeAiffVariant(Bytes b, const DecodeOptions& options, const Limi
     }
     if (!haveCommon) return Fail("invalid_layout", "The file has no common chunk.");
     if (!haveSound && common.frames != 0) return Fail("invalid_layout", "The file has no sound data chunk.");
+    if (common.frames == 0 && (!sound.empty() || trailing != 0))
+        return Fail("unfinalized_header", "The recording was never finalised: its frame count is zero.");
     auto& layout = common.layout;
     registry::Report report;
     if (common.rounded) report.push_back({"sample_rate_rounded", "true"});
@@ -134,7 +136,10 @@ DecodeResult DecodeAiffVariant(Bytes b, const DecodeOptions& options, const Limi
             if (common.frames > packets * imaQtPacketFrames) return Truncated();
             layout.declaredFrames = common.frames;
         } else if (common.frames < packets) {
-            return Fail("invalid_header", "The AIFF frame count does not match its sound data.");
+            // libsndfile divides the packet count by the channel count once too often; the sound
+            // chunk is whole, so keep all of it (reported as declared_frames_ignored).
+            if (std::uint64_t(common.frames) * layout.channels == packets) layout.declaredFrames = common.frames;
+            else return Fail("invalid_header", "The AIFF frame count does not match its sound data.");
         }
     } else {
         const std::uint64_t needed = std::uint64_t(common.frames) * layout.channels * layout.width;

@@ -7,7 +7,8 @@ Sun/NeXT audio (`.au`, `.snd`), media type `audio/basic`, model kind `audio`.
 - Read: linear PCM encodings 2 (8-bit), 3 (16-bit), 4 (24-bit), 5 (32-bit); G.711 mu-law (1)
   and A-law (27) expanded to 16-bit; IEEE float (6) and double (7); any sample rate; up to 8
   channels; data size `0xffffffff` (unknown) reads to the end of the file. The header annotation
-  is skipped and its size reported.
+  is skipped and its size reported. Bytes after the declared data are counted
+  (`trailing_bytes_dropped`); a zero data size with audio after it is `unfinalized_header`.
 - Float policy (shared with `arken_fmt_pcm_v1/samples.hpp`, header-only): option
   `float_bit_depth` 16|24|32, default 24; +-1.0 is full scale, nearest rounding, values beyond
   are clipped and counted (`clipped_samples`), NaN becomes 0 (`nan_samples`), and
