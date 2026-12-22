@@ -1,0 +1,23 @@
+{
+  "key": "arken_fmt_exr_v1",
+  "name": "Arken Format: OpenEXR image",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only OpenEXR decode (scanline and tiled, single and multipart flat images; NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A) with an explicit tone curve into the canonical RGBA8 image model, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "tinyexr-1.0.13-v1",
+      "scope": "private",
+      "components": ["decoder"],
+      "reason": "Pinned BSD-3-Clause tinyexr chunk codecs (RLE, PIZ Huffman table and wavelet, B44 blocks, half conversion); its file parser and API are never called."
+    },
+    {
+      "recipe": "stb-image-2.30-v1",
+      "scope": "private",
+      "components": ["image"],
+      "reason": "Pinned memory-only inflater for the ZIP, ZIPS and PXR24 chunk compressions."
+    }
+  ]
+}
