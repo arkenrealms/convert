@@ -155,7 +155,8 @@ Date ReadDate(const Value& source, Tally& tally) {
                 if (bad || count == 0) continue;
                 if (n[1] >= 13 && n[1] <= 16) n[1] += 8;
                 const bool month = (n[1] >= 0 && n[1] <= 12) || (n[1] >= 21 && n[1] <= 24);
-                if (n[0] < -999999 || n[0] > 999999 || !month || n[2] < 0 || n[2] > 31 || (n[2] && (n[1] > 12 || (n[1] && !ValidDay(static_cast<int>(n[1]), static_cast<int>(n[2])))))) {
+                if (n[0] == 0 && !date.parts.empty()) n[1] = n[2] = 0; // an open range
+                if ((n[0] == 0 && date.parts.empty()) || n[0] < -999999 || n[0] > 999999 || !month || n[2] < 0 || n[2] > 31 || (n[2] && (n[1] > 12 || (n[1] && !ValidDay(static_cast<int>(n[1]), static_cast<int>(n[2])))))) {
                     bad = true; // an impossible date stays readable as text
                     for (std::size_t i = 0; i < count; ++i) date.literal += (date.literal.empty() ? "" : "-") + std::to_string(n[i]);
                     tally.add("impossible_dates_kept_as_text");

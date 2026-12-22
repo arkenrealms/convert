@@ -50,7 +50,9 @@ std::optional<DatePart> IsoPart(std::string_view s, bool& circa) {
         s.remove_prefix(dash + 1);
     }
     if (!Number(fields[0], negative ? 1 : 3, 6, part.year)) return std::nullopt;
-    if (negative) part.year = -part.year;
+    // EDTF counts a year 0 (1 BC); CSL does not.
+    if (negative) part.year = -part.year - 1;
+    else if (part.year == 0) part.year = -1;
     part.hasYear = true;
     if (count > 1 && (!Number(fields[1], 1, 2, part.month) || !ValidMonth(part.month))) return std::nullopt;
     if (count > 2 && (!Number(fields[2], 1, 2, part.day) || !ValidDay(part.month, part.day))) return std::nullopt;
@@ -66,7 +68,12 @@ std::optional<Date> ParseIsoDate(std::string_view s) {
     if (!first) return std::nullopt;
     date.parts.push_back(*first);
     if (slash != std::string_view::npos) {
-        const auto second = IsoPart(s.substr(slash + 1), date.circa);
+        const auto end = s.substr(slash + 1);
+        if (end.empty() || end == "..") { // open range
+            date.parts.push_back(DatePart{0, 0, 0, true});
+            return date;
+        }
+        const auto second = IsoPart(end, date.circa);
         if (!second) return std::nullopt;
         date.parts.push_back(*second);
     }
@@ -76,6 +83,7 @@ std::optional<Date> ParseLooseDate(std::string_view s) {
     s = Trim(s);
     if (s.empty() || s.size() > 200) return std::nullopt;
     if (auto iso = ParseIsoDate(s)) return iso;
+    if (s.front() == '-') return std::nullopt;
     DatePart ends[2];
     std::size_t current = 0;
     int pendingDay = 0; // "19 April"
@@ -214,8 +222,12 @@ std::string FormatIsoDate(const Date& date) {
     for (const auto& part : date.parts) {
         char buffer[48];
         if (!out.empty()) out += '/';
-        const int year = part.year < 0 ? -part.year : part.year;
-        std::snprintf(buffer, sizeof buffer, "%s%04d", part.year < 0 ? "-" : "", year);
+        if (part.year == 0 && !out.empty()) {
+            out += "..";
+            continue;
+        }
+        const int year = part.year < 0 ? -part.year - 1 : part.year;
+        std::snprintf(buffer, sizeof buffer, "%s%04d", part.year < -1 ? "-" : "", year);
         out += buffer;
         if (part.month) {
             std::snprintf(buffer, sizeof buffer, "-%02d", part.month);
@@ -225,8 +237,8 @@ std::string FormatIsoDate(const Date& date) {
             std::snprintf(buffer, sizeof buffer, "-%02d", part.day);
             out += buffer;
         }
+        if (date.circa && &part == &date.parts.front()) out += '~';
     }
-    if (date.circa) out += '~';
     return out;
 }
 } // namespace arken::fmt::biblio::detail

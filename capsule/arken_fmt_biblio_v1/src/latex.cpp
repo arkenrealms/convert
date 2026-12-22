@@ -36,6 +36,8 @@ char32_t AccentMark(std::string_view command) {
             if (a.symbol == command.front()) return a.mark;
     if (command == "textcommabelow") return 0x326;
     if (command == "horn") return 0x31b;
+    if (command == "ocirc") return 0x30a; // MathSciNet names
+    if (command == "polhk") return 0x328;
     return command == "t" ? 0x361 : 0;
 }
 struct Symbol {
@@ -52,7 +54,7 @@ constexpr Symbol symbols[] = {
     {"guilsinglleft", "‹"}, {"guilsinglright", "›"}, {"textexclamdown", "¡"}, {"textquestiondown", "¿"},
     {"ldots", "…"}, {"dots", "…"}, {"textellipsis", "…"}, {"textbackslash", "\\"}, {"textasciitilde", "~"}, {"textasciicircum", "^"}, {"textasciigrave", "`"},
     {"textbraceleft", "{"}, {"textbraceright", "}"}, {"lbrace", "{"}, {"rbrace", "}"}, {"textless", "<"}, {"textgreater", ">"}, {"textbar", "|"},
-    {"textunderscore", "_"}, {"textdollar", "$"}, {"textquotedbl", "\""}, {"textquotesingle", "'"}, {"textpercent", "%"}, {"textampersand", "&"}, {"slash", "/"},
+    {"textunderscore", "_"}, {"textdollar", "$"}, {"textquotedbl", "\""}, {"textquotesingle", "'"}, {"textpercent", "%"}, {"textampersand", "&"}, {"slash", "/"}, {"hyphen", "-"}, {"textasciimacron", "¯"}, {"textasciidieresis", "¨"}, {"textasciiacute", "´"}, {"textasciicedilla", "¸"}, {"cprime", "ʹ"}, {"textprime", "′"},
     {"textregistered", "®"}, {"texttrademark", "™"}, {"textcopyright", "©"}, {"copyright", "©"}, {"pounds", "£"}, {"textsterling", "£"},
     {"texteuro", "€"}, {"euro", "€"}, {"EUR", "€"}, {"textyen", "¥"}, {"textcent", "¢"}, {"S", "§"}, {"textsection", "§"}, {"P", "¶"}, {"textparagraph", "¶"},
     {"dag", "†"}, {"textdagger", "†"}, {"ddag", "‡"}, {"textdaggerdbl", "‡"}, {"textbullet", "•"}, {"textperiodcentered", "·"}, {"textdegree", "°"}, {"degree", "°"},
@@ -254,13 +256,19 @@ private:
         while (at_ < s_.size() && IsAlpha(s_[at_])) ++at_;
         const auto name = s_.substr(start, at_ - start);
         const auto afterName = at_;
+        if (at_ < s_.size() && s_[at_] == '*') ++at_; // starred form
         while (at_ < s_.size() && IsSpace(s_[at_])) ++at_;
-        if (name.size() == 1 || name == "textcommabelow" || name == "horn")
+        if (name.size() == 1 || name == "textcommabelow" || name == "horn" || name == "ocirc" || name == "polhk")
             if (const auto mark = AccentMark(name)) {
                 accent(mark, depth);
                 return;
             }
-        if (const auto* symbol = FindSymbol(name)) {
+        const auto* symbol = FindSymbol(name);
+        if (!symbol && name.starts_with("text")) { // \texttimes, \textalpha
+            symbol = FindSymbol(name.substr(4));
+            if (symbol && !symbol->math) symbol = nullptr;
+        }
+        if (symbol) {
             out_ += symbol->text;
             return;
         }
@@ -278,7 +286,7 @@ private:
                 out_ += style.close;
                 return;
             }
-        if (name == "href" || name == "textcolor" || name == "foreignlanguage" || name == "noopsort" || name == "SortNoop" || name == "singleletter" || name == "hspace" || name == "vspace") {
+        if (name == "href" || name == "textcolor" || name == "foreignlanguage" || name == "noopsort" || name == "SortNoop" || name == "singleletter" || name == "phantom" || name == "vphantom" || name == "hphantom" || name == "hspace" || name == "vspace") {
             const auto mark = out_.size();
             argument(depth); // address, colour, sort key: not text
             const std::string first = out_.substr(mark);
@@ -286,6 +294,15 @@ private:
             if (name == "href" || name == "textcolor" || name == "foreignlanguage") argument(depth);
             if (name == "href" && out_.compare(mark, std::string::npos, first) != 0) out_ += " (" + first + ")";
             else if (name != "href") context_.tally.add("tex_hidden_arguments_dropped");
+            return;
+        }
+        if (name == "symbol" || name == "discretionary") {
+            const auto mark = out_.size();
+            for (int i = 0; i < (name == "symbol" ? 1 : 3) && at_ < s_.size() && s_[at_] == '{'; ++i) argument(depth);
+            const auto code = out_.substr(mark);
+            out_.resize(mark);
+            if (name == "symbol" && (code.size() == 2 || code.size() == 3) && std::all_of(code.begin(), code.end(), IsDigit) && std::stoi(code) >= 32 && std::stoi(code) < 127)
+                out_ += static_cast<char>(std::stoi(code));
             return;
         }
         if (name == "ensuremath") {
@@ -460,7 +477,7 @@ bool EncodeCharacter(std::string& out, char32_t c, bool dotless, int depth = 0) 
     else if (parts.base < 0x80) base = static_cast<char>(parts.base);
     else if (!EncodeCharacter(base, parts.base, dotless, depth + 1)) return false;
     out.append("{\\").append(command);
-    if (IsAlpha(command.front()) || base.size() > 1) out.append("{").append(base).append("}");
+    if (IsAlpha(command.front()) || (base.size() > 1 && base.front() != '\\')) out.append("{").append(base).append("}");
     else out += base;
     out += '}';
     return true;
@@ -502,7 +519,7 @@ std::string DecodeTex(Context& context, std::string_view text, bool keepCase, bo
     context.text(text.size()); // the decoded copy is charged again when it is stored
     Decoder decoder(context, text, keepCase, plainSpaces);
     auto out = decoder.run();
-    context.tally.add("case_protection_dropped", decoder.caseGroups);
+    if (!plainSpaces) context.tally.add("case_protection_dropped", decoder.caseGroups); // in names the braces only group
     return out;
 }
 std::string DecodeTexVerbatim(std::string_view text) {
@@ -580,6 +597,7 @@ void EncodeTex(Context& context, std::string& out, std::string_view text, const 
         return it->second != std::string_view::npos && it->second > at;
     };
     while (at < text.size()) {
+        CheckOutput(context, out.size());
         const char c = text[at];
         const auto rest = text.substr(at);
         if (c == '<') {
