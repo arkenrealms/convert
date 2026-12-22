@@ -51,10 +51,33 @@ def collations(db):
         db.create_collation(name, lambda a, b: (a > b) - (a < b))
 
 
+def unchecked(path):
+    """Turns the tree of table t (root page 2) into 17 levels that each point 40 times or more at the next."""
+    with open(path, "rb") as file:
+        data = bytearray(file.read())
+    page = lambda number: slice((number - 1) * 512, number * 512)
+    root = bytes(data[page(2)])
+    assert root[0] == 5
+    cells = struct.unpack(">H", root[3:5])[0]
+    assert cells >= 40
+    leaves = [i for i in range(3, len(data) // 512 + 1) if data[(i - 1) * 512] == 13]
+    chain = [2] + leaves[:17]
+    for number, target in zip(chain, chain[1:]):
+        level = bytearray(root)
+        for i in range(cells):
+            at = struct.unpack(">H", root[12 + 2 * i:14 + 2 * i])[0]
+            level[at:at + 4] = struct.pack(">I", target)
+        level[8:12] = struct.pack(">I", target)
+        data[page(number)] = level
+    with open(path, "wb") as file:
+        file.write(data)
+
+
 def build(directory, name, statements, before=(), after=None):
     path = os.path.join(directory, name + ".db")
     db = sqlite3.connect(path, isolation_level=None)
     collations(db)
+    db.create_function("nosuch", 1, lambda a: a, deterministic=True)
     for sql in before:
         db.execute(sql).fetchall()
     db.execute("BEGIN")
@@ -147,11 +170,21 @@ def fixtures(directory):
              "CREATE VIEW loop AS SELECT * FROM loop",
              "CREATE VIEW dup AS SELECT 1 AS a, 2 AS a, 3 AS A"]
     build(directory, "zviews", views)
+    build(directory, "zcost", [
+             "CREATE TABLE bulk(id INTEGER PRIMARY KEY, x, z)", ("INSERT INTO bulk VALUES(?,zeroblob(4000000),1)", [(1,), (2,)]),
+             "CREATE TABLE many(x)", ("INSERT INTO many VALUES(?)", [("y" * 3000,)] * 4000),
+             # One instruction of these visits thousands of pages: a count, and a column behind a long overflow chain.
+             "CREATE VIEW recount AS WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT sum((SELECT n FROM (SELECT count(*) AS n FROM many) WHERE n<>x)) FROM c",
+             "CREATE VIEW chain AS WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT sum(z) FROM c CROSS JOIN bulk"])
     build(directory, "zempty", ["CREATE VIEW v AS SELECT 1 AS a"])
     build(directory, "znullviolation", ["CREATE TABLE t(a)", "INSERT INTO t VALUES(NULL)"],
           after=["PRAGMA writable_schema=ON", "UPDATE sqlite_schema SET sql='CREATE TABLE t(a NOT NULL)'"])
     build(directory, "zrefusedcolumn", ["CREATE TABLE t(a, j AS (json_object('a', a)))", "INSERT INTO t(a) VALUES(1)"])
     build(directory, "zbomb", ["CREATE TABLE t(a, j AS (length(hex(zeroblob(500000 + a)))))", ("INSERT INTO t(a) VALUES(?)", [(i,) for i in range(1600)])])
+    build(directory, "zlongcell", ["CREATE TABLE t(id INTEGER PRIMARY KEY, a TEXT, l AS (length(a)))", ("INSERT INTO t(a) VALUES(?)", [("q%d" % i,) for i in range(30000)]),
+                                   "INSERT INTO t(a) VALUES('%s')" % ("w" * 100000)])
+    unchecked(build(directory, "zunchecked", ["CREATE TABLE t(x)", ("INSERT INTO t VALUES(?)", [("y" * 300,)] * 3000),
+                                              "CREATE TABLE g(a, v AS (nosuch(a)) NOT NULL)"], ["PRAGMA page_size=512"]))
     build(directory, "zindex", ["CREATE TABLE t(a)", ("INSERT INTO t VALUES(?)", [(i,) for i in range(2000)]), "CREATE INDEX i ON t(a)"], ["PRAGMA page_size=512"])
 
 
