@@ -442,6 +442,14 @@ void Hwpx() {
     for (int i = 0; i < 300; ++i) elements += "<hp:x>";
     Fails(Package(P(elements)), E::depth_limit, "300 nested elements");
 
+    // An alternative without a default is read again after being skipped: quadratic, not exponential.
+    std::string choices = "<hp:pic/>";
+    for (int i = 0; i < 120; ++i) choices = "<hp:switch><hp:case>" + choices + "</hp:case></hp:switch>";
+    hwp::Limits few;
+    few.maximumRecords = 60'000;
+    const auto nested = hwp::DecodeHwpx(samples::BuildZip(samples::HwpxMembers(P(choices))), few);
+    Check(nested && nested.statistics.picturesDropped == 1, "120 nested alternatives");
+
     for (const auto* bad : {"<hp:p>", "<hp:p></hp:q>", "<hp:p a=\"1\" a=\"2\"/>", "<hp:p a=1/>", "&nbsp;", "<hp:p/>&#0;", "<!DOCTYPE x><hp:p/>", "<hp:p a=\"<\"/>", "\x01<hp:p/>",
                             "\xff<hp:p/>", "\xed\xa0\x80<hp:p/>", "", "</hs:sec><hs:sec>"})
         Fails(Package(bad), E::xml_malformed, std::string("malformed XML ") + bad);
