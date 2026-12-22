@@ -9,6 +9,7 @@
 #include <string>
 
 namespace {
+using namespace std::string_literals;
 namespace msg = arken::fmt::msg;
 namespace cfb = arken::fmt::cfb;
 namespace doc = arken::document::v1;
@@ -137,6 +138,33 @@ void Headers() {
     Equal(date(u"", none, none), "", "no date");
 }
 
+void Details() {
+    // __nameid_version1.0: the property sets, then {name, set index << 1, number} for each property.
+    const auto item = [](std::u16string_view name, unsigned char set, std::initializer_list<std::uint32_t> properties) {
+        Builder b;
+        b.unicode(0x001a, name).unicode(0x0037, u"x");
+        const auto storage = b.storage("__nameid_version1.0", 0, 0);
+        std::string guid = "????\0\0\0\0\xc0\0\0\0\0\0\0\x46"s;
+        guid.replace(0, 4, std::string{static_cast<char>(set), 0x20, 0x06, 0});
+        std::string entries;
+        unsigned number = 0;
+        for (const auto property : properties) entries += Le32(property) + Le32(number++ << 16 | 3u << 1);
+        entries += Le32(8) + Le32(7u); // a string-named entry is skipped
+        b.stream("__substg1.0_00020102", Builder::Raw(guid), storage);
+        b.stream("__substg1.0_00030102", Builder::Raw(entries), storage);
+        return b;
+    };
+    auto meeting = item(u"IPM.Appointment", 2, {0x8208, 0x820d, 0x820e});
+    meeting.unicode(0x8000, u"Room 1").fixed(0x80010040, 116444736000000000ull).fixed(0x80020040, 116444772000000000ull);
+    Equal(Render(meeting.build()), "H1|x\nT|Start;1970-01-01T00:00:00Z/End;1970-01-01T01:00:00Z/Location;Room 1", "appointment");
+    auto contact = item(u"IPM.Contact", 4, {0x8083});
+    contact.unicode(0x8000, u"a@example.com").unicode(0x3a16, u"Acme");
+    Equal(Render(contact.build()), "H1|x\nT|Company;Acme/E-mail;a@example.com", "contact");
+    auto note = item(u"IPM.Note", 2, {0x8208});
+    note.unicode(0x8000, u"Room 1");
+    Equal(Render(note.build()), "H1|x", "a plain message shows no appointment fields");
+}
+
 void CodePages() {
     const auto body = [](std::uint32_t page, std::string_view text, std::uint32_t id = 0x3ffd) {
         Builder b;
@@ -183,6 +211,12 @@ void Html() {
     Equal(html(deep + "x"), "L8|*x*", "deep nesting");
 }
 
+void HtmlAsText() {
+    Builder b;
+    b.fixed(0x3ffd0003, 1251).fixed(0x3fde0003, 65001).ansi(0x1013, "<p>\xc3\xa9");
+    Equal(Render(b.build()), "P|\xC3\xA9", "8-bit HTML string uses the internet code page");
+}
+
 void Rtf() {
     // [MS-OXRTFCP] examples 1 and 2.
     constexpr unsigned char one[] = {0x2d, 0, 0, 0, 0x2b, 0, 0, 0, 0x4c, 0x5a, 0x46, 0x75, 0xf1, 0xc5, 0xc7, 0xa7, 0x03, 0, 0x0a, 0, 0x72, 0x63, 0x70, 0x67,
@@ -213,6 +247,12 @@ void Rtf() {
     Equal(rtf("{\\rtf1\\ansi\\ansicpg1252\\fromhtml1 \\deff0{\\*\\htmltag64 <p>}\\htmlrtf \\par \\htmlrtf0 a{\\*\\htmltag84 <b>}\\htmlrtf {\\b \\htmlrtf0 b"
               "{\\*\\htmltag92 </b>}\\htmlrtf }\\htmlrtf0{\\*\\htmltag84 &nbsp;}\\'e9{\\*\\htmltag72 </p>}}"),
         "P|a*b* \xC3\xA9", "HTML inside RTF");
+    {
+        // A stored body whose raw size wrongly counts the rest of the header.
+        auto stored = Mela("{\\rtf1 x}");
+        stored.replace(4, 4, stored.substr(0, 4));
+        Equal(msg::DecompressRtf(std::as_bytes(std::span(stored)), 100).text, "{\\rtf1 x}", "stored RTF with a header-sized surplus");
+    }
     std::string deep = "{\\rtf1 ";
     for (int i = 0; i < 2000; ++i) deep += "{";
     Builder b;
@@ -465,11 +505,11 @@ std::string Json(std::string_view text) {
     }
     return out + "\"";
 }
-int Dump(const char* path, const char* extractTo) {
+int Dump(const char* path, const char* extractTo, const std::string& choice) {
     std::ifstream in(path, std::ios::binary);
     const std::string raw((std::istreambuf_iterator<char>(in)), {});
     const auto bytes = std::as_bytes(std::span(raw.data(), raw.size()));
-    const auto document = msg::ToDocument(bytes);
+    const auto document = msg::ToDocument(bytes, {choice == "html" ? msg::BodyChoice::html : choice == "rtf" ? msg::BodyChoice::rtf : msg::BodyChoice::automatic});
     const auto archive = msg::ToArchive(bytes, {msg::BodyChoice::automatic, true});
     std::string out = "{\"document_error\":" + Json(document ? "" : document.failure->code) + ",\"archive_error\":" + Json(archive ? "" : archive.failure->code) + ",\"report\":{";
     for (std::size_t i = 0; i < document.report.size(); ++i) out += (i ? "," : "") + Json(document.report[i].first) + ":" + Json(document.report[i].second);
@@ -521,12 +561,14 @@ int main(int argc, char** argv) {
         std::printf("%s\n", std::string(msg::revision).c_str());
         return 0;
     }
-    if (argc >= 3 && !std::strcmp(argv[1], "--dump")) return Dump(argv[2], argc > 3 ? argv[3] : nullptr);
+    if (argc >= 3 && !std::strcmp(argv[1], "--dump")) return Dump(argv[2], argc > 3 && *argv[3] ? argv[3] : nullptr, argc > 4 ? argv[4] : "");
     if (argc == 4 && !std::strcmp(argv[1], "--fuzz")) return Fuzz(argv[2], std::atoi(argv[3]));
     try {
         Headers();
+        Details();
         CodePages();
         Html();
+        HtmlAsText();
         Rtf();
         Attachments();
         Bounds();
