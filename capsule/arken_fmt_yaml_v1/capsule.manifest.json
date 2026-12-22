@@ -1,0 +1,19 @@
+{
+  "key": "arken_fmt_yaml_v1",
+  "name": "Arken Format: YAML",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only YAML 1.2 (core schema) reader over the pinned libyaml event parser and a first-party deterministic block-style writer, both over the ordered data model, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "libyaml-0.2.5-v1",
+      "scope": "private",
+      "components": [
+        "parser"
+      ],
+      "reason": "Pinned MIT libyaml scanner and event parser only (no loader, dumper, emitter or file access) for bounded in-memory YAML reading."
+    }
+  ]
+}
