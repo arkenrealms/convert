@@ -125,6 +125,9 @@ void Operators() {
     Expect(text("72 700 Td 5 Tw (a b) Tj 0 Tw 3 Tc 100 Tz 0 -40 Td 0 Tc (c) Tj"), "a b\n\nc\n\n", "word spacing and paragraph gap");
     Expect(text("72 700 Td (H) Tj 6 Tf 4 Ts (2) Tj 0 Ts"), "H2\n\n", "a malformed Tf keeps the run") ;
     Expect(text("72 700 Td (E=mc) Tj /F1 6 Tf 4 Ts (2) Tj /F1 10 Tf 0 Ts ( ok) Tj"), "E=mc2 ok\n\n", "superscript stays on its line");
+    Expect(text("72 700 Td 4 Tc (LETTER) Tj"), "LETTER\n\n", "character spacing is not a word gap");
+    Expect(text("72 700 Td [(T)-160(R)-160(A)-160(C)-160(K)-300(T)-160(W)-160(O)] TJ"), "TRACK TWO\n\n", "letterspacing through TJ");
+    Expect(text("72 700 Td -2.78 Tw (a b) Tj"), "ab\n\n", "a cancelled space is not visible");
     Expect(text("72 700 Td 3 Tr (ocr) Tj"), "ocr\n\n", "invisible text is kept");
     Expect(text("72 700 Td (Bold) Tj 1 0 0 1 72.3 700 Tm (Bold) Tj"), "Bold\n\n", "double strike dropped");
     Expect(text("72 700 Td <48 65 6C6c 6F> Tj"), "Hello\n\n", "hex string");
@@ -206,6 +209,15 @@ void Fonts() {
     Expect(show("<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Odd /FontDescriptor 6 0 R >>", "0102",
         {"<< /Type /FontDescriptor /Flags 4 /FontFile 7 0 R >>", StreamObject("%!PS\n/Encoding 256 array\ndup 1 /Q put\ndup 2 /germandbls put\nreadonly def\ncurrentfile eexec")}),
         "Q\u00df\n\n", "Type 1 built-in encoding");
+    // Bitmap-font glyph names carry the code; ".notdef" at 32 is blank; ZapfDingbats names stay out of other fonts.
+    const auto type3 = Decode(show("<< /Type /Font /Subtype /Type3 /FontMatrix [0.01 0 0 0.01 0 0] /FontBBox [0 0 100 100] /CharProcs << >> /FirstChar 65 /Widths [50 50] /Encoding << /Differences [65 /a65 /g66 /a99] >> >>", "414243"));
+    Check(Plain(type3.document) == "AB\ufffd\n\n" && type3.statistics.assumedEncodingGlyphs == 2 && type3.statistics.unmappedGlyphs == 1, "Type 3 glyph names");
+    // Embedded TrueType character table: glyph 7 is U+0416 (one format 4 segment and the end marker).
+    const std::string sfnt("\0\1\0\0\0\1\0\0\0\0\0\0cmap\0\0\0\0\0\0\0\x1c\0\0\0\x2c"
+        "\0\0\0\1\0\3\0\1\0\0\0\x0c\0\4\0\x20\0\0\0\4\0\4\0\1\0\0\4\x16\xff\xff\0\0\4\x16\xff\xff\xfb\xf1\0\1\0\0\0\0", 28 + 44);
+    const auto table = Decode(show("<< /Type /Font /Subtype /Type0 /BaseFont /T /Encoding /Identity-H /DescendantFonts [6 0 R] >>", "00070008",
+        {"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /T /CIDToGIDMap /Identity /FontDescriptor 7 0 R >>", "<< /Type /FontDescriptor /Flags 4 /FontFile2 8 0 R >>", StreamObject(sfnt)}));
+    Check(Plain(table.document) == "\u0416\ufffd\n\n" && table.statistics.fontTableGlyphs == 1, "embedded character table: " + Plain(table.document));
     // Hebrew drawn left to right in visual order becomes logical order.
     Expect(show(simple + "<< /Differences [1 /uni05D0 /uni05D1 /uni05D2] >> >>", "030201"), "\u05d0\u05d1\u05d2\n\n", "right-to-left text");
 }
@@ -260,6 +272,12 @@ void Filters() {
     Expect(page(Stored(tiff), "/Filter /FlateDecode /DecodeParms << /Predictor 2 /Columns 8 >>"), "Hello\n\n", "TIFF predictor");
     Fails(page("x", "/Filter /DCTDecode"), pdf::Error::unsupported_filter, "image filter on content");
     Fails(page("x", "/Filter /Unknown"), pdf::Error::unsupported_filter, "unknown filter");
+    // Deflate data that stops after its last block without an end: kept and counted.
+    auto open = Stored(kHello);
+    open[2] = 0;
+    open.resize(open.size() - 4);
+    const auto unfinished = Decode(page(open, "/Filter /FlateDecode"));
+    Check(bool(unfinished) && Plain(unfinished.document) == "Hello\n\n" && unfinished.statistics.unfinishedStreams == 1, "unfinished deflate data");
     auto broken = Stored(kHello);
     broken.resize(broken.size() / 2);
     Fails(page(broken, "/Filter /FlateDecode"), pdf::Error::corrupt_stream, "truncated Flate");

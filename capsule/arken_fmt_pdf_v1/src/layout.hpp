@@ -8,7 +8,7 @@ namespace arken::fmt::pdf::detail {
 // One shown glyph in device space (origin top left, y down, unrotated reading position).
 struct Glyph {
     double x = 0, y = 0;       // origin
-    double dx = 0, dy = 0;     // advance to the next origin, without character spacing
+    double dx = 0, dy = 0;     // advance to the next origin, with character but without word spacing
     float ux = 1, uy = 0;      // unit writing direction
     float size = 0;            // glyph height
     std::uint32_t textAt = 0, textSize = 0; // bytes in PageText::text
