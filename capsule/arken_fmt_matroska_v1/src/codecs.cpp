@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <optional>
 
 namespace arken::fmt::matroska::detail {
 namespace {
@@ -516,10 +517,13 @@ Error DecodePcm(Context& c, std::uint32_t bits, bool big, double samplingFrequen
 }
 
 // ---- A_MS/ACM: CodecPrivate is a WAVEFORMATEX ----
-struct WaveFormat { std::uint32_t tag, channels, rate, align, bits, mask; };
+struct WaveFormat {
+    std::uint32_t tag, channels, rate, align, bits;
+    std::optional<std::uint32_t> mask; // zero is a legitimate "no assignment" mask
+};
 bool ParseWaveFormat(Bytes b, WaveFormat& w) noexcept {
     if (b.size() < 16) return false;
-    w = {Le16(b, 0), Le16(b, 2), Le32(b, 4), Le16(b, 12), Le16(b, 14), 0};
+    w = {Le16(b, 0), Le16(b, 2), Le32(b, 4), Le16(b, 12), Le16(b, 14), std::nullopt};
     if (w.tag != 0xFFFE) return true;
     if (b.size() < 40) return false;
     w.mask = Le32(b, 20);

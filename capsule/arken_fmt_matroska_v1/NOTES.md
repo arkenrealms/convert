@@ -48,7 +48,7 @@ FFmpeg, and reported.
 
 ## Reported, not carried
 
-Other audio, video, subtitle and other tracks and their blocks, attachments, chapters, tags,
+The segment title and the name of the selected track, other audio, video, subtitle and other tracks and their blocks, attachments, chapters, tags,
 unknown elements, further segments, trailing and filler bytes, codec comments and FLAC metadata
 blocks, trimmed frames, MPEG frames silenced because their bit reservoir is missing, empty Opus
 frames concealed by libopus, and a FLAC length that differs from STREAMINFO (a cut or joined
@@ -67,7 +67,7 @@ left. An unsized live file cut exactly between two blocks cannot be told from a 
 ## Limits
 
 Source 1 GiB at most (registry: its own budget), 64 Mi samples, 1,000,000 codec frames, 16 MiB
-per frame, 256 MiB after content decoding, 256 tracks, 1 MiB CodecPrivate, 8 channels, 768 kHz.
+per frame, 256 MiB after content decoding, 256 tracks, 1,000,000 clusters, 1 MiB CodecPrivate, 8 channels, 768 kHz.
 Vorbis setup headers are pre-parsed: codebooks above 2^16 entries each, or 2^20 entries or
 2^22 values in total, are refused before libvorbis allocates them (its codebook sort takes 12
 bytes of stack per entry, so a million-entry book would overflow an 8 MiB stack).
@@ -99,7 +99,9 @@ renamed functions), `stb-image-2.30-v1` (public domain or MIT; zlib inflater onl
   The corpus led to two changes: filler in live headers (`test4.mkv`) and unsized Cues.
 - AddressSanitizer and UBSan: no finding in first-party code. Two signed-arithmetic reports lie
   inside pinned libraries: libvorbis `sharedbook.c:425` (a shift, on every stream) and libFLAC
-  `lpc.c:999` (overflow on damaged frames, now stopped by checking each frame's CRC first).
+  `lpc.c:999` (overflow on damaged frames, accidental damage is stopped by
+  checking each frame's CRC first; a crafted frame with a valid CRC can still reach the wrapping
+  addition, whose out-of-range results are rejected).
 
 ## Known gaps
 
