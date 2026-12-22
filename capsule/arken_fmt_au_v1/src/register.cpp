@@ -39,6 +39,8 @@ void arken_fmt_au_register(registry::Registry& target) {
         result.report = {{"sample_rate", std::to_string(decoded.audio.sampleRate)}, {"channels", std::to_string(decoded.audio.channels)},
             {"bits_per_sample", std::to_string(decoded.audio.bitsPerSample)}, {"frames", std::to_string(decoded.audio.frames)},
             {"annotation_bytes_dropped", std::to_string(decoded.annotationBytes)}};
+        if (decoded.trailingBytes) result.report.push_back({"trailing_bytes_dropped", std::to_string(decoded.trailingBytes)});
+        if (decoded.unknownLength) result.report.push_back({"unknown_length_header", "true"});
         if (decoded.floatSource) {
             result.report.push_back({"source_encoding", decoded.encoding == 6 ? "float32" : "float64"});
             result.report.push_back({"float_source", "true"});
