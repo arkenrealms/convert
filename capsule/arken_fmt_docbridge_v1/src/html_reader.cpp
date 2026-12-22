@@ -550,12 +550,14 @@ private:
                     if (pending.size() < row.size() && cell.rows > 1) pending.resize(row.size());
                     for (auto i = first; i < row.size() && i < pending.size(); ++i) pending[i] = cell.rows - 1;
                 }
-                auto last = pending.size();
-                while (last > row.size() && !pending[last - 1]) --last;
-                while (row.size() < last) {
+                // Forget columns that nothing covers any more, or every later row would scan them again.
+                const auto uncover = [&] { while (!pending.empty() && !pending.back()) pending.pop_back(); };
+                uncover();
+                while (row.size() < pending.size()) {
                     if (pending[row.size()]) --pending[row.size()];
                     add({});
                 }
+                uncover();
                 width = std::max(width, row.size());
                 rows.push_back(std::move(row));
             }
