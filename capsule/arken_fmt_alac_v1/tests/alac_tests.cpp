@@ -243,7 +243,16 @@ void Cookies() {
     bad(plain, 4, 1, alac::Error::unsupported_version, "newer version accepted");
     bad(plain, 5, 8, alac::Error::unsupported_bit_depth, "8-bit accepted");
     bad(plain, 5, 33, alac::Error::unsupported_bit_depth, "33-bit accepted");
-    bad(plain, 8, 0, alac::Error::invalid_config, "zero Rice limit accepted");
+    // FFmpeg writes Rice limit 0 when nothing is compressed; it cannot describe a compressed packet.
+    auto stored = plain;
+    stored[8] = std::byte{0};
+    good(stored, "zero Rice limit with uncompressed packets");
+    {
+        auto file = alac::Encode(Make(16, 1, 5000)).bytes;
+        file[Find(file, "alac", Find(file, "alac", Find(file, "stsd")) + 4) + 16] = std::byte{0};
+        const auto decoded = alac::Decode(file);
+        Check(decoded.error == alac::Error::corrupt_packet && decoded.packet == 1 && decoded.audio.samples.empty(), "compressed packet with a zero Rice limit accepted");
+    }
     bad(plain, 8, 17, alac::Error::invalid_config, "large Rice limit accepted");
     bad(plain, 9, 9, alac::Error::channel_limit, "nine channels accepted");
     bad(plain, 0, 1, alac::Error::frame_size_limit, "huge packets accepted");
@@ -317,6 +326,31 @@ void Packets() {
     { Bits b; b.put(0, 3); b.put(0, 16); b.put(0, 4); b.put(0, 16); b.put(0xf0, 8); b.put((4 << 5) | 30, 8); b.put(0, 480 + 400); b.put(7, 3); (void)decode(b, Cookie(1, 16, 1)); ++checks; }
 }
 
+// Many samples that share the bytes of one large packet.
+void SharedPackets() {
+    const auto shared = [](std::uint32_t count, bool silent) {
+        Bits first, tiny, large;
+        Escape(first, 0, 16, {1, 2, 3, 4}); first.put(7, 3);
+        tiny.put(0, 24);
+        if (silent) while (large.out.size() < 60000) large.put(6u << 4, 7); // empty fill elements
+        if (silent) Escape(large, 0, 16, {});
+        else Escape(large, 0, 16, {5, 6, 7, 8});
+        large.put(7, 3);
+        std::vector<Buffer> packets(count + 2, tiny.out);
+        packets.front() = first.out; packets.back() = large.out;
+        auto file = File(Cookie(4, 16, 1), packets, 1, 16, 8000); // a second per packet: one chunk each
+        const auto sizes = Find(file, "stsz") + 16, offsets = Find(file, "stco") + 12;
+        for (std::size_t i = 1; i <= count; ++i)
+            for (const auto table : {sizes, offsets}) std::memcpy(file.data() + table + 4 * i, file.data() + table + 4 * (count + 1), 4);
+        return file;
+    };
+    // 40,000 passes over 60,000 bytes without a frame would take a minute or more.
+    const auto silent = alac::Decode(shared(40000, true));
+    Check(silent.error == alac::Error::sample_limit && silent.audio.samples.empty(), "repeated packets without audio accepted");
+    Check(bool(alac::Decode(shared(0, true))), "one packet of fill elements refused");
+    const auto audible = alac::Decode(shared(3000, false));
+    Check(audible && audible.audio.frames == 4 * 3002 && audible.audio.samples.back() == 8, "shared packets with audio refused");
+}
 void Containers() {
     const auto audio = Make(16, 2, 5000);
     const auto bytes = alac::Encode(audio).bytes;
@@ -439,7 +473,7 @@ void Registry() {
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(alac::revision).c_str()); return 0; }
-    try { RoundTrips(); Layouts(); Cookies(); Packets(); Containers(); Damage(); Registry(); }
+    try { RoundTrips(); Layouts(); Cookies(); Packets(); SharedPackets(); Containers(); Damage(); Registry(); }
     catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("Apple Lossless checks passed: %u\n", checks);
     return 0;

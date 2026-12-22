@@ -55,8 +55,9 @@ Config Validate(const mp4::SampleEntry& entry, const Limits& limits) {
     if (config->bitDepth != 16 && config->bitDepth != 20 && config->bitDepth != 24 && config->bitDepth != 32) throw Failed{Error::unsupported_bit_depth};
     if (config->channels == 0 || config->channels > std::min(limits.maximumChannels, 8u)) throw Failed{Error::channel_limit};
     if (config->sampleRate == 0 || config->sampleRate > limits.maximumSampleRate) throw Failed{Error::sample_rate_limit};
-    // Rice parameters longer than 16 bits do not fit the bitstream; encoders write 14.
-    if (config->frameLength == 0 || config->kb == 0 || config->kb > 16) throw Failed{Error::invalid_config};
+    // Rice parameters longer than 16 bits do not fit the bitstream; encoders write 14. FFmpeg writes 0 at
+    // compression level 0, where every packet is uncompressed; the codec refuses a compressed one then.
+    if (config->frameLength == 0 || config->kb > 16) throw Failed{Error::invalid_config};
     if (config->frameLength > limits.maximumFrameLength || config->frameLength > (1u << 20)) throw Failed{Error::frame_size_limit};
     return *config;
 }
@@ -116,10 +117,16 @@ void Run(Bytes source, const mp4::Movie& movie, const DecodeOptions& options, co
         track.sampleCount > capacity ? capacity : track.sampleCount * config.frameLength});
     samples.reserve(static_cast<std::size_t>(expected * channels));
     std::uint64_t frames = 0;
+    // A sample table can point at the same bytes again and again, and packets padded with fill
+    // elements need not hold any frames, so the sample limit alone does not bound the work.
+    std::uint64_t consumed = 0;
     for (std::uint64_t i = 0; i < track.sampleCount; ++i) {
         const auto packet = mp4::SampleBytes(source, track, i);
         if (!packet) throw Failed{Error::container, mp4::Error::truncated};
         if (packet->empty() || packet->size() >= (1u << 28)) throw Failed{Error::corrupt_packet, mp4::Error::none, i + 1};
+        consumed += packet->size();
+        // Repeated packets are fine as long as they carry audio: no real one needs 16 bytes per sample.
+        if (consumed > source.size() + frames * channels * 16) throw Failed{Error::sample_limit};
         BitBuffer buffer;
         // The decoder only reads through this pointer.
         BitBufferInit(&buffer, const_cast<std::uint8_t*>(reinterpret_cast<const std::uint8_t*>(packet->data())), static_cast<std::uint32_t>(packet->size()));
