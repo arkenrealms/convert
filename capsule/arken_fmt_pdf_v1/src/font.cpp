@@ -53,7 +53,7 @@ using Names = std::array<std::string, 256>;
 bool IsLetterByte(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 
 // Inverts the Unicode character table of an embedded TrueType or OpenType program.
-std::unordered_map<std::uint32_t, char32_t> GlyphCharacters(std::string_view d) {
+std::unordered_map<std::uint32_t, char32_t> GlyphCharacters(std::string_view d, std::uint32_t& work) {
     std::unordered_map<std::uint32_t, char32_t> out;
     const auto u16 = [&](std::size_t i) { return i + 2 <= d.size() ? CodeValue(d.substr(i, 2)) : 0u; };
     const auto u32 = [&](std::size_t i) { return i + 4 <= d.size() ? CodeValue(d.substr(i, 4)) : 0u; };
@@ -79,7 +79,6 @@ std::unordered_map<std::uint32_t, char32_t> GlyphCharacters(std::string_view d) 
     const auto format = u16(best);
     if (format == 4) {
         const std::size_t count = u16(best + 6) / 2, ends = best + 14, starts = ends + count * 2 + 2, deltas = starts + count * 2, offsets = deltas + count * 2;
-        std::uint32_t work = 0;
         for (std::size_t s = 0; s < count; ++s) {
             const auto first = u16(starts + s * 2), last = u16(ends + s * 2), delta = u16(deltas + s * 2), offset = u16(offsets + s * 2);
             for (std::uint32_t c = first; c <= last && c != 0xffff && ++work < 200'000; ++c) {
@@ -92,7 +91,6 @@ std::unordered_map<std::uint32_t, char32_t> GlyphCharacters(std::string_view d) 
         const auto first = u16(best + 6), count = u16(best + 8);
         for (std::uint32_t i = 0; i < count; ++i) add(u16(best + 10 + i * 2), first + i);
     } else if (format == 12) {
-        std::uint32_t work = 0;
         for (std::uint32_t g = 0; g < std::min(u32(best + 12), 100'000u); ++g) {
             const std::size_t group = best + 16 + std::size_t(g) * 12;
             const auto first = u32(group), last = std::min(u32(group + 4), 0x10ffffu), glyph = u32(group + 8);
@@ -321,6 +319,7 @@ void CMap::parse(std::string_view data) {
                         out.push_back(u);
                         i += n;
                     }
+                if (out.empty()) out.push_back(0xfffd); // no usable value: unmapped
                 return out;
             };
             switch (section) {
@@ -356,19 +355,33 @@ void CMap::parse(std::string_view data) {
         operands.clear();
     }
 }
+namespace {
+// Ranges sorted by low may overlap; the last one that holds a code wins. parent is the index
+// plus one of the nearest earlier range that ends later, so a lookup skips every short range.
+template <class Range> void Nest(std::vector<Range>& ranges) {
+    for (std::size_t i = 0; i < ranges.size(); ++i) {
+        auto p = static_cast<std::uint32_t>(i);
+        while (p && ranges[p - 1].high <= ranges[i].high) p = ranges[p - 1].parent;
+        ranges[i].parent = p;
+    }
+}
+template <class Range> const Range* Lookup(const std::vector<Range>& ranges, std::uint32_t code) {
+    const auto it = std::upper_bound(ranges.begin(), ranges.end(), code, [](std::uint32_t c, const Range& r) { return c < r.low; });
+    auto p = static_cast<std::uint32_t>(it - ranges.begin());
+    for (int steps = 0; p && steps < 64; ++steps) {
+        const auto& range = ranges[p - 1];
+        if (range.high >= code) return &range;
+        p = range.parent;
+    }
+    return nullptr;
+}
+}
 void CMap::finish() {
     const auto order = [](const auto& a, const auto& b) { return a.low != b.low ? a.low < b.low : a.serial < b.serial; };
     std::stable_sort(text_.begin(), text_.end(), order);
     std::stable_sort(cids_.begin(), cids_.end(), order);
-}
-namespace {
-// Ranges are sorted by low; overlapping ranges are rare, so a short backward look suffices.
-template <class Range> const Range* Lookup(const std::vector<Range>& ranges, std::uint32_t code) {
-    auto it = std::upper_bound(ranges.begin(), ranges.end(), code, [](std::uint32_t c, const Range& r) { return c < r.low; });
-    for (int i = 0; i < 16 && it != ranges.begin(); ++i)
-        if (--it; it->high >= code) return &*it;
-    return nullptr;
-}
+    Nest(text_);
+    Nest(cids_);
 }
 bool CMap::text(std::uint32_t code, std::string& out) const {
     out.clear();
@@ -378,7 +391,7 @@ bool CMap::text(std::uint32_t code, std::string& out) const {
         return true;
     }
     const auto* range = Lookup(text_, code);
-    if (!range || range->value.empty()) return false;
+    if (!range) return false;
     for (std::size_t i = 0; i < range->value.size(); ++i) {
         char32_t c = range->value[i];
         if (i + 1 == range->value.size()) c += code - range->low;
@@ -481,12 +494,13 @@ void Font::loadSimple(const Object& dictionary, Document& document, std::string_
     if (encoding.isDict()) {
         const auto differences = document.get(encoding, "Differences");
         std::int64_t code = 0;
+        document.spend(differences.items().size() * 16);
         for (const auto& raw : differences.items()) {
             const auto item = document.resolve(raw);
             if (item.isNumber()) code = item.whole();
             else if (item.is(Type::name)) {
                 if (code >= 0 && code < 256) {
-                    names[static_cast<std::size_t>(code)] = item.text();
+                    names[static_cast<std::size_t>(code)] = item.text().substr(0, 256); // no real glyph name is longer
                     stated[static_cast<std::size_t>(code)] = true;
                 }
                 if (code < 256) ++code;
@@ -544,6 +558,7 @@ void Font::loadSimple(const Object& dictionary, Document& document, std::string_
 }
 void Font::loadWidthRanges(const Object& array, Document& document, bool verticalMetrics) {
     const auto& items = array.items();
+    document.spend(items.size() * 16);
     // W: "c [w...]" or "first last w". W2: "c [w1 vx vy ...]" or "first last w1 vx vy".
     const std::size_t step = verticalMetrics ? 3 : 1;
     std::size_t total = 0; // shared arrays may be referenced repeatedly
@@ -556,6 +571,7 @@ void Font::loadWidthRanges(const Object& array, Document& document, bool vertica
             for (std::size_t k = 0; k < second.items().size() && range.list.size() < 0x10000; k += step)
                 range.list.push_back(static_cast<float>(document.resolve(second.items()[k]).number() / 1000));
             range.high = range.low + static_cast<std::uint32_t>(range.list.size()) - 1;
+            document.spend(range.list.size() * 16);
             total += range.list.size();
             if (total > kMaximumCMapEntries) break;
             i += 2;
@@ -570,6 +586,7 @@ void Font::loadWidthRanges(const Object& array, Document& document, bool vertica
         ranges_.push_back(std::move(range));
     }
     std::stable_sort(ranges_.begin(), ranges_.end(), [](const auto& a, const auto& b) { return a.low < b.low; });
+    Nest(ranges_);
 }
 double Font::cidWidth(std::uint32_t cid) const {
     const auto* range = Lookup(ranges_, cid);
@@ -624,7 +641,9 @@ void Font::loadComposite(const Object& dictionary, Document& document) {
         const auto map = document.get(descendant, "CIDToGIDMap");
         if ((cidIsCode_ || encoding_) && document.get(descendant, "Subtype").isName("CIDFontType2") && file.is(Type::stream)
             && document.stream(file, program) == Document::StreamStatus::ok) {
-            glyphText_ = GlyphCharacters(program);
+            std::uint32_t work = 0;
+            glyphText_ = GlyphCharacters(program, work);
+            document.spend(std::uint64_t(work) * 16);
             if (map.is(Type::stream) && document.stream(map, cidToGlyph_) != Document::StreamStatus::ok) glyphText_.clear();
         }
     }
@@ -658,7 +677,7 @@ Code Font::next(std::string_view data, std::string& text) const {
     const bool mapped = unicode_ && unicode_->text(code.value, text);
     if (coding_ == Coding::simple) {
         code.width = widths_[code.value];
-        if (mapped) code.mapping = Mapping::mapped;
+        if (mapped && (!text.empty() || texts_[code.value].empty())) code.mapping = Mapping::mapped;
         else if (!texts_[code.value].empty()) {
             text = texts_[code.value];
             code.mapping = assumed_[code.value] ? Mapping::assumed : Mapping::mapped;

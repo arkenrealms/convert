@@ -111,7 +111,9 @@ FilterStatus Predict(const Object& params, Document& document, std::string& data
     if (colors < 1 || colors > 64 || columns < 1 || columns > (1 << 26)
         || (bits != 1 && bits != 2 && bits != 4 && bits != 8 && bits != 16))
         return FilterStatus::corrupt;
-    const auto row = static_cast<std::size_t>((colors * bits * columns + 7) / 8);
+    if (data.empty()) return FilterStatus::ok;
+    // Never longer than the data: the declared row alone must not size a buffer.
+    const auto row = std::min(data.size(), static_cast<std::size_t>((colors * bits * columns + 7) / 8));
     const auto pixel = static_cast<std::size_t>(std::max<std::int64_t>(1, colors * bits / 8));
     const auto byte = [&](std::size_t i) { return static_cast<unsigned char>(data[i]); };
     if (predictor == 2) {
@@ -180,9 +182,10 @@ bool IsImageFilter(std::string_view name) {
 }
 FilterStatus ApplyFilter(std::string_view name, const Object& params, Document& document, std::string& data, std::size_t maximum) {
     std::string out;
+    std::size_t produced = 0;
     auto status = FilterStatus::unsupported;
     if (name == "FlateDecode" || name == "Fl") {
-        status = Inflate(data, maximum, out);
+        status = Inflate(data, maximum, out, produced);
         if (status == FilterStatus::ok || status == FilterStatus::unfinished)
             if (const auto predicted = Predict(params, document, out); predicted != FilterStatus::ok) status = predicted;
     } else if (name == "LZWDecode" || name == "LZW") {
@@ -192,6 +195,8 @@ FilterStatus ApplyFilter(std::string_view name, const Object& params, Document& 
     else if (name == "ASCIIHexDecode" || name == "AHx") status = AsciiHex(data, out);
     else if (name == "RunLengthDecode" || name == "RL") status = RunLength(data, maximum, out);
     else if (name == "Crypt") return FilterStatus::ok; // handled with decryption
+    // Successful output is charged by the caller; failed work must not be free to repeat.
+    if (status == FilterStatus::corrupt) document.spend(std::max(produced, out.size()));
     data = std::move(out);
     return status;
 }

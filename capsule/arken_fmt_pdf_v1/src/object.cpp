@@ -6,7 +6,7 @@
 namespace arken::fmt::pdf::detail {
 namespace {
 constexpr unsigned kMaximumDepth = 64;
-constexpr std::size_t kMaximumNodes = 8'000'000; // values in one top-level object
+constexpr std::size_t kMaximumNodes = 2'000'000; // values in one top-level object
 constexpr std::size_t kCachedNodes = 2'000'000;
 const Object kNull{};
 const std::vector<Object> kNoItems{};
@@ -192,7 +192,7 @@ Object Lexer::next(bool references, unsigned depth) {
             if (item.type == Type::keyword) {
                 const auto word = item.text();
                 if (word == (array ? "]" : ">>")) break;
-                if (word == "endobj" || word == "endstream" || word == "stream" || (word == ">>" && depth > 0)) { at_ = before; break; }
+                if (word == "endobj" || word == "endstream" || word == "stream" || word.substr(0, 3) == "obj" || (word == ">>" && depth > 0)) { at_ = before; break; }
                 continue;
             }
             if (array) { payload->items.push_back(std::move(item)); continue; }
@@ -258,8 +258,15 @@ void Document::locateStream(std::size_t begin, std::int64_t declared, Payload& p
             return;
         }
     }
-    std::size_t stop = source_.find("endstream", begin);
-    if (stop == std::string_view::npos) stop = source_.find("endobj", begin);
+    // A failed search holds for every later start too; repeating it for each object would be quadratic.
+    const auto find = [&](std::string_view word, std::size_t& absentFrom) {
+        if (begin >= absentFrom) return std::string_view::npos;
+        const auto found = source_.find(word, begin);
+        if (found == std::string_view::npos) absentFrom = begin;
+        return found;
+    };
+    std::size_t stop = find("endstream", noEndstreamFrom_);
+    if (stop == std::string_view::npos) stop = find("endobj", noEndobjFrom_);
     if (stop == std::string_view::npos) {
         payload.unterminated = true;
         stop = source_.size();
@@ -283,7 +290,7 @@ bool Document::parseAt(std::size_t offset, bool followLength, std::uint32_t& num
     object = lexer.next(true);
     end = lexer.position();
     cachedNodes_ += lexer.nodes();
-    spend(end - offset);
+    spend(end - offset + lexer.nodes() * 8);
     if (object.is(Type::keyword) || object.is(Type::end)) object = {};
     if (!object.is(Type::dictionary)) return true;
     lexer.skipSpace();
@@ -422,13 +429,16 @@ void Document::repair() {
     const auto merge = [&](const Object& candidate) {
         if (!candidate.isDict() || candidate.raw("Root").is(Type::null)) return;
         auto payload = std::make_shared<Payload>();
-        payload->entries = candidate.entries();
-        for (const auto& entry : merged.entries())
-            if (candidate.raw(entry.first).is(Type::null)) payload->entries.push_back(entry);
+        for (const char* key : {"Root", "Encrypt", "ID"}) { // all that is read from a trailer after a rebuild
+            const auto& own = candidate.raw(key);
+            const auto& value = own.is(Type::null) ? merged.raw(key) : own;
+            if (!value.is(Type::null)) payload->entries.emplace_back(key, value);
+        }
         merged.type = Type::dictionary;
         merged.payload = std::move(payload);
     };
     std::unordered_map<std::uint32_t, std::size_t> positions;
+    std::size_t lastObject = 0;
     std::size_t at = 0, object = source_.find("obj"), trailer = source_.find("trailer");
     while (object != std::string_view::npos || trailer != std::string_view::npos) {
         if (trailer < object) { // npos is the largest value
@@ -456,6 +466,7 @@ void Document::repair() {
                     entries_[number] = entry;
                     if (entries_.size() > limits_.maximumObjects) Fail(Error::object_limit);
                     positions[number] = start;
+                    lastObject = start;
                     if (value.is(Type::stream)) {
                         at = std::max(at, end);
                         const auto& type = value.raw("Type");
@@ -473,6 +484,9 @@ void Document::repair() {
         if (trailer != std::string_view::npos && trailer < at) trailer = source_.find("trailer", at);
     }
     trailer_ = merged;
+    // Without a closing startxref after the last object the end of the file is missing.
+    const auto closing = source_.rfind("startxref");
+    const bool cut = closing == std::string_view::npos || closing < lastObject;
     if (!decryptor_) setupEncryption();
     for (const auto& [number, start] : containers) {
         const auto found = positions.find(number);
@@ -492,10 +506,10 @@ void Document::repair() {
     }
     clearCaches();
     catalog_ = resolve(trailer_.raw("Root"));
-    if (catalog_.isDict() && get(catalog_, "Pages").isDict()) return;
+    if (catalog_.isDict() && get(catalog_, "Pages").isDict()) { truncated_ = cut; return; }
     if (catalogReference.is(Type::reference)) {
         catalog_ = resolve(catalogReference);
-        if (catalog_.isDict() && get(catalog_, "Pages").isDict()) return;
+        if (catalog_.isDict() && get(catalog_, "Pages").isDict()) { truncated_ = cut; return; }
     }
     std::vector<std::uint32_t> compressed;
     for (const auto& [number, entry] : entries_)
@@ -505,6 +519,7 @@ void Document::repair() {
         const auto value = load(number, 0);
         if (!value.isDict() || !value.raw("Type").isName("Catalog") || !get(value, "Pages").isDict()) continue;
         catalog_ = value;
+        truncated_ = cut;
         return;
     }
     catalog_ = {};
@@ -523,7 +538,7 @@ void Document::open() {
     const bool chained = readChain();
     if (chained) {
         setupEncryption();
-        if (!repaired_ && !findCatalog() && !repaired_) repair();
+        if (!repaired_ && !findCatalog()) repair(); // also when a rebuild inside the lookup could not finish
     } else {
         trailer_ = {};
         repair();
@@ -626,7 +641,11 @@ Object Document::load(std::uint32_t number, std::uint32_t) {
     Object object;
     for (int attempt = 0; attempt < 2; ++attempt) {
         const auto it = entries_.find(number);
-        if (it == entries_.end() || it->second.kind == 0) return {};
+        if (it == entries_.end() || it->second.kind == 0) {
+            // In a file cut short, a part that is referred to but absent may have held text.
+            if (truncated_) Fail(Error::damaged_structure);
+            return {};
+        }
         const auto entry = it->second;
         bool found = false;
         if (entry.kind == 1) {
@@ -645,7 +664,7 @@ Object Document::load(std::uint32_t number, std::uint32_t) {
                     Lexer lexer(container->data, position->second);
                     object = lexer.next(true);
                     cachedNodes_ += lexer.nodes();
-                    spend(lexer.position() - position->second);
+                    spend(lexer.position() - position->second + lexer.nodes() * 8);
                     if (object.is(Type::keyword) || object.is(Type::end)) object = {};
                     found = true;
                 }

@@ -470,6 +470,110 @@ void LayoutAndOptions() {
     limits.maximumObjects = 5;
     Fails(three, pdf::Error::object_limit, "object limit", limits);
 }
+std::string Repeat(const std::string& part, std::size_t times) {
+    std::string out;
+    out.reserve(part.size() * times);
+    for (std::size_t i = 0; i < times; ++i) out += part;
+    return out;
+}
+// Small inputs that once cost unbounded time or memory, and content that was lost without a report.
+void Hostile() {
+    const std::string text = "BT /F1 12 Tf 72 700 Td (Hello) Tj ET\n";
+    const auto broken = [](std::string file, const std::string& tail) { return file.substr(0, file.find("xref")) + tail; };
+    const auto plain = Assemble(Page(StreamObject(text)));
+    pdf::Limits limits;
+    limits.maximumParsedBytes = 20'000'000;
+    // White space costs time although it holds no operator.
+    Fails(Assemble(Page(StreamObject(text + Repeat("/X Do ", 1000)), kHelvetica,
+        {StreamObject(std::string(100'000, ' '), "/Type /XObject /Subtype /Form /BBox [0 0 9 9]")}, "/XObject << /X 6 0 R >>")),
+        pdf::Error::work_limit, "blank form repeated", limits);
+    auto shared = Page(StreamObject(text + std::string(100'000, ' ')));
+    shared[1] = "<< /Type /Pages /MediaBox [0 0 612 792] /Kids [" + Repeat("3 0 R ", 1000) + "] >>";
+    Fails(Assemble(shared), pdf::Error::work_limit, "one page repeated", limits);
+    // Rebuilding stays linear: all of these ran for minutes.
+    std::string trailers;
+    for (int i = 0; i < 40000; ++i) trailers += "trailer<</Root 1 0 R/K" + std::to_string(i) + " 1>>\n";
+    Expect(broken(plain, trailers), "Hello\n\n", "many trailers", {});
+    Expect(broken(plain, Repeat("9 0 obj[ ", 100'000)), "Hello\n\n", "unclosed arrays", {});
+    const auto open = Decode(broken(plain, Repeat("9 0 obj<<>>stream\nendobj eeeeeeeeeeeeeeeeeeee\n", 60'000)));
+    Check(bool(open) && Plain(open.document) == "Hello\n\n", "streams without endstream");
+    // The declared row is 8 GiB; the data is one short row.
+    Expect(Assemble(Page(StreamObject(Stored('\0' + text), "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Colors 64 /BitsPerComponent 16 /Columns 67108864 >>"))),
+        "Hello\n\n", "row longer than the data", {});
+    // Failed decoding is charged too: each font asks for the same damaged stream.
+    limits.maximumParsedBytes = 20'000'000;
+    auto damaged = Stored(std::string(400'000, ' '));
+    damaged[damaged.size() - 4 - (400'000 % 65535) - 5] = '\7';
+    std::string fonts;
+    for (int i = 0; i < 200; ++i) fonts += "/G" + std::to_string(i) + " 1 Tf ";
+    std::string resources;
+    for (int i = 0; i < 200; ++i) resources += "/G" + std::to_string(i) + " << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >> ";
+    auto many = Page(StreamObject(text + fonts), kHelvetica, {StreamObject(damaged, "/Filter /FlateDecode")});
+    many[2].insert(many[2].find("/F1"), resources);
+    Fails(Assemble(many), pdf::Error::work_limit, "damaged stream repeated", limits);
+    // Work per glyph, per font and per optional-content test follows the size of its data.
+    limits = {};
+    limits.maximumOperators = 1'000'000;
+    Fails(Assemble(Page(StreamObject("BT /F1 12 Tf 72 700 Td (" + std::string(1000, 'A') + ") Tj ET"),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>",
+        {StreamObject("1 beginbfchar <41> <" + Repeat("0020", 50'000) + "> endbfchar")})), pdf::Error::work_limit, "long blank mapping", limits);
+    Fails(Assemble(Page(StreamObject(Repeat("/S /M BDC EMC ", 1000) + text), kHelvetica, {}, "/Properties << /M << /ActualText (" + std::string(60'000, 'x') + ") >> >>")),
+        pdf::Error::work_limit, "long replacement text repeated", limits);
+    auto layers = Page(StreamObject(Repeat("/OC /M BDC EMC ", 1000) + text), kHelvetica, {"[ " + Repeat("7 0 R ", 20'000) + "]", "<< /Type /OCG >>"},
+        "/Properties << /M << /Type /OCMD /OCGs 6 0 R >> >>");
+    layers[0] = "<< /Type /Catalog /Pages 2 0 R /OCProperties << /D << /OFF [7 0 R] >> >> >>";
+    Fails(Assemble(layers), pdf::Error::work_limit, "long layer list repeated", limits);
+    limits = {};
+    limits.maximumParsedBytes = 20'000'000;
+    auto wide = Page(StreamObject(text + Repeat("/G 1 Tf ", 1000)), kHelvetica, {"[" + Repeat("1 2 3 ", 20'000) + "]"});
+    wide[2].insert(wide[2].find("/F1"), "/G << /Type /Font /Subtype /Type0 /Encoding /Identity-H /DescendantFonts [<< /Subtype /CIDFontType2 /W 6 0 R >>] >> ");
+    Fails(Assemble(wide), pdf::Error::work_limit, "width array reloaded", limits);
+    limits = {};
+    limits.maximumTextBytes = 100'000;
+    std::string scattered;
+    for (int i = 0; i < 60; ++i) scattered += "BT /F1 4 Tf 72 " + std::to_string(20 + i * 12) + " Td (x) Tj ET\n";
+    Fails(Assemble(Page(StreamObject(scattered), kHelvetica, {}, "", "/Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 612 792] /A << /S /URI /URI (" + std::string(4000, 'u') + ") >> >>]")),
+        pdf::Error::text_limit, "link copies", limits);
+    // Breaks between pages are blocks too.
+    auto pages = Page(StreamObject(text));
+    pages[1] = "<< /Type /Pages /MediaBox [0 0 612 792] /Kids [3 0 R 3 0 R 3 0 R] /Count 3 >>";
+    limits = {};
+    limits.maximumBlocks = 4;
+    pdf::DecodeOptions breaks;
+    breaks.pageBreaks = true;
+    Fails(Assemble(pages), pdf::Error::text_limit, "breaks count as blocks", limits, breaks);
+    limits.maximumBlocks = 5;
+    Check(bool(Decode(Assemble(pages), breaks, limits)), "breaks at the boundary");
+
+    // A file cut before a form or font that its page uses is damaged, not a shorter document.
+    const auto form = Assemble(Page(StreamObject(text + "/X Do"), kHelvetica,
+        {StreamObject("BT /F1 12 Tf 72 500 Td (Form) Tj ET", "/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >>")}, "/XObject << /X 6 0 R >>"));
+    Fails(form.substr(0, form.find("6 0 obj")), pdf::Error::damaged_structure, "cut before a form");
+    auto second = Page(StreamObject(text + "BT /F2 12 Tf 72 500 Td (Second) Tj ET"), kHelvetica, {kHelvetica});
+    second[2].insert(second[2].find("/F1"), "/F2 6 0 R ");
+    const auto font = Assemble(second);
+    Fails(font.substr(0, font.find("6 0 obj")), pdf::Error::damaged_structure, "cut before a font");
+
+    // A range that covers many shorter ones still maps the codes after them.
+    std::string map = "1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <00> <FF> <0000> endbfrange 26 beginbfchar ";
+    for (unsigned i = 65; i < 91; ++i) map += "<" + Hex(i, 2) + "> <" + Hex(i + 32, 4) + "> ";
+    Expect(Assemble(Page(StreamObject("BT /F1 12 Tf 72 700 Td (ABC xyz) Tj ET"),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Differences [97 " + Repeat("/q ", 26) + "] >> /ToUnicode 6 0 R >>",
+        {StreamObject(map + "endbfchar")})), "abc xyz\n\n", "covering range", {});
+    // An explicit empty mapping (WeasyPrint clusters) is not an unmapped glyph.
+    const auto cluster = Decode(Assemble(Page(StreamObject("BT /F1 12 Tf 72 700 Td <000100020003> Tj ET"),
+        "<< /Type /Font /Subtype /Type0 /BaseFont /X /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /DW 600 >>] /ToUnicode 6 0 R >>",
+        {StreamObject("1 begincodespacerange <0000> <FFFF> endcodespacerange 3 beginbfchar <0001> <00660066> <0002> <> <0003> <0078> endbfchar")})));
+    Check(bool(cluster) && Plain(cluster.document) == "ffx\n\n" && cluster.statistics.unmappedGlyphs == 0, "empty mapping");
+    // The visibility policy also applies to a group list given by reference.
+    auto policy = Page(StreamObject("/OC /M BDC " + text + "EMC"), kHelvetica, {"[7 0 R]", "<< /Type /OCG >>"}, "/Properties << /M << /Type /OCMD /P /AllOff /OCGs 6 0 R >> >>");
+    policy[0] = layers[0];
+    Expect(Assemble(policy), "Hello\n\n", "policy with a referenced list", {});
+    // Values and comments that are not read are counted.
+    const auto notes = Decode(Assemble(Page(StreamObject(text), kHelvetica, {"<< /FT /Tx /T (a) /V (value) >>"}, "",
+        "/Annots [<< /Type /Annot /Subtype /Widget /Parent 6 0 R /Rect [9 9 99 99] >> << /Type /Annot /Subtype /Text /Contents (note) /Rect [9 9 99 99] >>]")));
+    Check(bool(notes) && notes.statistics.fieldsWithoutAppearance == 1 && notes.statistics.commentsDropped == 1, "dropped values and comments are counted");
+}
 void Sweeps() {
     std::vector<std::string> seeds = {Assemble(Page(StreamObject(kHello))), Compressed(), FromBase64(kSealed[3].base64), FromBase64(kSealed[5].base64)};
     unsigned accepted = 0;
@@ -549,7 +653,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(pdf::revision).c_str()); return 0; }
     try {
-        Operators(); Marked(); Forms(); Fonts(); Filters(); Structure(); Encryption(); LayoutAndOptions(); Registry(); Sweeps();
+        Operators(); Marked(); Forms(); Fonts(); Filters(); Structure(); Encryption(); LayoutAndOptions(); Hostile(); Registry(); Sweeps();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "FAILED: %s\n", error.what());
         return 1;

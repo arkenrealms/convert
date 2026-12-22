@@ -71,6 +71,8 @@ struct Statistics {
     std::uint64_t fontTableGlyphs = 0;        // mapped through the embedded font's own character table
     std::uint64_t missingObjects = 0, contentIssues = 0;
     std::uint64_t paragraphs = 0, headings = 0;
+    std::uint64_t fieldsWithoutAppearance = 0; // form values that only a viewer would draw, not read
+    std::uint64_t commentsDropped = 0;         // annotation comments, not read
     bool outlineDropped = false, attachmentsDropped = false, xfaPresent = false;
 };
 struct DecodeResult {

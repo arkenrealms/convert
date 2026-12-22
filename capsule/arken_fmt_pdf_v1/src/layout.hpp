@@ -39,6 +39,7 @@ private:
     std::vector<Paragraph> paragraphs_;
     std::map<int, std::uint64_t> sizes_; // half points -> characters
     std::uint64_t textBytes_ = 0;
+    std::uint64_t breaks_ = 0;
     bool pendingBreak_ = false;
 };
 } // namespace arken::fmt::pdf::detail

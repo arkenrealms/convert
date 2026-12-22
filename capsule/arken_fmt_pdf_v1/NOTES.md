@@ -12,7 +12,9 @@ updates (newest section wins; the `/Prev` chain is cycle-checked and at most 409
 streams; generations. When a section, the catalog or any object offset is wrong, the
 cross-reference is rebuilt once by scanning for `N G obj` and object streams
 (`cross_reference_rebuilt`). In a rebuilt file a page, or a page's content, that is referenced
-but absent is a failure (`damaged_structure`): a truncated file never yields a shorter document.
+but absent is a failure (`damaged_structure`). When a rebuilt file also lacks the closing `startxref`
+after its last object, any absent part that is needed (font, form, map) is one too: a truncated file
+never yields a shorter document.
 
 **Filters.** FlateDecode (pinned stb inflater, growth bounded by a private allocator), LZWDecode
 (both EarlyChange values), ASCII85, ASCIIHex, RunLength, chains up to 16; PNG and TIFF predictors
@@ -66,15 +68,18 @@ A file without text is `no_text`, never an empty document.
 
 `pdf::Limits`: 8 M cross-reference entries, 128 MiB per decoded stream and 512 MiB in all, 100 000
 pages, page tree 128 deep, forms 16 deep, 512 graphics states, 100 M operators (also charged for
-glyphs, lookups and font loads), 2 GiB of parsed bytes including repeats, 2 M glyphs per page,
-64 MiB of text, 1 M blocks. Fixed: objects 64 deep with 8 M values, 1 M CMap entries, 4096 links per
+glyphs, lookups, long mappings and font loads), 2 GiB of parsed bytes including repeats (content run
+again, failed decoding and font tables are charged here too), 2 M glyphs per page,
+64 MiB of text, 1 M blocks. Fixed: objects 64 deep with 2 M values, 1 M CMap entries, 4096 links per
 page. The registry's source, model and item limits tighten these.
 
 ## Report
 
 Always: version, pages, pages read, glyphs, unmapped glyphs, paragraphs, headings, images skipped.
 When not zero: every counter named above, plus `control_characters_dropped`, `font_problems`,
-`missing_objects`, `content_issues`, `outline_dropped`, `attachments_dropped`, `xfa_form_dropped`.
+`missing_objects`, `content_issues`, `outline_dropped`, `attachments_dropped`, `xfa_form_dropped`,
+`form_values_without_appearance_dropped`, `annotation_comments_dropped`. Not detected, so not
+reported: text in tiling patterns, soft masks and Type 3 glyph procedures.
 
 ## Oracle and corpus
 
@@ -84,7 +89,7 @@ runs of letters and digits after NFKC, CJK characters count one by one, compared
 reading order is not measured. Reproduce with `arken-fmt-pdf-pdf_tests --extract FILE`.
 
 All 1133 files finish without a crash or time-out; the slowest took under 2 s on a loaded machine.
-690 yield text, 361 are `no_text`, 56 `text_unmapped`, 12 `damaged_structure`, 10 `encrypted`,
+691 yield text, 361 are `no_text`, 56 `text_unmapped`, 11 `damaged_structure`, 10 `encrypted`,
 2 `unsupported_filter`, 1 `corrupt_stream`, 1 `wrong_magic`. poppler finds words in 706 files; 36 of
 those fail here (25 `text_unmapped`, 8 `no_text`, 1 each `wrong_magic`, `corrupt_stream`,
 `encrypted`) and are not in the table, which covers the 670 files both read:
@@ -108,6 +113,11 @@ fonts whose only mapping is a predefined CJK CMap.
 Under AddressSanitizer and UBSan: the test suite, the whole corpus, and about 8500 seeded mutations
 and truncations of corpus files ran clean after one fix (a number starting with two signs looped
 forever; found by this mutation run and now a test).
+
+A second review ran 41 files of `py-pdf/sample-files`, files written by pypdf, qpdf, ReportLab and
+Pillow, and hostile inputs of 1 kB to 5 MB. Repeated blank forms and pages, unclosed objects, long mappings
+and damaged streams, which had run for minutes, now end in seconds with a typed failure or the text
+(`Hostile` in the tests).
 
 ## Known gaps
 
