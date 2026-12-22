@@ -1,5 +1,6 @@
 #pragma once
 #include "arken_image_codecs_v1/test_support/raster_fixtures.hpp"
+#include <cstdlib>
 #include <memory>
 #include <string_view>
 #include <utility>
