@@ -43,7 +43,11 @@ LogLuv, floating point, signed and 12-bit samples stay rejected.
   and must finish within 1 s of processor time (0.08 s here; the previous
   decoder took 13.8 s on the same 377 KB file).
 - A JPEG stream may have at most 100 scans (`resource_limit`), for compressions 6 and 7: each scan
-  costs a pass over the frame however few bytes it takes.
+  costs a pass over the frame however few bytes it takes. Over all strips or tiles, pixels times
+  scans may not exceed 2^28 plus 16 x the image (`resource_limit`): a 1 MB file of 512 padded tiles
+  with 100 scans each took 58 s before this bound.
+- Every JPEG strip or tile must end with EOI, else `truncated`: stb_image fills the missing part
+  silently.
 - CCITT work is linear in the encoded bits plus the output size.
 
 ## Evidence
@@ -76,4 +80,5 @@ Oracle: Pillow 13.0.0 with libtiff 4.7.2.
    when the caller allows more; the policy lives outside the TIFF codec.
 2. Wang and loose-table old-style JPEG.
 3. StripByteCounts of 0, which libtiff estimates from the file size.
-4. New-style JPEG in CMYK, and strips without EOI, which decode as far as their data goes.
+4. New-style JPEG in CMYK. A JPEG strip whose entropy-coded data is short although EOI is present
+   still decodes with the missing blocks filled in; stb_image does not report it.

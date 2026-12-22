@@ -18,6 +18,10 @@ constexpr std::uint64_t maximum_chunk_bytes=64ull*1024*1024;
 constexpr std::uint64_t maximum_sample_bytes=64ull*1024*1024;
 constexpr std::uint64_t maximum_icc_bytes=4ull*1024*1024;
 constexpr std::uint64_t maximum_jpeg_tables=64ull*1024;
+// JPEG pixels times scans for one image: a fixed allowance that covers padded
+// tiles plus 16 scans of the image itself. Without it a 1 MB file of tiles that
+// reach far past the image, 100 scans each, takes about a minute.
+constexpr std::uint64_t jpeg_scan_allowance=1ull<<28,jpeg_scans_per_pixel=16;
 // 8M pixels in 16x16 tiles across 8 planes; bounds offset/count vectors.
 constexpr std::uint64_t maximum_chunks=1ull<<19;
 
@@ -341,6 +345,16 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
         TiffRequire(error==DecodeError::none,error);
     }
     const auto tables_size=stream.size();
+
+    if(jpeg){ // Bound the scan work of all chunks before decoding any; damage is reported by the decode.
+        std::uint64_t scans=0;
+        for(std::size_t i=0;i<offsets.size();++i){
+            TiffJpegInfo info;const auto chunk=bytes.subspan(std::size_t(offsets[i]),std::size_t(sizes[i]));
+            TiffRequire(ScanTiffJpeg(chunk,info)!=DecodeError::resource_limit,DecodeError::resource_limit);
+            scans+=info.scans;
+        }
+        TiffRequire(scans*tile_w*tile_h<=jpeg_scan_allowance+jpeg_scans_per_pixel*width*height,DecodeError::resource_limit);
+    }
 
     // Decoded sample store: JPEG/YCbCr arrive as RGB; everything else keeps spp.
     const unsigned stored=model==Model::ycbcr?3:spp;

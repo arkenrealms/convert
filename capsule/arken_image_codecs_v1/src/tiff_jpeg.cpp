@@ -146,6 +146,8 @@ DecodeError DecodeTiffJpeg(Bytes jpeg,std::uint32_t width,std::uint32_t height,
     if(!stbi_info_from_memory(data,int(jpeg.size()),&w,&h,&n))return DecodeError::invalid_layout;
     if(w<=0||h<=0||std::uint32_t(w)!=width||std::uint32_t(h)!=height)return DecodeError::invalid_dimensions;
     if(unsigned(n)!=components)return DecodeError::unsupported_content;
+    // stb fills whatever a cut stream does not cover, so the end marker must be there.
+    if(!info.end)return DecodeError::truncated;
     int ow=0,oh=0,on=0;
     std::unique_ptr<unsigned char,decltype(&stbi_image_free)> pixels(
         stbi_load_from_memory(data,int(jpeg.size()),&ow,&oh,&on,int(components)),stbi_image_free);
