@@ -122,6 +122,8 @@ void prepare(const fs::path& root) {
    const auto label=who+" to "+target.id+" ["+owners(assembly,sample.format,target.id)+"]";
    const auto result=convert(sample.format,target.id,sample.bytes,{},label);
    if(!result){if(first.empty())first=target.id+": "+result.failure->message+" ("+result.failure->code+")";continue;}
+   // Hidden state shows here; the comparison with the server catches the rest.
+   if(index==0)failures.expect(convert(sample.format,target.id,sample.bytes,{},label+" (again)").bytes==result.bytes,label+": converting twice gives different bytes");
    any=true;if(index==0)pairs.push_back({sample.format,target.id,input,i});
    converted({{"source_path",input},{"output_path","outputs/"+sample.format+"-"+std::to_string(index)+"-to-"+target.id},
     {"input_format",sample.format},{"output_format",target.id}},sample.format,target.id,result,label);
