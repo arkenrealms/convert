@@ -2,10 +2,9 @@
 
 Status: native wrapper (`src/heif.cpp`, `DecodeImage(Format::heif, ...)`) with its native
 qualification test (`tests/heif_tests.cpp`, ctest `ArkenImageCodecsV1.Heif`). HEIC/HEIF is
-**not** admitted to any product surface: it is absent from `source_formats.hpp`, from
-`SupportsStandaloneInput`, from the `conversion_files.v1` schema, from the standalone MCP
-commands and from the README. Nothing here is a release, a browser result, or a conversion
-command. The dependency milestone it builds on is convert/r6364 (libheif 1.23.7 + libde265 1.1.3,
+admitted by one product surface: the universal `convert_file` tool of the standalone server,
+through the format registry (`heic`, decode only). It is absent from `source_formats.hpp`, from
+`SupportsStandaloneInput`, from the typed tools and from the hosted and browser profiles. The dependency milestone it builds on is convert/r6364 (libheif 1.23.7 + libde265 1.1.3,
 HEVC decoding only, no dynamic plugins, `-ffp-contract=off`).
 
 The decoder is compiled into `arken_image_codecs_v1` only when `ARKEN_IMAGE_CODECS_V1_HEIF` is ON
@@ -26,8 +25,9 @@ described below lives in `src/heif_common.cpp` and is shared verbatim by both wr
 admitted coded item type differs.
 The accepted HEIC fingerprint is unchanged with the AV1-enabled instance.
 
-Any in-process caller of `DecodeImage` can reach the HEIC decoder in this build; the conversion
-owners refuse `Format::heif` because no admission predicate lists it.
+The registry (`capsule/arken_file_conversion_v1/src/formats.cpp`) calls `DecodeImage` with
+`RasterProfile::photographic`. The typed conversion owners refuse `Format::heif` because no
+admission predicate lists it.
 
 ## 1. Admitted profile
 
@@ -61,8 +61,8 @@ such a conversion as primary-only. Image tracks (`heif_context_has_sequence`) re
 File suffixes play no role; the caller states `Format::heif` and libheif parses the bytes.
 
 Consumer caution: other codecs use `frameCount` for animation frames (GIF converts its first frame
-by an explicit `firstFrameOnly` catalogue flag). A future HEIF admission must decide its own
-`frameCount > 1` behaviour rather than reuse the GIF wording.
+by an explicit `firstFrameOnly` catalogue flag). `convert_file` converts the primary image and
+adds `top_level_images` to the report when the file holds more than one.
 
 ### 2.2 Bounded context and limits mapping
 
@@ -79,8 +79,12 @@ Every libheif security limit that bounds the decode is set per call from `Decode
 | `max_memory_block_size` | clamp(8P bytes, 16 MiB, 256 MiB) | 64 MiB | 16 MiB |
 | `max_total_memory` | clamp(32P bytes, 64 MiB, 1 GiB) | 256 MiB | 64 MiB |
 
+Under `RasterProfile::photographic` (the registry; P = 64 Mi) `max_number_of_tiles` is 1024,
+`max_items` 4096, and the upper clamps of the two memory limits are 512 MiB and 2 GiB: a 64 MP
+grid of 512x512 tiles can need more than 256 tiles, and phone files add a tiled gain map.
+
 `max_total_memory` covers libheif's own accounted allocations only, not libde265's internal
-picture buffers or the returned RGBA vector; no peak-memory measurement exists yet. Tiles decode
+picture buffers or the returned RGBA vector; section 4.1 has whole-process measurements. Tiles decode
 on the calling thread (`heif_context_set_max_decoding_threads(ctx, 0)`) and libde265 runs with
 one codec thread, matching the single-thread browser path. `strict_decoding` is on.
 
@@ -222,13 +226,9 @@ fingerprint.
   10-bit SDR to RGBA8 has been chosen or tested.
 - **HDR and gain-map rejection on a real file.** Rejection of PQ/HLG is tested only on edited
   NCLX boxes; the gain-map disposition (SDR primary, map ignored) is untested on a real file.
-- **12 MP admission.** A 4032x3024 photo has 12,192,768 pixels. It exceeds the standalone
-  profile (1,048,576 pixels, 4096 per dimension), the default `DecodeOptions` ceiling
-  (8,388,608) and is refused under `largeRaster`. Even the 1280x854 accepted sample
-  (1,093,120 pixels) exceeds the standalone limit, which the test asserts. A phone-photo profile
-  needs its own admitted pixel budget and measured peak memory; enlarging every decoder's default
-  or the hosted budget is not authorised.
-- **Memory and time.** No peak-memory or timing measurement exists for this wrapper.
+- **Phone files.** The large-image runs below used synthetic single-item HEICs written by
+  pillow-heif (x265). No phone photograph and no large tiled grid was converted.
+- **Memory and time.** Measured only for the synthetic images in section 4.1.
 - **Browser.** The wrapper has not been compiled to Wasm or run in a browser; only the dependency
   check has (r6364).
 - **LGPL distribution.** libheif and libde265 are LGPL-3.0-or-later; the combined instance also
@@ -236,31 +236,26 @@ fingerprint.
   notices must ship too (recipes record `COPYING`
   digests and patches). Statically linking them into the standalone binary creates source/relink
   obligations (notices, exact upstream sources, the pinned patches and build configuration, and
-  the materials to relink against a modified library) that are not yet met. Nothing here
+  the materials to relink against a modified library). Since `convert_file` admits HEIC and AVIF
+  they apply to every distributed binary; LGPL_COMPLIANCE.md lists what is open. Nothing here
   establishes legal clearance.
 
-## 5. Remaining steps to admit HEIC to the standalone MCP later
+### 4.1 Large images through the registry
 
-Each step is separate evidence; none follows from this wrapper's test.
+Linux x86-64, Release, one run each on a loaded machine: CPU seconds and peak resident memory of
+a process that runs one registry conversion. The reference is pillow-heif 1.9.0, which uses the
+same libheif and libde265 versions, so equality shows correct handling at this size, not an
+independent decoder's agreement.
 
-1. Close the section 4 gaps that the chosen surface needs: at least a real phone grid with
-   `irot` and ICC compared against an independent reference; an explicit decision on
-   `frameCount > 1` (refuse, or convert the primary and say so in the result); and an admitted
-   pixel budget for phone-sized images with measured memory, or an explicit statement that the
-   standalone profile admits only images within 1,048,576 pixels.
-2. `capsule/arken_file_conversion_v1/api.hpp`: add `image::Format::heif` to
-   `SupportsStandaloneInput` only (HEIC export is out of scope, so not to any output predicate,
-   not to hosted `SupportsInput`, not to the browser profile), with the profile wording in its
-   comment, and extend `tests/image_tests.cpp` with HEIC-to-PNG/JPEG pairs, the JPEG alpha
-   policy (explicit white matte), limit and rejection cases.
-3. `capsule/arken_file_conversion_commands_v1/schema/conversion_files.arken-schema`: add
-   `value heif @value_id(14)` to `enum input_kind` (matching `Format::heif = 14`).
-4. `capsule/arken_file_conversion_commands_v1/src/commands.cpp`: add `heic_to_png` and
-   `heic_to_jpeg` commands whose descriptions state the profile (primary still image only,
-   8-bit SDR, transforms applied, collections reported, HDR rejected, limits), plus their stdio
-   test coverage in `tests/commands.cpp`.
-5. `capsule/arken_image_codecs_v1/source_formats.hpp`: add `heic`/`heif` entries only when a
-   surface that uses filename eligibility is admitted.
-6. `README.md`: document the new commands, the profile and its limits, and the LGPL notice and
-   source offer that the distribution arrangement requires.
-7. Complete the LGPL deliverables (section 4) before any public binary is distributed.
+| HEIC source | To PNG | CPU | Peak |
+| --- | --- | --- | --- |
+| 16384x64 | pixels equal | 0.4 s | not measured |
+| 4032x3024 | pixels equal | 5.2 s | 147 MiB |
+| 16384x4096 (67,108,864 pixels) | pixels equal | 7.8 s | 543 MiB |
+
+## 5. Other surfaces
+
+The typed image tools, the hosted service, the browser profile and `source_formats.hpp` do not
+admit HEIC. Admitting it there is separate work: an admission predicate, a schema value
+(`Format::heif = 14`), their own limits and tests. The LGPL deliverables must be complete before
+any binary is distributed.
