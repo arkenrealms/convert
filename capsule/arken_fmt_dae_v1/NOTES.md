@@ -95,7 +95,7 @@ for 1.4):
   - two-dimensional positions (6), morph chains (3), wrong `vertices` names (4): not confirmed by another program;
   - decimal commas (2): assimp agrees.
 - The 3 files that pycollada cannot read instance nodes from inside a library node. assimp gives other
-  results; one was checked by hand.
+  results; `2insts` equals its reference scene and `1inst2inLN` was checked by hand.
 
 What the corpus changed: decimal commas, wrong `vertices` and array names, lookat without direction, the
 meaning of nested assets, the direction of `skew`.
