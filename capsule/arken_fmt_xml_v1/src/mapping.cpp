@@ -437,10 +437,15 @@ private:
                 continue;
             }
             if (member.value.array.empty()) ++statistics_.emptyArrays;
+            if (member.value.array.size() == 1) ++statistics_.singleItemArrays;
             for (const auto& entry : member.value.array) element(name, entry, depth + 1);
         }
     }
-    [[nodiscard]] static bool isBlank(const Value& value) { return value.kind == ValueKind::text && IsWhitespace(value.text); }
+    // Writes nothing but whitespace, or nothing at all.
+    [[nodiscard]] static bool isBlank(const Value& value) {
+        return value.kind == ValueKind::null || (value.kind == ValueKind::bytes && value.bytes.empty())
+            || (value.kind == ValueKind::text && IsWhitespace(value.text));
+    }
     void mixed(const std::vector<Value>& items, std::uint32_t depth) {
         // When all the text is blank, a reader would take it for formatting: mark it as deliberate.
         const bool blank = std::ranges::all_of(items, [](const Value& v) { return v.kind == ValueKind::object || isBlank(v); });

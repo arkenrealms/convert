@@ -67,6 +67,7 @@ struct Statistics {
     // writer
     std::uint64_t typedScalars = 0;       // booleans, numbers and timestamps written as text
     std::uint64_t nulls = 0, emptyArrays = 0, emptyObjects = 0, base64Values = 0, unnamedArrays = 0, encodedNames = 0;
+    std::uint64_t singleItemArrays = 0;   // written as one plain element: reads back as an array only with always_array
 };
 struct ReadResult {
     Failure failure;
