@@ -20,7 +20,10 @@ std::string boundedText(std::string_view,std::size_t maximum);
 // each value holds at most 1024 bytes and all entries together 128 KiB. Entries that do not fit
 // are left out and counted in report_truncated.
 inline constexpr std::size_t maximumReportTextBytes=1024,maximumReportBytes=128*1024;
-// true/false and canonical integers become JSON scalars; a repeated name becomes an array.
+// The registry holds text only, so the name decides the type, never the look of the value: a
+// canonical integer or true/false becomes a JSON scalar only under a count or flag name of the
+// built-in formats, or a name ending in _dropped or _count. Everything else is a JSON string, so
+// that a sheet named "42" stays text. A repeated name becomes an array.
 Json reportJson(const registry::Report&);
 // Declared by the step, or by the step for the options actually used (WebP without lossless).
 bool lossy(const registry::Registry::Conversion&);

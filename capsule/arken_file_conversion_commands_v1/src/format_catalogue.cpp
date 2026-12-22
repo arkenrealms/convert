@@ -36,6 +36,21 @@ std::string cell(std::string_view text) {
  for(const char c:text){if(c=='|')result+="\\|";else if(c=='\n'||c=='\r')result+=' ';else result+=c;}
  return result;
 }
+// Counts and flags the built-in formats report (Number and Flag in formats.cpp), except those the
+// suffixes in scalarName already cover. Sorted.
+constexpr std::string_view scalarNames[]={
+ "alpha_flattened","bits_per_sample","block_quotes","byte_order_mark","channels","chapters","code_blocks","columns","comments_skipped","cues",
+ "dropped_blocks","dropped_cue_settings","dropped_elements","dropped_identifiers","encoder_delay_trimmed","encoder_delay_unknown",
+ "excluded_annotations","excluded_deletions","excluded_graphics","excluded_images","excluded_navigation","excluded_non_linear","excluded_notes",
+ "excluded_placeholders","excluded_scripts","excluded_unsupported_items","formulas","formulas_without_value","frames","headings","height",
+ "html_escaped","images","images_as_text","links","links_as_text","list_items","lossy_output","lossy_source","merged_ranges","missing_indices",
+ "notes_included","original_sample_rate","paragraphs","ragged_rows","renamed_keys","rows","sample_rate","selected_sheet","silenced_frames",
+ "skipped_metadata","slides","source_bits_per_channel","source_frames","streams_skipped","stripped_tags","table_rows","tables","tables_as_paragraphs",
+ "tags_skipped","thematic_breaks","toc_headings","trimmed_leading_frames","trimmed_repeated_cells","trimmed_repeated_rows","trimmed_trailing_frames",
+ "unknown_entities","unsafe_images","unsafe_links","width"};
+bool scalarName(std::string_view name) {
+ return name.ends_with("_dropped")||name.ends_with("_count")||std::ranges::binary_search(scalarNames,name);
+}
 std::string code(std::string_view text){return text.empty()?std::string():"`"+cell(text)+"`";}
 template<class Range> std::string codes(const Range& values,std::string_view separator=", ") {
  std::string result;
@@ -124,7 +139,8 @@ std::string boundedText(std::string_view text,std::size_t maximum) {
  return cut?result+"...":result;
 }
 Json reportJson(const R::Report& report) {
- const auto scalar=[](const std::string& text)->Json{
+ const auto scalar=[](const std::string& name,const std::string& text)->Json{
+  if(!scalarName(name))return text;
   if(text=="true"||text=="false")return text=="true";
   std::int64_t number=0;const auto end=text.data()+text.size();const auto parsed=std::from_chars(text.data(),end,number);
   // Exact in every JSON client: canonical text within 2^53.
@@ -137,9 +153,9 @@ Json reportJson(const R::Report& report) {
   const auto size=name.size()+text.size()+8;
   if(size>maximumReportBytes-used){++omitted;continue;}
   used+=size;
-  if(!result.contains(name)){result[name]=scalar(text);continue;}
+  if(!result.contains(name)){result[name]=scalar(name,text);continue;}
   if(repeated.insert(name).second)result[name]=Json::array({result[name]});
-  result[name].push_back(scalar(text));
+  result[name].push_back(scalar(name,text));
  }
  if(omitted)result["report_truncated"]=omitted;
  return result;
