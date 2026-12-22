@@ -280,6 +280,13 @@ bool SchemeColon(std::string_view text, std::size_t at, int next) {
         if (Alpha(static_cast<std::uint8_t>(text[start]))) return true;
     return false;
 }
+bool ReferenceLike(std::string_view text) {
+    for (std::size_t i = 1; i < text.size() && i < 40; ++i) {
+        if (text[i] == ';') return i > 1;
+        if (!Alnum(static_cast<std::uint8_t>(text[i])) && !(text[i] == '#' && i == 1)) return false;
+    }
+    return false;
+}
 std::string Reference(char c) { return "&#" + std::to_string(static_cast<unsigned>(static_cast<std::uint8_t>(c))) + ";"; }
 
 void Writer::between(doc::BlockKind previous, doc::BlockKind next, const ListItem*) {

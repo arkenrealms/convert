@@ -101,11 +101,12 @@ protected:
                 case '<': out.put("&lt;"); continue;
                 case '>': out.put("&gt;"); continue;
                 case '&':
-                    out.put(Alpha(n) || n == '#' ? "&amp;" : "&");
+                    out.put(ReferenceLike(t.substr(i)) ? "&amp;" : "&");
                     continue;
                 case '@': case '"': encode = true; break;
-                case '*': case '_': case '+': case '^': case '~': case '!': case '-':
-                    encode = encode || (!Alnum(p) && !Blank(n)) || (c == '-' && p == c) || (marked && In(c, "*_")); break;
+                case '*': case '_': case '+': case '^': case '~': case '-':
+                    encode = encode || (!Alnum(p) && !Blank(n)) || p == c || (marked && In(c, "*_")); break;
+                case '!': encode = !Blank(n); break; // a later '!' would close an image
                 case '%': encode = !Digit(p) || !Blank(n); break;
                 case '?': case '=': case '.': encode = encode || p == c; break;
                 case '(':
@@ -115,7 +116,7 @@ protected:
                 case '{': encode = p < 0; break;
                 case '|': encode = encode || inCell; break;
                 case ':': encode = encode || SchemeColon(t, i, n); break;
-                case 'x': encode = encode || dimension(t, i) || (p == '.' && n == '.'); break;
+                case 'x': case 'X': encode = encode || dimension(t, i) || (p == '.' && n == '.'); break;
                 default: break;
             }
             if (encode) out.put(Reference(t[i]));
