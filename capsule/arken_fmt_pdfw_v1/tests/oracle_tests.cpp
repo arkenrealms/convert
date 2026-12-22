@@ -118,11 +118,11 @@ void Documents(const Tools& tools) {
             Check(report.find(piece) != std::string::npos, std::string("pdfinfo lacks ") + piece + "\n" + report);
     }
     if (tools.text) Check(Tokens(Shell("pdftotext -f 2 -l 2 -raw a.pdf -")).ends_with(" 2"), "page number missing");
-    // Characters without a glyph stay searchable.
+    // Characters drawn as plain letters and characters without a glyph stay searchable.
     Document chinese;
-    chinese.blocks.push_back(Make(BlockKind::paragraph, "\xE4\xB8\xAD\xE6\x96\x87\xE5\xAD\x97"));
+    chinese.blocks.push_back(Make(BlockKind::paragraph, "\xE4\xB8\xAD\xE6\x96\x87\xE5\xAD\x97 \xF0\x9D\x91\x96"));
     Inspect(tools, "missing glyphs", pdfw::WriteDocument(chinese));
-    if (tools.text) Check(Tokens(Shell("pdftotext -enc UTF-8 a.pdf -")) == "\xE4\xB8\xAD\xE6\x96\x87\xE5\xAD\x97", "missing glyphs lost their text");
+    if (tools.text) Check(Tokens(Shell("pdftotext -enc UTF-8 a.pdf -")) == "\xE4\xB8\xAD\xE6\x96\x87\xE5\xAD\x97 \xF0\x9D\x91\x96", "missing glyphs lost their text");
 }
 constexpr std::string_view script = R"py(
 import re, sys, zlib

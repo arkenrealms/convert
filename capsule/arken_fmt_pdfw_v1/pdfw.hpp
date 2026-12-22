@@ -48,7 +48,7 @@ struct Statistics {
     bool grayscale = false, softMask = false, scaledToPageLimit = false;
     // Documents.
     std::uint64_t blocks = 0, emptyBlocks = 0, standardFonts = 0, embeddedFonts = 0, embeddedCharacters = 0,
-        missingGlyphs = 0, controlCharactersDropped = 0, invisibleCharactersDropped = 0, invalidUtf8Replaced = 0,
+        missingGlyphs = 0, lettersSubstituted = 0, ligaturesExpanded = 0, controlCharactersDropped = 0, invisibleCharactersDropped = 0, invalidUtf8Replaced = 0,
         spacesNormalized = 0, hyphensNormalized = 0, rightToLeftCharacters = 0, complexScriptCharacters = 0,
         combiningMarks = 0, links = 0, linksDropped = 0, wordsBroken = 0, codeLinesWrapped = 0,
         codeLanguagesDropped = 0, bookmarks = 0, tablesShrunk = 0, tablesSplitByColumns = 0;

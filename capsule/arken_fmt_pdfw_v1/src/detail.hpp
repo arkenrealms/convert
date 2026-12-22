@@ -62,6 +62,10 @@ std::span<const unsigned char> DejaVuSans() noexcept;
 std::span<const unsigned char> DejaVuSansBold() noexcept;
 std::span<const unsigned char> DejaVuSansMono() noexcept;
 
+// The plain letter or digit behind a mathematical alphanumeric or full-width ASCII
+// character; the character itself when it is neither.
+[[nodiscard]] char32_t PlainLetter(char32_t);
+
 // TrueType face with bounds-checked table access.
 class Face {
 public:
@@ -88,6 +92,8 @@ class Embedded {
 public:
     Embedded(std::string_view name, std::span<const unsigned char> data, bool monospace, bool bold);
     [[nodiscard]] bool has(char32_t c) const { return face_.glyph(c) != 0; }
+    // True when a styled variant (mathematical or full-width letter) can be drawn as its plain letter.
+    [[nodiscard]] bool substitutes(char32_t c) const { return face_.glyph(PlainLetter(c)) != 0; }
     struct Code { std::uint16_t cid, width; };
     // A character the face lacks gets a CID of its own that draws the replacement glyph, so
     // the text can still be copied and searched.

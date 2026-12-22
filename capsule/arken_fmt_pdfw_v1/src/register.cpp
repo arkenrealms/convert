@@ -87,6 +87,7 @@ registry::Encoded EncodeDocument(const registry::Model& model, const registry::O
     const std::pair<const char*, std::uint64_t> counts[] = {
         {"links", s.links}, {"links_dropped", s.linksDropped}, {"bookmarks", s.bookmarks}, {"embedded_fonts", s.embeddedFonts},
         {"embedded_characters", s.embeddedCharacters}, {"missing_glyphs", s.missingGlyphs},
+        {"letters_substituted", s.lettersSubstituted}, {"ligatures_expanded", s.ligaturesExpanded},
         {"right_to_left_characters_unshaped", s.rightToLeftCharacters}, {"complex_script_characters_unshaped", s.complexScriptCharacters},
         {"combining_marks_unpositioned", s.combiningMarks}, {"control_characters_dropped", s.controlCharactersDropped},
         {"invisible_characters_dropped", s.invisibleCharactersDropped}, {"invalid_utf8_replaced", s.invalidUtf8Replaced},
