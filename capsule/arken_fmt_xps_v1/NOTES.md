@@ -68,7 +68,10 @@ images_dropped, alternate_texts_dropped, unknown_elements_dropped, non_finite_va
 64 MiB source, 65,536 ZIP members, 32 MiB per part, 256 MiB of markup in all, 32 MiB per font and
 128 MiB of fonts, XML depth 256 and 128 attributes, 4,096 documents, 20,000 pages, 250,000 glyph
 runs per page and 4 million in all, 64 MiB of text, 1 million blocks, and budgets for resource
-lookups, link tests and recorded or replayed brush markup (brush nesting 16).
+lookups, link tests and recorded or replayed brush markup (brush nesting 16). Attributes of replayed
+brush markup and copies of remote dictionaries are charged to the lookup budget, the copy of a link
+target in every output run to the text budget. At most 32 `Ignorable` namespaces and 32
+`ProcessContent` names are in force at once.
 
 ## Rejections
 

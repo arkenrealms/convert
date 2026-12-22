@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include <algorithm>
 
 namespace arken::fmt::xps::detail {
 namespace {
@@ -323,7 +324,8 @@ bool MarkupReader::next(Event& event) {
         frame.ignorable = ignorable_.size();
         frame.process = process_.size();
         if (const auto* list = event.find("Ignorable", Ns::compatibility))
-            for (const auto ns : prefixes(*list)) ignorable_.push_back(ns);
+            for (const auto ns : prefixes(*list))
+                if (std::find(ignorable_.begin(), ignorable_.end(), ns) == ignorable_.end()) ignorable_.push_back(ns);
         if (const auto* list = event.find("ProcessContent", Ns::compatibility)) {
             const std::string_view names = *list;
             for (std::size_t i = 0; i < names.size();) {
@@ -334,10 +336,13 @@ bool MarkupReader::next(Event& event) {
                 const auto one = names.substr(start, i - start);
                 const auto colon = one.find(':');
                 if (colon == std::string_view::npos) Fail(Error::xml_malformed);
-                process_.emplace_back(xml_.resolve(one.substr(0, colon)), std::string(one.substr(colon + 1)));
+                std::pair<std::uint32_t, std::string> entry(xml_.resolve(one.substr(0, colon)), one.substr(colon + 1));
+                if (std::find(process_.begin(), process_.end(), entry) != process_.end()) continue;
+                if (process_.size() >= 32) Fail(Error::xml_limit); // compared with every foreign element
+                process_.push_back(std::move(entry));
             }
         }
-        if (ignorable_.size() > 256 || process_.size() > 256) Fail(Error::xml_limit);
+        if (ignorable_.size() > 32) Fail(Error::xml_limit);
         const bool insideAlternate = !frames_.empty() && frames_.back().alternate;
         const auto drop = [&] {
             ignorable_.resize(frame.ignorable);
