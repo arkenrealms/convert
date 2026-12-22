@@ -216,7 +216,11 @@ private:
         if (profile_.usable()) {
             const void* source = document_.depth == 32 ? static_cast<const void*>(real_.data())
                 : document_.depth == 16 ? static_cast<const void*>(wide_.data()) : samples_.data();
-            return profile_.apply(source, document_.depth, rgba, width_);
+            if (!profile_.apply(source, document_.depth, rgba, width_)) return false;
+            // The white point matrices are rounded, so gray can come out one step off neutral.
+            if (document_.mode == Mode::gray)
+                for (std::size_t x = 0; x < width_; ++x) rgba[x * 4] = rgba[x * 4 + 2] = rgba[x * 4 + 1];
+            return true;
         }
         for (std::size_t x = 0; x < width_; ++x) {
             const std::size_t at = x * 4;
