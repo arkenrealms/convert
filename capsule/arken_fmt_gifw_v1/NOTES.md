@@ -41,11 +41,12 @@ No randomness, no dependence on point order; floating point is limited to compar
 ## Report
 
 `colors_before` and `colors_after` (opaque colours), `quantized`, `dithered`,
-`alpha_thresholded` (pixels whose alpha changed), `transparent_pixels`, `pixels_lossy`
-(quantised or thresholded). Only when they apply: `transparent_rgb_dropped` (hidden colours
+`alpha_thresholded` (pixels whose alpha changed), `transparent_pixels`, `lossy_output`
+(true when quantised or thresholded). Only when they apply: `transparent_rgb_dropped` (hidden colours
 under transparent pixels), `frames_not_written` (frames, pages or renditions of the source
-beyond the decoded one), `sprite_offset_dropped`. The registry's `lossy` flag is per encoder
-and therefore always true; `pixels_lossy` is the answer for one conversion.
+beyond the decoded one), `sprite_offset_dropped`. Loss
+depends on the image, so the static `Encoder::lossy` flag stays false and `lossy_output`, which
+the catalogue layer honours, answers for each conversion. Hidden colours alone do not count as loss.
 
 ## Rejections
 
@@ -70,10 +71,21 @@ every pixel; exact images compare exactly, reduced ones meet a PSNR bound. It is
 says so, when python3 with Pillow and numpy is missing. `--corpus DIRECTORY` does the same over
 real files.
 
-Corpus results are recorded below once the sweep completes.
+Corpus (2026-12-22): 384 PNG, JPEG, GIF, WebP, BMP, TGA and ICO files from the test suites of
+python-pillow/Pillow and image-rs/image; Pillow could not open 27. The other 357 were each
+encoded with the defaults, with `dither=true` and with `colors=16`: 1071 outputs, 723 exact and
+348 reduced, all opened by Pillow and FFmpeg with identical pixels. On the 67 opaque images that
+needed 256-colour reduction the mean PSNR was 43.7 dB plain (minimum 32.3), 41.7 dB dithered,
+against 40.3 dB for Pillow's own median cut, which was never better.
+
+`gifw_tests` also ran clean with the capsule and the test compiled under AddressSanitizer and
+UBSan (the image capsule itself uninstrumented). The assembled server's own registry tests were
+not run on this branch.
 
 ## Known gaps
 
+- The gif to gif route becomes available once the built-in reader is registered; it keeps only the
+  first frame of an animation and reports `frames_not_written`.
 - One frame: animation is owned elsewhere. No interlaced output.
 - `colors_before` counts colours after the alpha rule, not hidden ones.
 - Partial alpha is thresholded, never blended with a matte or dithered.
