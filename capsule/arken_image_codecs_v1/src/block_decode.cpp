@@ -125,7 +125,7 @@ DecodeError DecodeDxt(
     const std::uint32_t bytes_per_block = dxt3 || dxt5 ? 16u : 8u;
     const std::uint64_t blocks_x = (static_cast<std::uint64_t>(width) + 3u) / 4u;
     const std::uint64_t blocks_y = (static_cast<std::uint64_t>(height) + 3u) / 4u;
-    if(!width || !height || width > 8192 || height > 8192 ||
+    if(!width || !height || width > photographicMaximumDimension || height > photographicMaximumDimension ||
        output.size() != static_cast<std::uint64_t>(width) * height * 4)
         return DecodeError::invalid_dimensions;
     std::uint64_t const required_bytes = blocks_x * blocks_y * bytes_per_block;

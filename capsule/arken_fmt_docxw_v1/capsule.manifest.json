@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_docxw_v1",
+  "name": "Arken Format: DOCX writer",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only deterministic WordprocessingML (.docx) writer over the document block model (headings, emphasis, nested lists, tables, hyperlinks, block quotes, code blocks, thematic breaks), registered as an encoder of the built-in docx format.",
+  "public_dependencies": [],
+  "private_dependencies": ["arken_document_extraction_v1"],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
