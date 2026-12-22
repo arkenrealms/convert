@@ -29,9 +29,10 @@ public:
         ++clock_;
         if (!open_[level]) {
             // All ordered lists share one definition and therefore Word's counters. Below an
-            // ordered item counted since this level was last used, the level restarts by itself.
+            // ordered item counted since this level was last used, the level restarts by itself;
+            // a deeper item in between would already have counted the level it skipped.
             const auto shallower = level ? *std::max_element(last_.begin(), last_.begin() + level) : 0;
-            if (level && open_[level - 1] && shallower > last_[level]) {
+            if (level && open_[level - 1] && shallower > *std::max_element(last_.begin() + level, last_.end())) {
                 open_[level] = open_[level - 1];
             } else {
                 sequences_.push_back({level});
