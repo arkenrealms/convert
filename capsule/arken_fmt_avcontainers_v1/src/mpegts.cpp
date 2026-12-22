@@ -17,7 +17,7 @@ Framing Detect(View v) {
             ++seen;
             hits += v[p] == 0x47;
         }
-        if (seen < 3 || hits < 3 || hits * 4 < seen * 3 || v[first] != 0x47) return;
+        if (seen < 3 || hits < 3 || hits * 2 < seen || v[first] != 0x47) return;
         if (!best.size || hits * bestSeen > bestHits * seen) {
             best = {size, first};
             bestHits = hits;

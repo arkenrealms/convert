@@ -43,8 +43,8 @@ bool Parse(View v, std::size_t p, Header& h) noexcept {
     h.sideInfo = h.layer != 3 ? 0 : h.version == 0 ? (h.channels == 1 ? 17 : 32) : (h.channels == 1 ? 9 : 17);
     return true;
 }
-// A header followed by up to three compatible headers at the exact frame distance. A frame
-// that ends the track counts only where a frame was expected anyway.
+// A header followed by compatible headers at the exact frame distance: three after a search,
+// one where a frame was expected anyway, fewer only when the track ends first.
 bool Confirmed(View v, std::size_t p, bool expected, Header& first) noexcept {
     if (!Parse(v, p, first) || first.freeFormat) return false;
     std::size_t at = p;
@@ -54,6 +54,7 @@ bool Confirmed(View v, std::size_t p, bool expected, Header& first) noexcept {
         at += h.bytes;
         if (!v.has(at, 4)) return i > 0 || (expected && at == v.size);
         if (!Parse(v, at, h) || h.freeFormat || !h.same(first)) return false;
+        if (expected) return true;
     }
     return true;
 }
@@ -124,6 +125,9 @@ arken::audio::v1::Audio DecodeMpegAudio(Context& ctx, const AudioFormat&, const 
             while (next < stop && !Confirmed(v, next, false, h)) ++next;
             if (next >= stop) {
                 if (stop != v.size) Fail("corrupt_stream", "The MPEG audio track has no valid frame within the search limit.");
+                // Some multiplexers declare AAC as MPEG audio.
+                if (frames.empty() && v.has(0, 2) && ((v[0] == 0xff && (v[1] & 0xf6) == 0xf0) || (v[0] == 0x56 && (v[1] & 0xe0) == 0xe0)))
+                    Fail("unsupported_codec", "The track is declared as MPEG audio but holds AAC, which this conversion does not decode.");
                 if (frames.empty()) Fail("corrupt_stream", "The audio track holds no valid MPEG audio frame.");
                 if (v.size - p > edgeBytes) ctx.damage("corrupt_stream", "The MPEG audio track ends with bytes that are not audio frames.");
                 trailing = v.size - p;
