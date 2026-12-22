@@ -52,7 +52,7 @@ Signature signature(sv line) {
     if (begins(className, "language-")) className.erase(0, 9);
     if (const auto end = className.find_first_of("# "); end != std::string::npos) className.resize(end);
     result.name = name;
-    result.language = className;
+    if (className.find('\x01') == std::string::npos) result.language = className;
     result.length = std::min(i + 1, line.size());
     return result;
 }
@@ -81,6 +81,29 @@ private:
     std::map<std::string, std::string, std::less<>> aliases_;
     std::vector<std::pair<std::string, std::string>> literals_; // text, "pre" or ""
 
+    // Text with the literals its marks stand for.
+    std::string expanded(sv s) {
+        std::string out;
+        for (std::size_t i = 0; i < s.size();) {
+            if (s[i] == '\x01') {
+                const auto& literal = literals_[number(s.substr(i + 1, 12), 0, literals_.size() - 1)].first;
+                b.text(literal.size());
+                out += literal;
+                i = std::min(s.find('\x02', i), s.size() - 1) + 1;
+            } else out += s[i++];
+        }
+        return out;
+    }
+    void put(Runs& out, sv text, const Style& style) {
+        if (text.find('\x01') == npos && style.link.find('\x01') == npos) {
+            b.put(out, text, style);
+            return;
+        }
+        const auto address = expanded(style.link);
+        auto plain = style;
+        plain.link = address;
+        b.put(out, expanded(text), plain);
+    }
     // Comments, <pre> and <notextile> are taken out first; \x01 n \x02 stands for them.
     std::string strip(sv s) {
         std::string out;
@@ -163,7 +186,7 @@ private:
                 const auto& literal = literals_[number(line.substr(1), 0, literals_.size() - 1)];
                 if (literal.second.empty()) {
                     Runs out;
-                    b.put(out, literal.first, {});
+                    put(out, literal.first, {});
                     b.paragraph(std::move(out), {});
                 } else b.code(literal.first, {}, {});
                 ++i;
@@ -287,7 +310,7 @@ private:
         if (head.name == "notextile") {
             ++b.c.literalConstructs;
             Runs out;
-            b.put(out, join(b, lines, 0, lines.size()), {});
+            put(out, join(b, lines, 0, lines.size()), {});
             b.paragraph(std::move(out), {});
             return;
         }
@@ -406,7 +429,7 @@ private:
             return current;
         };
         const auto flush = [&] {
-            b.put(out, plain, style());
+            put(out, plain, style());
             plain.clear();
         };
         const auto link = [&](std::size_t i, std::size_t& next, bool bracketed) { // at the opening quote
@@ -439,9 +462,9 @@ private:
             inner.link = target;
             ++b.c.links;
             State none;
-            if (text == "$") b.put(out, target, inner);
+            if (text == "$") put(out, target, inner);
             else if (depth < maximumDepth) inlineInto(out, text, inner, none, depth + 1);
-            else b.put(out, text, inner);
+            else put(out, text, inner);
             next = stop + (bracketed ? 1 : 0);
             return true;
         };
@@ -475,7 +498,7 @@ private:
                 else if (c == '@') ++b.c.inlineCodeFlattened;
                 else ++b.c.stylesDropped;
                 State none;
-                if (c == '@' || depth >= maximumDepth) b.put(out, content, inner);
+                if (c == '@' || depth >= maximumDepth) put(out, content, inner);
                 else inlineInto(out, content, inner, none, depth + 1);
                 next = after + (bracketed ? 1 : 0);
                 return true;
@@ -533,6 +556,7 @@ private:
                     else if (oneOf(tag.name, {"i", "em"})) change(state.italic);
                     else if (oneOf(tag.name, {"code", "tt", "kbd", "samp"})) b.c.inlineCodeFlattened += !tag.closing;
                     else ++b.c.htmlTagsDropped;
+                    if (separates(tag.name)) plain += ' ';
                     i += tag.length;
                     continue;
                 }
@@ -577,7 +601,7 @@ private:
                             if (!inner.link.empty()) ++b.c.links;
                             i = stop;
                         }
-                        b.put(out, text.empty() ? target : text, inner);
+                        put(out, text.empty() ? target : text, inner);
                         continue;
                     }
                 }
@@ -589,7 +613,7 @@ private:
                             Style inner = style();
                             inner.link = s.substr(i, end - i);
                             ++b.c.links;
-                            b.put(out, inner.link, inner);
+                            put(out, inner.link, inner);
                             i = end;
                             continue;
                         }

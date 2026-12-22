@@ -89,6 +89,7 @@ bool Asciidoc::entry(sv line) {
         const auto open = resolved.find('[');
         if (open != std::string::npos && resolved.back() == ']') resolved = resolved.substr(open + 1, resolved.size() - open - 2);
     }
+    b.text(key.size() + resolved.size());
     values_.insert_or_assign(std::move(key), std::move(resolved));
     return true;
 }
@@ -250,6 +251,8 @@ void Asciidoc::parse(sv line, Attributes& attributes) {
     }
     first = first.substr(0, first.find_first_of("#.%"));
     if (!first.empty()) attributes.style = first;
+    if (!first.empty() && !oneOf(first, {"source", "listing", "literal", "quote", "verse", "comment", "note", "tip", "important", "warning", "caution", "mermaid", "plantuml"}))
+        ++b.c.attributesDropped; // a style without effect here
     if (first.empty() && positional.size() > 1 && !positional[1].empty()) attributes.style = "source";
     if (attributes.style == "source" && positional.size() > 1 && !positional[1].empty()) attributes.language = positional[1];
     if (attributes.style == "quote" || attributes.style == "verse")
@@ -343,8 +346,9 @@ void Asciidoc::blocks(const Lines& lines, const Context& context) {
             if (end == lines.size()) ++b.c.unclosedMarkup;
             const auto from = i + 1;
             i = std::min(end + 1, lines.size());
-            if (kind == '/') {
+            if (kind == '/' || (kind == 'o' && attributes.style == "comment")) {
                 ++b.c.commentsDropped;
+                titled(attributes, place);
                 continue;
             }
             titled(attributes, place);
@@ -397,6 +401,7 @@ void Asciidoc::blocks(const Lines& lines, const Context& context) {
         }
         if (rule(line)) {
             levels.clear();
+            titled(pending, context);
             b.rule(context);
             pending = {};
             ++i;
@@ -417,6 +422,7 @@ void Asciidoc::blocks(const Lines& lines, const Context& context) {
             const auto level = line.find_first_not_of(line[0]);
             if (level != npos && level <= 6 && line[level] == ' ') {
                 levels.clear();
+                titled(pending, context);
                 pending = {};
                 auto text = trim(line.substr(level));
                 const auto tail = text.find_last_not_of(line[0]);
@@ -432,6 +438,7 @@ void Asciidoc::blocks(const Lines& lines, const Context& context) {
             const auto length = width(line);
             if (level != npos && allOf(under, under[0]) && under.size() + 1 >= length && under.size() <= length + 1 && line.back() != ':') {
                 levels.clear();
+                titled(pending, context);
                 pending = {};
                 b.heading(level + 1, runs(line));
                 i += 2;
@@ -527,6 +534,10 @@ void Asciidoc::blocks(const Lines& lines, const Context& context) {
         for (++i; i < lines.size() && !lines[i].empty() && !(fence(lines[i]) && lines[i] != "--") && !(!levels.empty() && (lines[i] == "+" || marker(lines[i]).length))
              && !(lines[i][0] == '[' && lines[i].back() == ']' && (alpha(lines[i][1]) || lines[i][1] == '[') && lines[i].find(' ') == npos && lines[i].find(']') >= lines[i].size() - 2); ++i) {}
         titled(attributes, place);
+        if (attributes.style == "comment") {
+            ++b.c.commentsDropped;
+            continue;
+        }
         if (attributes.style == "source" || attributes.style == "listing" || attributes.style == "literal") {
             b.code(join(b, lines, start, i), attributes.language, place);
             continue;
@@ -553,6 +564,7 @@ void Asciidoc::blocks(const Lines& lines, const Context& context) {
         }
         b.paragraph(runs(text), place);
     }
+    titled(pending, context); // a title without its block
 }
 doc::Cell Asciidoc::cell(sv text) {
     Runs out;
@@ -599,17 +611,43 @@ void Asciidoc::table(const Lines& lines, std::size_t from, std::size_t to, char 
         styles.append(count, part.empty() || !alpha(part.back()) ? ' ' : part.back());
         at = end + 1;
     }
+    // A separator of several bytes ("\xC2\xA6") is replaced by a control character, which no source holds.
+    constexpr char mark = '\x1F';
+    auto source = join(b, lines, from, to);
+    sv given = attributes.separator;
+    if (given == "\\t") given = "\t";
+    const char wanted = given.size() > 1 ? mark : given.empty() ? separator : given[0];
+    if (given.size() > 1) {
+        std::string marked;
+        for (std::size_t at = 0; at < source.size();) {
+            const auto next = source.find(given, at);
+            marked.append(source, at, next == std::string::npos ? next : next - at);
+            if (next == std::string::npos) break;
+            marked += mark;
+            at = next + given.size();
+        }
+        source = std::move(marked);
+    }
+    const auto restore = [&](std::string& value) { // marks that did not separate
+        for (auto at = value.find(mark); at != std::string::npos; at = value.find(mark, at + given.size())) {
+            b.text(given.size());
+            value.replace(at, 1, given);
+        }
+    };
     if (separator == ',' || separator == ':' || attributes.format == "csv" || attributes.format == "tsv" || attributes.format == "dsv") {
-        const char delimiter = !attributes.separator.empty() ? attributes.separator[0] : separator == ':' || attributes.format == "dsv" ? ':' : attributes.format == "tsv" ? '\t' : ',';
-        for (const auto& values : csv(b, join(b, lines, from, to), delimiter)) {
+        const char delimiter = !attributes.separator.empty() ? wanted : separator == ':' || attributes.format == "dsv" ? ':' : attributes.format == "tsv" ? '\t' : ',';
+        for (auto& values : csv(b, source, delimiter)) {
             grid.row();
-            for (const auto& value : values) grid.cell(cell(value));
+            for (auto& value : values) {
+                restore(value);
+                grid.cell(cell(value));
+            }
         }
         b.table(grid.finish(), context);
         return;
     }
-    if (!attributes.separator.empty()) separator = attributes.separator[0];
-    const auto text = join(b, lines, from, to);
+    separator = wanted;
+    const auto& text = source;
     struct Cell { std::string text; std::size_t columns = 1, rows = 1, copies = 1; char style = ' '; };
     std::vector<Cell> cells;
     std::size_t firstLine = 0;
@@ -667,6 +705,7 @@ void Asciidoc::table(const Lines& lines, std::size_t from, std::size_t to, char 
         }
         if (open) {
             next.text = std::move(current);
+            restore(next.text);
             for (std::size_t copy = 0; copy < next.copies; ++copy) {
                 b.items();
                 b.text(next.text.size());

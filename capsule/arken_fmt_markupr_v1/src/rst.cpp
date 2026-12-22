@@ -151,7 +151,10 @@ void Rst::read(sv source) {
 void Rst::collect(const Lines& lines) {
     std::vector<std::string> pending;
     const auto define = [&](const std::string& address) {
-        for (const auto& name : pending) targets_.try_emplace(name, address);
+        for (const auto& name : pending) {
+            b.text(address.size()); // every name holds a copy
+            targets_.try_emplace(name, address);
+        }
         pending.clear();
     };
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -595,7 +598,6 @@ void Rst::directive(sv name, sv argument, const Region& body, const Lines& all, 
         return;
     }
     if (name == "list-table" || name == "csv-table" || name == "table") {
-        std::vector<doc::Row> rows;
         bool done = false;
         if (name == "list-table") {
             const auto before = b.document.blocks.size();
@@ -604,12 +606,14 @@ void Rst::directive(sv name, sv argument, const Region& body, const Lines& all, 
                 b.paragraph(inlineRuns(argument), context);
             }
             done = listTable(rest.lines, context);
+            if (done) b.c.attributesDropped += options.size();
             if (!done && b.document.blocks.size() > before) argument = {};
         } else if (name == "table") {
             if (!argument.empty()) {
                 ++b.c.captionsKept;
                 b.paragraph(inlineRuns(argument), context);
             }
+            b.c.attributesDropped += options.size();
             blocks(rest.lines, inner);
             done = true;
         } else {
@@ -785,7 +789,8 @@ std::size_t Rst::gridTable(const Lines& lines, std::size_t start, const Context&
         grid.push_back(std::move(row));
     }
     const auto height = grid.size();
-    b.text(static_cast<std::uint64_t>(columnsTotal) * height); // padding of short rows
+    b.text(static_cast<std::uint64_t>(columnsTotal) * height * sizeof(char32_t)); // padding of short rows
+    b.work(static_cast<std::uint64_t>(columnsTotal) * height);
     for (auto& row : grid) row.resize(columnsTotal, U' ');
     if (columnsTotal < 3) return start;
     // The "=" separator is an ordinary rule once the header is known to be the first row.

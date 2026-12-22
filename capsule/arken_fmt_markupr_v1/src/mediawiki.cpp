@@ -1,5 +1,6 @@
 #include "detail.hpp"
 #include <algorithm>
+#include <utility>
 
 namespace arken::fmt::markupr::detail {
 namespace {
@@ -58,6 +59,7 @@ private:
             while (end < s.size() && (s[end] == ' ' || s[end] == '\t')) ++end;
             auto start = out.size();
             while (start && (out[start - 1] == ' ' || out[start - 1] == '\t')) --start;
+            b.work(out.size() - start + 1);
             if (start && out[start - 1] != '\n') return;
             if (end < s.size() && s[end] != '\n') return;
             out.resize(start);
@@ -317,6 +319,7 @@ private:
                     else if (oneOf(tag.name, {"i", "em"})) state.italic = !tag.closing;
                     else if (oneOf(tag.name, {"code", "tt", "kbd", "samp"})) b.c.inlineCodeFlattened += !tag.closing;
                     else ++b.c.htmlTagsDropped;
+                    if (separates(tag.name)) plain += ' ';
                     i += tag.length;
                     continue;
                 }
@@ -569,13 +572,14 @@ private:
             }
             if (line[0] == ' ' && text.empty()) { // preformatted, with inline markup
                 std::string code;
+                const auto start = i;
                 for (; i < lines.size() && lines[i].size() > 1 && lines[i][0] == ' ' && lines[i].find(blockMark) == npos; ++i) {
                     if (!code.empty()) code += '\n';
                     Runs out = runs(lines[i].substr(1));
                     for (const auto& run : out) code += run.text;
                 }
                 if (blank(code)) {
-                    if (i < lines.size() && lines[i][0] == ' ') {
+                    if (i == start) {
                         text = t;
                         ++i;
                     }
@@ -631,7 +635,7 @@ private:
         Grid grid(b);
         std::string text;
         sv attributes;
-        bool open = false, caption = false, anything = false;
+        bool open = false, caption = false, fresh = true;
         const auto flush = [&] {
             if (caption) {
                 ++b.c.captionsKept;
@@ -639,6 +643,7 @@ private:
             } else if (open) {
                 const auto columns = number(attribute(attributes, "colspan"), 1, 1000);
                 const auto rows = number(attribute(attributes, "rowspan"), 1, 65535);
+                if (std::exchange(fresh, false)) grid.row();
                 grid.cell(cell(text), columns, rows);
             }
             open = caption = false;
@@ -647,7 +652,7 @@ private:
         };
         const auto begin = [&](sv part) {
             flush();
-            open = anything = true;
+            open = true;
             const auto pipe = part.find('|');
             const auto link = part.find("[[");
             if (pipe != npos && (link == npos || pipe < link) && part.substr(0, pipe).find(literalMark) == npos) {
@@ -684,7 +689,7 @@ private:
             }
             if (begins(line, "|-")) {
                 flush();
-                if (anything) grid.row();
+                fresh = true; // rows without cells do not exist
                 continue;
             }
             if (begins(line, "|+")) {
@@ -698,12 +703,14 @@ private:
             if (!line.empty() && (line[0] == '|' || line[0] == '!')) {
                 const bool header = line[0] == '!';
                 auto rest = line.substr(1);
+                std::size_t at = 0, bars = rest.find("||"), marks = header ? rest.find("!!") : npos;
                 for (;;) {
-                    auto next = rest.find("||");
-                    if (header) next = std::min(next, rest.find("!!"));
-                    begin(rest.substr(0, next));
+                    if (bars != npos && bars < at) bars = rest.find("||", at);
+                    if (marks != npos && marks < at) marks = rest.find("!!", at);
+                    const auto next = std::min(bars, marks);
+                    begin(rest.substr(at, next == npos ? npos : next - at));
                     if (next == npos) break;
-                    rest.remove_prefix(next + 2);
+                    at = next + 2;
                 }
                 continue;
             }

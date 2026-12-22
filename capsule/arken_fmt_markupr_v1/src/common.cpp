@@ -267,7 +267,7 @@ doc::Cell Subdocument::flatten() {
 }
 
 void Grid::row() {
-    if (!rows_.empty()) fill();
+    if (!rows_.empty()) finishRow();
     builder_.items();
     rows_.emplace_back();
 }
@@ -281,6 +281,19 @@ void Grid::fill() {
         row.emplace_back();
     }
 }
+void Grid::finishRow() {
+    if (rows_.empty()) return;
+    auto& row = rows_.back();
+    fill();
+    auto last = held_.size();
+    while (last > row.size() && !held_[last - 1]) --last;
+    builder_.work(held_.size() - std::min(row.size(), held_.size()));
+    while (row.size() < last) {
+        builder_.items();
+        row.emplace_back();
+        fill();
+    }
+}
 void Grid::cell(doc::Cell cell, std::size_t columns, std::size_t rows) {
     if (rows_.empty()) row();
     fill();
@@ -292,7 +305,7 @@ void Grid::cell(doc::Cell cell, std::size_t columns, std::size_t rows) {
         if (rows > 1) {
             if (held_.size() <= row.size()) held_.resize(row.size() + 1, 0);
             held_[row.size()] = rows - 1;
-        }
+        } else if (row.size() < held_.size() && held_[row.size()]) --held_[row.size()]; // overlapping spans
         if (i) {
             ++builder_.c.mergedCellsExpanded;
             row.emplace_back();
@@ -300,7 +313,7 @@ void Grid::cell(doc::Cell cell, std::size_t columns, std::size_t rows) {
     }
 }
 std::vector<doc::Row> Grid::finish() {
-    fill();
+    finishRow();
     std::erase_if(rows_, [](const doc::Row& row) { return row.empty(); });
     return std::move(rows_);
 }
@@ -576,9 +589,13 @@ std::string attribute(sv s, sv name) {
     }
     return {};
 }
+bool separates(sv name) {
+    return oneOf(name, {"td", "th", "tr", "caption", "li", "dt", "dd", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote"});
+}
 std::string imageText(const Tag& tag) {
     auto text = attribute(tag.attributes, "alt");
     if (text.empty()) text = attribute(tag.attributes, "src");
+    std::erase_if(text, [](char c) { return static_cast<unsigned char>(c) < ' ' && c != '\n'; }); // private marks of the readers
     return decoded(text);
 }
 std::size_t number(sv s, std::size_t fallback, std::size_t maximum) noexcept {

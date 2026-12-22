@@ -139,7 +139,7 @@ private:
                 ++i;
                 continue;
             }
-            if (const auto level = stars(line)) {
+            if (const auto level = context.depth == 0 ? stars(line) : 0) { // "- * a" is an item
                 headline(line, level);
                 ++i;
                 continue;

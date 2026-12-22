@@ -207,8 +207,10 @@ void Rst::inlineInto(Runs& out, sv s, unsigned depth) {
         b.work(1);
         const char c = s[i];
         if (c == '\\' && i + 1 < s.size()) {
-            if (!space(s[i + 1])) plain += s[i + 1];
-            i += 2;
+            std::size_t size = 1;
+            (void)decodeAt(s, i + 1, size);
+            if (!space(s[i + 1])) plain += s.substr(i + 1, size);
+            i += 1 + size;
             continue;
         }
         if (c == '*') {
@@ -267,7 +269,7 @@ void Rst::inlineInto(Runs& out, sv s, unsigned depth) {
                     i = at;
                     continue;
                 }
-                missing[3] = i;
+                if (!space(s[end + 1])) missing[3] = i; // otherwise the mark did not open anything
                 ++b.c.unclosedMarkup;
             }
             plain += c;
