@@ -558,9 +558,11 @@ void verify(const fs::path& root){
   if(kind=="catalogue"){
    std::set<std::string> names;for(const auto& tool:result.at("tools")){
     const std::string name=tool.at("name");names.insert(name);const auto& properties=tool.at("inputSchema").at("properties");
-    check(properties.contains("source_path"),"path schema absent");
+    // The two inspection tools write nothing; list_formats does not even read a file.
+    const bool readOnly=name=="list_formats"||name=="identify_file";
+    check(properties.contains("source_path")==(name!="list_formats"),"path schema absent");
     check(!properties.contains("file_token"),"hosted capability leaked");
-    check(tool.at("annotations").at("idempotentHint")==false,"unsafe idempotence hint");
+    check(tool.at("annotations").at("idempotentHint")==readOnly&&tool.at("annotations").at("readOnlyHint")==readOnly,"unsafe idempotence hint");
     const bool imageOptions=name=="convert_image"||name=="png_to_jpeg"||name=="bmp_to_jpeg"||name=="webp_to_jpeg"||name=="png_to_webp"||name=="png_to_tiff";
     check(properties.contains("webp_quality")==imageOptions&&properties.contains("tiff_deflate")==imageOptions,name+": option schema");
     // Each new option appears exactly on the tools it applies to.
@@ -597,9 +599,10 @@ void verify(const fs::path& root){
     "pptx_to_txt","pptx_to_markdown","odt_to_txt","odt_to_markdown","odp_to_txt","odp_to_markdown","epub_to_txt","epub_to_markdown",
     "convert_markup","html_to_markdown","markdown_to_html","srt_to_vtt","vtt_to_srt",
     "aiff_to_wav","aiff_to_flac","wav_to_aiff","flac_to_aiff",
-    "wav_to_mp3","mp3_to_wav","wav_to_opus","opus_to_wav","wav_to_vorbis","vorbis_to_wav","flac_to_mp3"},
-    "exactly fifty-four tools required");
-   check(names.size()==54,"tool count");
+    "wav_to_mp3","mp3_to_wav","wav_to_opus","opus_to_wav","wav_to_vorbis","vorbis_to_wav","flac_to_mp3",
+    "convert_file","list_formats","identify_file"},
+    "exactly fifty-seven tools required");
+   check(names.size()==57,"tool count");
   }
   if(kind=="converted"){
    const auto& data=test.at("data");const auto& value=result.at("structuredContent");const auto output=data.at("output").get<std::string>();
@@ -618,7 +621,7 @@ void verify(const fs::path& root){
  std::size_t outputs=0;for(const auto& entry:fs::directory_iterator(root/"files/outputs")){(void)entry;++outputs;}
  check(outputs==conversions,"failed request created an output");
  for(const auto& entry:fs::recursive_directory_iterator(root/"files"))check(!entry.path().filename().string().starts_with(".arken-write-"),"temporary stage leaked");
- std::cout<<"PASS "<<index<<" real stdio responses; all 54 tools,"<<converted
+ std::cout<<"PASS "<<index<<" real stdio responses; all 54 typed tools,"<<converted
   <<" conversions with exact files, hashes and reported metadata; codec-owner reasons; no overwrite or escape\n";
 }
 int main(int argc,char** argv){
