@@ -117,7 +117,14 @@ def parts(geometry):
         return [p for g in geometry["geometries"] for p in parts(g)]
     if kind.startswith("Multi"):
         return [normal(kind[5:], c) for c in geometry["coordinates"]]
-    return [normal(kind, geometry["coordinates"])]
+    return [normal(kind, geometry["coordinates"])] if geometry["coordinates"] else []
+
+
+def three(value):
+    """Positions cut to longitude, latitude and elevation, all KML and GPX can hold."""
+    if isinstance(value, (list, tuple)):
+        return value[:3] if value and isinstance(value[0], (int, float)) else [three(v) for v in value]
+    return value
 
 
 def check_kml(path, root, out):
@@ -229,7 +236,7 @@ def follow_up(kind, path, first):
             problems.append((path, f"own {target} rejected: {note}"))
             continue
         back = [p for f in load(again)["features"] for p in parts(f["geometry"])]
-        if target == "kml" and back != [p for f in collection["features"] for p in parts(f["geometry"])]:
+        if target == "kml" and three(back) != three([p for f in collection["features"] for p in parts(f["geometry"])]):
             problems.append((path, "KML round trip changed a geometry"))
         total[f"{kind} to {target}"] += 1
 
