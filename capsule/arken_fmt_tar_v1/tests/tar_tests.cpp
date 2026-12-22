@@ -234,6 +234,14 @@ void Rejections() {
     Reject(ToBytes("hello"), Error::not_tar, "short file");
     Reject(ToBytes(std::string(2048, 'x')), Error::not_tar, "text file");
     Reject(Buffer(512), Error::not_tar, "one zero block");
+    {
+        auto damaged = Raw().header("a", '0', "one");
+        damaged.bytes.resize(damaged.bytes.size() + 512, '\0');
+        Reject(damaged.header("b", '0', "two").end(), Error::invalid_header, "entries behind a lone zero block");
+        auto joined = Raw().header("a", '0', "one");
+        joined.bytes.resize(joined.bytes.size() + 1024, '\0');
+        Check(Accept(joined.header("b", '0', "two").end(), "concatenated tars").statistics.trailingBytesIgnored > 0, "concatenated tar not counted");
+    }
     for (const char* name : {"/etc/passwd", "../x", "a/../b", "a//b", "a\\b", "C:/x", "a\nb", ""}) Reject(one(name), Error::unsafe_path, name);
     Reject(one("./a"), Error::dot_segment_path, "dot prefix");
     Reject(one("./", '5'), Error::dot_segment_path, "dot directory");

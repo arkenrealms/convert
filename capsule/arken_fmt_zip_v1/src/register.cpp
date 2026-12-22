@@ -32,6 +32,8 @@ registry::Decoded Decode(registry::Bytes source, const registry::Options& option
     add("invalid_times_dropped", s.invalidTimesDropped);
     add("special_entries_skipped", s.specialEntriesSkipped);
     add("entry_comments_dropped", s.entryCommentsDropped);
+    add("extra_fields_dropped", s.extraFieldsDropped);
+    add("subsecond_times_rounded", s.subsecondTimesRounded);
     add("ownership_dropped", s.ownershipDropped);
     add("archive_comment_bytes_dropped", s.archiveCommentBytes);
     add("trailing_bytes_ignored", s.trailingBytes);

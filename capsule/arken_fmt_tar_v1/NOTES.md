@@ -24,7 +24,8 @@ with this group; the tar capsule itself does not use it.
   ignored and counted.
 - Files (`0`, NUL, `7`), directories (`5`, GNU `D`, v7 trailing slash), symlinks (target kept as
   stored, never followed), hard links (materialised as copies of the earlier entry, within budget).
-- The archive ends at the first zero block. A file that stops without one is `truncated`.
+- The archive ends at the first zero block. A file that stops without one is `truncated`;
+  a single zero block directly followed by another valid header is `invalid_header`, because entries would be lost.
 
 ## Counted in the report, not carried
 

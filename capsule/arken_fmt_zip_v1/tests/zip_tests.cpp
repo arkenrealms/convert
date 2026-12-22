@@ -202,6 +202,15 @@ void Variants() {
     Check(Only([](Raw& r) { r.extra = Extra(0x5855, Le(1, 4) + Le(7, 4)); }, "UX").modifiedUnixSeconds == 7, "old Unix time");
     const auto ticks = Le((11644473600ull + 1234567890ull) * 10000000ull + 5, 8);
     Check(Only([&](Raw& r) { r.extra = Extra(0x000a, Le(0, 4) + Le(1, 2) + Le(24, 2) + ticks + ticks + ticks); }, "NTFS").modifiedUnixSeconds == 1234567890, "NTFS time");
+    {
+        const auto fields = Accept(Build({With([&](Raw& r) { r.extra = Extra(0x000a, Le(0, 4) + Le(1, 2) + Le(24, 2) + ticks + ticks + ticks) + Extra(0xcafe, ""); }),
+            With([](Raw& r) { r.name = "b"; r.extra = Extra(0x5455, "\1" + Le(5, 4)); })}), "dropped extra fields");
+        Check(fields.statistics.subsecondTimesRounded == 1 && fields.statistics.extraFieldsDropped == 1, "dropped extra field counts");
+    }
+    // An empty entry marked deflate without a stream (some writers); anything declared beyond that is still corrupt.
+    Check(Only([](Raw& r) { r.method = 8; r.data.clear(); }, "empty deflate").data.empty(), "empty deflate content");
+    Check(Only([](Raw& r) { r.name = "d/"; r.method = 8; r.data.clear(); }, "empty deflate directory").kind == Kind::directory, "empty deflate directory");
+    RejectRaw([](Raw& r) { r.method = 8; r.data.clear(); r.crc = 1; }, Error::crc_mismatch, "empty deflate with a checksum");
     auto read = Accept(Build({With([](Raw& r) { r.date = 0; }), With([](Raw& r) { r.name = "b"; r.date = (43 << 9) | (2 << 5) | 30; })}), "bad dates");
     Check(!read.archive.entries[0].hasModified && !read.archive.entries[1].hasModified && read.statistics.invalidTimesDropped == 1, "invalid DOS dates");
     // Kinds: DOS directory bit, trailing slash, Unix types.
@@ -214,6 +223,8 @@ void Variants() {
         With([](Raw& r) { r.name = "b"; r.comment = "note"; r.extra = Extra(0x7875, "x"); })}), "FIFO");
     Check(read.archive.entries.size() == 1 && read.statistics.specialEntriesSkipped == 1 && read.statistics.entryCommentsDropped == 1
         && read.statistics.ownershipDropped == 1, "skipped and dropped counts");
+    entry = Only([](Raw& r) { r.name = "-"; r.attributes = 0010600u << 16; }, "piped standard input");
+    Check(entry.kind == Kind::file && View(entry.data) == "data" && entry.mode == 0600, "piped standard input content");
     // Data descriptors: with and without signature, 32 and 64 bit, empty entries, flagged but known sizes.
     for (const std::string data : {"data", ""})
         for (const bool signature : {true, false})
@@ -261,6 +272,18 @@ void Rejections() {
     RejectRaw([](Raw& r) { r.flags = 1; r.method = 99; r.extra = Extra(0x9901, Le(2, 2) + "AE" + Le(3, 1) + Le(8, 2)); }, Error::encrypted, "AES");
     RejectRaw([](Raw& r) { r.localFlags = 1; }, Error::encrypted, "local encryption flag");
     RejectRaw([](Raw& r) { r.flags = 0x20; }, Error::unsupported_feature, "patch data");
+    {
+        // Encrypted central directory (PKWARE): a version 2 ZIP64 record names the algorithm and masks the count.
+        const std::string body = "PK\3\4masked local header and directory";
+        const auto end = [&](unsigned algorithm) {
+            const auto record = "PK\6\6" + Le(44 + 28, 8) + Le(62, 2) + Le(62, 2) + Le(0, 4) + Le(0, 4) + Le(0, 8) + Le(2, 8) + Le(20, 8) + Le(body.size() - 20, 8)
+                + Le(8, 2) + Le(20, 8) + Le(20, 8) + Le(algorithm, 2) + Le(256, 2) + Le(1, 2) + Le(0, 4);
+            return ToBytes(body + record + "PK\6\7" + Le(0, 4) + Le(body.size(), 8) + Le(1, 4) + "PK\5\6" + Le(0, 4) + Le(0, 2) + Le(0xffff, 2)
+                + Le(20, 4) + Le(body.size() - 20, 4) + Le(0, 2));
+        };
+        Reject(end(0x6610), Error::encrypted, "encrypted central directory");
+        Reject(end(0), Error::multi_volume, "version 2 record without encryption");
+    }
     for (const unsigned method : {1u, 6u, 9u, 12u, 14u, 93u, 95u, 98u}) {
         RejectRaw([&](Raw& r) { r.method = method; }, Error::unsupported_method, "method");
         Check(zip::ZipRead(Build({With([&](Raw& r) { r.method = method; })})).method == method, "method number");

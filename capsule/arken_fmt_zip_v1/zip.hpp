@@ -36,6 +36,8 @@ struct ReadStatistics {
     std::uint64_t invalidTimesDropped = 0;    // DOS times that are not a calendar time
     std::uint64_t specialEntriesSkipped = 0;  // Unix devices, FIFOs and sockets
     std::uint64_t entryCommentsDropped = 0;
+    std::uint64_t extraFieldsDropped = 0;     // entries with an extra field this reader does not interpret
+    std::uint64_t subsecondTimesRounded = 0;  // NTFS times floored to seconds
     std::uint64_t ownershipDropped = 0;       // entries with an Info-ZIP Unix owner field
     std::uint64_t archiveCommentBytes = 0;    // dropped
     std::uint64_t trailingBytes = 0;          // data after the archive, ignored
