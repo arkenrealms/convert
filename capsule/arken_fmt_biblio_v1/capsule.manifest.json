@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_biblio_v1",
+  "name": "Arken Format: bibliographic references",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only BibTeX/BibLaTeX, RIS, CSL-JSON, EndNote XML and MEDLINE/PubMed references over the structured data model shaped as a CSL-JSON array, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
