@@ -524,7 +524,8 @@ private:
         if (serial.rounded) ++counts_.fractionsRounded;
         if (serial.style == elapsed || serial.style == elapsedFraction) ++counts_.elapsedTimes;
         const auto text = SerialText(serial, cell.formatted);
-        Carried(cell, text);
+        // A number behind a date is a serial, perhaps of the 1904 system, not a display text.
+        if (Number original; !ParseNumber(cell.formatted, original)) Carried(cell, text);
         constexpr std::array<std::uint64_t, styleCount> widths{0, 0, 10, 19, 23, 8, 12, 12, 16};
         Put(serial.style, {}, text, widths[serial.style]);
     }
