@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <limits>
 #include <new>
 
 namespace arken::fmt::json {
@@ -625,8 +626,25 @@ private:
             }
         }
         if (significant && converted == 0) ++statistics_.numbersUnderflowed;
-        else if (significant > 17) ++statistics_.numbersRounded;
+        else if (significant > 17 || (significant && !keeps(converted, digits, significant))) ++statistics_.numbersRounded;
         out = Value::Real(converted);
+        return true;
+    }
+    // Whether the double still yields the literal's significant digits (at most 17) at the literal's
+    // own precision. 15 digits always survive in the normal range; 16, 17 and subnormals may not.
+    bool keeps(double converted, std::size_t digits, std::size_t significant) const noexcept {
+        const double magnitude = std::fabs(converted);
+        if (significant <= 15 && magnitude >= std::numeric_limits<double>::min()) return true;
+        char buffer[32]; // d.dddddddddddddddde-ddd
+        const auto written = std::to_chars(buffer, buffer + sizeof buffer, magnitude, std::chars_format::scientific, static_cast<int>(significant) - 1);
+        if (written.ec != std::errc{}) return false;
+        std::size_t i = digits;
+        while (text[i] == '0' || text[i] == '.') ++i;
+        for (const char* digit = buffer; digit != written.ptr && *digit != 'e'; ++digit) {
+            if (*digit == '.') continue;
+            if (text[i] == '.') ++i;
+            if (text[i++] != *digit) return false;
+        }
         return true;
     }
     // Correctly rounded, locale independent. Infinity when out of range.

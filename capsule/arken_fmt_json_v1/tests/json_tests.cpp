@@ -128,6 +128,11 @@ void NumberText() {
     auto read = Read("[1e-400,-1e-99999999999999999999,0.1000000000000000055511151231257827,10.00000000000000000000000]");
     Check(bool(read) && read.value.array[0].real == 0 && std::signbit(read.value.array[1].real), "underflow");
     Check(read.statistics.numbersUnderflowed == 2 && read.statistics.numbersRounded == 1, "number statistics");
+    // Rounding is reported exactly when the double no longer yields the literal's digits.
+    for (const auto* lossy : {"9007199254740993.0", "-9007199254740993e0", "0.12345678901234567", "1234567890123456.7", "9.9999999999999999", "0.0099999999999999999e2", "3e-324", "1.2345e-320", "-9.95e-323"})
+        Check(Read(lossy).statistics.numbersRounded == 1, std::string("unreported rounding of ") + lossy);
+    for (const auto* kept : {"9007199254740992.0", "0.10000000000000001", "0.30000000000000004", "123456789012345.6", "1200000000000000000000000.00", "5e-324", "1e-323", "2.2250738585072014e-308", "1.7976931348623157E308", "0.0", "1e2"})
+        Check(bool(Read(kept)) && Read(kept).statistics.numbersRounded == 0, std::string("rounding reported for ") + kept);
     for (const auto* good : {"0", "-0", "10", "1.5", "1e5", "1E+05", "-0.0e-0"}) Check(json::IsNumber(good), good);
     for (const auto* bad : {"", "-", "01", "1.", ".5", "+1", "1e", "1e+", "0x1", "1 ", " 1", "NaN"}) Check(!json::IsNumber(bad), std::string("number ") + bad);
 }

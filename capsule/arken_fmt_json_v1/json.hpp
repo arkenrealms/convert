@@ -48,7 +48,7 @@ struct ReadStatistics {
     std::uint64_t duplicateNames = 0;         // members dropped by keepFirst/keepLast
     std::uint64_t integersAsReal = 0;         // integers beyond 64 bits held as double
     std::uint64_t integersAsText = 0;
-    std::uint64_t numbersRounded = 0;         // non-integers with more than 17 significant digits
+    std::uint64_t numbersRounded = 0;         // non-integers whose digits the double does not hold
     std::uint64_t numbersUnderflowed = 0;     // nonzero literals below the double range, now zero
     std::uint64_t loneSurrogates = 0;         // replaced by U+FFFD
     std::uint64_t blankLines = 0;             // ndjson
