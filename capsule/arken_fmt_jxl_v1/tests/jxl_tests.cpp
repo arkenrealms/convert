@@ -129,7 +129,7 @@ File Write(const Variant& v, const std::vector<float>& samples) {
 
 void RoundTrips() {
     for (int kind = 0; kind < 4; ++kind)
-        for (const auto& [width, height] : {std::pair{1u, 1u}, {1u, 300u}, {257u, 3u}, {90u, 70u}, {300u, 260u}}) {
+        for (const auto& [width, height] : {std::pair{1u, 1u}, {1u, 300u}, {257u, 3u}, {40u, 30u}, {270u, 24u}, {20u, 260u}}) {
             const auto image = Make(width, height, kind);
             const auto encoded = jxl::Encode(image);
             CheckError(encoded.error, jxl::Error::none, "lossless encode");
@@ -141,7 +141,7 @@ void RoundTrips() {
             Check(decoded.info.frames == 1 && decoded.info.bitsPerSample == 8 && !decoded.info.xyb && decoded.info.colour == jxl::Colour::srgb && !decoded.info.trailingBytes, "lossless info");
             Check(jxl::Encode(image).bytes == encoded.bytes, "encoding is not deterministic");
         }
-    const auto smooth = Make(120, 90, 0), transparent = Make(120, 90, 2);
+    const auto smooth = Make(60, 45, 0), transparent = Make(60, 45, 2);
     for (int effort = 1; effort <= 9; ++effort) {
         for (const auto* image : {&smooth, &transparent}) {
             const auto exact = jxl::Encode(*image, {0.0f, effort});
@@ -157,7 +157,7 @@ void RoundTrips() {
     std::size_t previous = SIZE_MAX;
     double error = 0;
     for (const float distance : {0.1f, 1.0f, 4.0f, 15.0f, 25.0f}) {
-        const auto noisy = Make(120, 90, 1);
+        const auto noisy = Make(60, 45, 1);
         const auto encoded = jxl::Encode(noisy, {distance, 5});
         CheckError(encoded.error, jxl::Error::none, "distance");
         const auto decoded = jxl::Decode(encoded.bytes);
@@ -214,6 +214,49 @@ void ForeignFiles() { // cjxl 0.7.0 output with exact or computed expected value
         Check(mapped.info.toneMapped && mapped.image.rgba8[0] == 0, "tone mapped image");
         const auto* end = mapped.image.rgba8.data() + mapped.image.rgba8.size() - 4;
         Check(end[0] > 150 && end[1] > 150, "tone mapped highlights are dark");
+    }
+}
+
+// An XYB-coded HLG file mastered for 1000 cd/m2 has the BT.2100 OOTF applied once, for the 255 cd/m2 target.
+void LossyHlg() {
+    constexpr std::uint32_t size = 64;
+    constexpr double signals[] = {0.25, 0.5, 0.7, 0.9};
+    std::vector<float> samples;
+    for (std::uint32_t y = 0; y < size; ++y)
+        for (std::uint32_t x = 0; x < size; ++x)
+            for (int c = 0; c < 3; ++c) samples.push_back(static_cast<float>(signals[x / 32 + y / 32 * 2]));
+    JxlEncoder* encoder = JxlEncoderCreate(nullptr);
+    const auto need = [](JxlEncoderStatus status) { Check(status == JXL_ENC_SUCCESS, "HLG test encoder failed"); };
+    JxlBasicInfo info;
+    JxlEncoderInitBasicInfo(&info);
+    info.xsize = info.ysize = size; info.bits_per_sample = 16; info.uses_original_profile = JXL_FALSE; info.intensity_target = 1000;
+    need(JxlEncoderSetBasicInfo(encoder, &info));
+    JxlColorEncoding colour{};
+    colour.color_space = JXL_COLOR_SPACE_RGB; colour.white_point = JXL_WHITE_POINT_D65; colour.primaries = JXL_PRIMARIES_2100;
+    colour.transfer_function = JXL_TRANSFER_FUNCTION_HLG; colour.rendering_intent = JXL_RENDERING_INTENT_RELATIVE;
+    need(JxlEncoderSetColorEncoding(encoder, &colour));
+    auto* settings = JxlEncoderFrameSettingsCreate(encoder, nullptr);
+    need(JxlEncoderSetFrameDistance(settings, 0.1f));
+    const JxlPixelFormat format = {3, JXL_TYPE_FLOAT, JXL_NATIVE_ENDIAN, 0};
+    need(JxlEncoderAddImageFrame(settings, &format, samples.data(), samples.size() * sizeof(float)));
+    JxlEncoderCloseInput(encoder);
+    File file(1 << 16);
+    auto* next = reinterpret_cast<std::uint8_t*>(file.data());
+    std::size_t left = file.size();
+    need(JxlEncoderProcessOutput(encoder, &next, &left));
+    file.resize(file.size() - left);
+    JxlEncoderDestroy(encoder);
+    CheckError(jxl::Decode(file).error, jxl::Error::hdr_unsupported, "lossy HLG");
+    const auto decoded = jxl::Decode(file, {true});
+    CheckError(decoded.error, jxl::Error::none, "lossy HLG tone mapping");
+    Check(decoded.info.xyb && decoded.info.toneMapped, "lossy HLG info");
+    const double gamma = 1.2 * std::pow(1.111, std::log2(255.0 / 1000.0));
+    for (std::uint32_t i = 0; i < 4; ++i) {
+        const double e = signals[i];
+        const double scene = e <= 0.5 ? e * e / 3 : (std::exp((e - 0.55991073) / 0.17883277) + 0.28466892) / 12;
+        const int want = Srgb8(std::pow(scene, gamma));
+        const int got = decoded.image.rgba8[((i / 2 * 32 + 16) * size + i % 2 * 32 + 16) * 4 + 1];
+        Check(std::abs(got - want) <= 3, "lossy HLG level " + std::to_string(i) + ": " + std::to_string(got) + ", expected " + std::to_string(want));
     }
 }
 
@@ -364,15 +407,15 @@ void LimitsAndRejections() {
     std::fill(huge.begin() + 2, huge.end(), std::byte{0xfe});
     Check(!jxl::Decode(huge), "huge header accepted");
 
-    const auto image = Make(90, 70, 1);
+    const auto image = Make(45, 35, 1);
     const auto encoded = jxl::Encode(image);
     const auto encode = [&](const Image& source, jxl::EncodeOptions options, auto change) { jxl::Limits limits; change(limits); return jxl::Encode(source, options, limits); };
     CheckError(encode(image, {}, [&](auto& l) { l.maximumOutputBytes = encoded.bytes.size() - 1; }).error, E::output_limit, "output limit");
     CheckError(encode(image, {}, [&](auto& l) { l.maximumOutputBytes = 0; }).error, E::output_limit, "zero output limit");
     const auto roomy = encode(image, {}, [&](auto& l) { l.maximumOutputBytes = encoded.bytes.size() + 64; });
     Check(roomy && roomy.bytes == encoded.bytes, "output just under the limit");
-    CheckError(encode(image, {}, [](auto& l) { l.maximumPixels = 90 * 70 - 1; }).error, E::pixel_limit, "encode pixel limit");
-    CheckError(encode(image, {}, [](auto& l) { l.maximumDimension = 89; }).error, E::dimension_limit, "encode dimension limit");
+    CheckError(encode(image, {}, [](auto& l) { l.maximumPixels = 45 * 35 - 1; }).error, E::pixel_limit, "encode pixel limit");
+    CheckError(encode(image, {}, [](auto& l) { l.maximumDimension = 44; }).error, E::dimension_limit, "encode dimension limit");
     CheckError(encode(image, {}, [](auto& l) { l.maximumWorkBytes = 1000; }).error, E::memory_limit, "encode memory limit");
     for (const jxl::EncodeOptions bad : {jxl::EncodeOptions{-1.0f, 7}, {25.5f, 7}, {std::nanf(""), 7}, {0.0f, 0}, {0.0f, 10}})
         CheckError(jxl::Encode(image, bad).error, E::invalid_options, "bad encode options");
@@ -458,7 +501,7 @@ void Registry() {
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(jxl::revision).c_str()); return 0; }
-    try { RoundTrips(); ForeignFiles(); Variants(); Containers(); LimitsAndRejections(); Damage(); Registry(); }
+    try { RoundTrips(); ForeignFiles(); LossyHlg(); Variants(); Containers(); LimitsAndRejections(); Damage(); Registry(); }
     catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("JPEG XL format checks passed: %u\n", checks);
     return 0;

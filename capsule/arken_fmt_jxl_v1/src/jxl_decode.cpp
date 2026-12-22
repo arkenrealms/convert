@@ -253,7 +253,11 @@ DecodeResult Run(std::span<const std::byte> source, const DecodeOptions& options
     }
     const float peak = toneMap ? std::min(displayPeak, originalPeak) : originalPeak;
     if (toneMap) {
-        if (const auto error = open(peak); error != Error::none) return fail(error);
+        // libjxl maps PQ while decoding. HLG samples must arrive as stored: libjxl does not map HLG to HLG, and
+        // with another peak set it would return a signal already rendered for the original display. The OOTF for
+        // `peak` is then applied once, by the colour conversion below.
+        if (original.transfer_function == JXL_TRANSFER_FUNCTION_PQ)
+            if (const auto error = open(peak); error != Error::none) return fail(error);
         info.toneMapped = true;
     }
     if (info.xyb) {
