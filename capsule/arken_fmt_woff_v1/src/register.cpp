@@ -94,6 +94,7 @@ template <class Encode> void AddEncoder(registry::Registry& target, std::string 
         const auto& counted = encoded.statistics;
         if (!counted.missingTables.empty()) result.report.emplace_back("output_missing_tables", counted.missingTables);
         Repairs(result.report, counted);
+        Count(result.report, "unreferenced_bytes_dropped", counted.unreferencedBytes);
         Count(result.report, "tables_shared", counted.sharedTables);
         Count(result.report, "tables_compressed", counted.compressedTables);
         return result;

@@ -319,6 +319,26 @@ void Woff() {
             const auto back = woff::DecodeWoff(encoded.bytes);
             Check(bool(plain) && bool(encoded) && bool(back) && back.fonts.faces[0].sfnt == plain.fonts.faces[0].sfnt, "deflate shape");
         }
+    // Past 64 MiB (an expanded WOFF bomb) the match search is short, whatever the table: time stays bounded.
+    {
+        auto tables = Split(ttf);
+        Buffer data(100000);
+        for (auto& b : data) {
+            seed = seed * 1664525u + 1013904223u;
+            b = std::byte('a' + (seed >> 30));
+        }
+        tables.push_back({"yyyy", data});
+        const auto packed = [&](const Tables& source) {
+            const auto plain = woff::DecodeSfnt(Join(source));
+            const auto encoded = woff::EncodeWoff(plain.fonts);
+            const auto back = woff::DecodeWoff(encoded.bytes);
+            Check(bool(encoded) && bool(back) && back.fonts.faces[0].sfnt == plain.fonts.faces[0].sfnt, "large woff round trip");
+            return Get(encoded.bytes, Record(encoded.bytes, "yyyy", 44, 20) + 8);
+        };
+        const auto thorough = packed(tables);
+        tables.push_back({"zzzz", Buffer(64u * 1024 * 1024)});
+        Check(packed(tables) > thorough, "the compression effort is not bounded");
+    }
     const auto expect = [](std::size_t at, std::uint32_t value, int width, Error wanted, const char* what) {
         auto bad = woffTtf;
         Set(bad, at, value, width);
@@ -647,6 +667,16 @@ void Registry() {
     Check(code("ttf", "woff", ttf, "repair", "maybe") == "invalid_options", "repair value");
     Check(code("ttf", "woff", ttf, "face", "0") == "invalid_options", "face on a single font");
     Check(code("ttf", "ttf", ttf, "allow_incomplete", "true") == "ok", "allow_incomplete");
+    // Encoders report bytes of a foreign model that no table owns.
+    auto stray = ttf;
+    stray.insert(stray.end(), 8, std::byte{5});
+    const auto foreign = registry::MakeModel(registry::kind::font, One(stray));
+    for (const auto& encoder : formats.encoders()) {
+        if (encoder.format == "otf") continue;
+        const auto encoded = encoder.run(foreign, {}, {});
+        Check(bool(encoded) && std::count(encoded.report.begin(), encoded.report.end(),
+            std::pair<std::string, std::string>("unreferenced_bytes_dropped", "8")) == 1, "encoder dropped bytes silently");
+    }
     registry::Limits limits;
     limits.maximumItems = 3;
     Check(formats.convert("ttf", "ttf", ttf, {}, limits).failure->code == "table_limit", "registry item limit");
