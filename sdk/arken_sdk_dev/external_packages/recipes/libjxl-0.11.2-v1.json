@@ -14,7 +14,7 @@
     "root": "sdk",
     "path": "third_party/libjxl",
     "commit": "332feb17d17311c748445f7ee75c4fb55cc38530",
-    "treeSha256": "bf0ca6113acd3e6d974cccf4ed63d6cae0789f61f9158ff79df31eca1a441f7e",
+    "treeSha256": "807ed1993cef10babd496da362a4b31c5407b62aaa1f0f50937b9f1e8a07f6c6",
     "files": [
       {
         "path": "AUTHORS",
@@ -46,7 +46,7 @@
       },
       {
         "path": "arken/include/skcms.h",
-        "sha256": "7c3ca883cf1d77ace34c004c80b0200039c3f13a27a43711b00ebbcfa6bd185d"
+        "sha256": "b8a59826fff6a1d5a8f54ce28b6c42c547633c495f6b3804cfc233035b18ed0f"
       },
       {
         "path": "arken/skcms_instance.cc",
@@ -1382,6 +1382,20 @@
       }
     ]
   },
+  "patches": [
+    {
+      "path": "patches/generated/libjxl-0.11.2/lib/jxl/dec_xyb.h",
+      "sha256": "3ee59b8c35e793c20fa0bbbbc6882191b530b5ddf3218cbbe2baa8a8c810a2f5",
+      "replacementPath": "lib/jxl/dec_xyb.h",
+      "expectedSourceSha256": "417a62ce892554b6eb4a7dc2c1f5a7ffd7e1e5d1756c82153efa6682e625a9eb"
+    },
+    {
+      "path": "patches/generated/libjxl-0.11.2/lib/jxl/enc_ans.h",
+      "sha256": "6ea884da63e6293520692c02ac429ecfeb8d6794ced9cd039d590b2cef0b9c83",
+      "replacementPath": "lib/jxl/enc_ans.h",
+      "expectedSourceSha256": "9832a022d086300f2b11a14bd45b486ff7c201fe113e4c989488347eccb2bb7e"
+    }
+  ],
   "adapter": {
     "kind": "selected-sources",
     "version": 1

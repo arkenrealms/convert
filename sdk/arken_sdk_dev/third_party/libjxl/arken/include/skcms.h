@@ -38,5 +38,12 @@
 #define skcms_sRGB_Inverse_TransferFunction arken_jxl_skcms_sRGB_Inverse_TransferFunction
 #define skcms_sRGB_TransferFunction arken_jxl_skcms_sRGB_TransferFunction
 #define skcms_sRGB_profile arken_jxl_skcms_sRGB_profile
+// Functions and data that skcms.cc shares only with itself but still exports.
+#define powf_ arken_jxl_powf_
+#define skcms_252_random_bytes arken_jxl_skcms_252_random_bytes
+#define skcms_GetTagByIndex arken_jxl_skcms_GetTagByIndex
+#define skcms_GetTagBySignature arken_jxl_skcms_GetTagBySignature
+#define skcms_Matrix3x3_isfinite arken_jxl_skcms_Matrix3x3_isfinite
+#define skcms_MaxRoundtripError arken_jxl_skcms_MaxRoundtripError
 #include <src/skcms_public.h>
 #endif
