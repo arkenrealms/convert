@@ -44,7 +44,7 @@ No randomness, no dependence on point order; floating point is limited to compar
 `alpha_thresholded` (pixels whose alpha changed), `transparent_pixels`, `lossy_output`
 (true when quantised or thresholded). Only when they apply: `transparent_rgb_dropped` (hidden colours
 under transparent pixels), `frames_not_written` (frames, pages or renditions of the source
-beyond the decoded one), `sprite_offset_dropped`. Loss
+beyond the decoded one, over all directions of a directional sprite), `sprite_offset_dropped`. Loss
 depends on the image, so the static `Encoder::lossy` flag stays false and `lossy_output`, which
 the catalogue layer honours, answers for each conversion. Hidden colours alone do not count as loss.
 
@@ -78,9 +78,11 @@ encoded with the defaults, with `dither=true` and with `colors=16`: 1071 outputs
 needed 256-colour reduction the mean PSNR was 43.7 dB plain (minimum 32.3), 41.7 dB dithered,
 against 40.3 dB for Pillow's own median cut, which was never better.
 
-`gifw_tests` also ran clean with the capsule and the test compiled under AddressSanitizer and
-UBSan (the image capsule itself uninstrumented). The assembled server's own registry tests were
-not run on this branch.
+Both test programs also pass with everything, the image capsule included, compiled under
+AddressSanitizer and UBSan. A separate review compared 486 outputs (synthetic images and 238 files
+from the libpng and libvips repositories) across Pillow, FFmpeg and ImageMagick, and checked
+undithered reductions against a brute-force nearest-entry search. The assembled server's own
+registry tests were not run on this branch.
 
 ## Known gaps
 
