@@ -58,8 +58,9 @@ numbers continue, while `\pntext` stays right). `lossy_output` is `true` when co
 - LibreOffice, RTF to DOCX, re-read with the built-in DOCX reader and compared as Markdown (headings, bold, italic,
   list kinds, levels and numbers, tables, links): 765 identical. The other 20 differ only in LibreOffice's own
   rewriting of URLs (`http://a.b` to `http://a.b/`, `#fragment` split off) and in soft hyphens. PDF rendering of the demo inspected.
-- Independent review: 132 other DOCX files (mammoth.js, Open-XML-SDK tests) and pandoc-made DOCX, ODT and EPUB: striprtf
-  returns the same text for all; LibreOffice RTF to DOCX gives the same Markdown on 41, except the EPUB's quote and code styles.
+- Independent review: 360 other DOCX files (mammoth.js, Open-XML-SDK tests) and pandoc-made DOCX, ODT and EPUB: striprtf
+  returns the same text for all 363; LibreOffice RTF to DOCX gives the same Markdown for 54 of 60 tried, the rest differing
+  in its URL rewriting, a soft hyphen, and (EPUB) quote and code styles that the DOCX reader does not report.
 - unrtf 0.21.10 reads the demo (text, tables, list markers).
 - The corpus and random tests can be repeated with `--corpus`, `--markdown` and `--demo` (see the test source).
 
