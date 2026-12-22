@@ -222,6 +222,7 @@ void DetectAs(std::string_view bytes, Error error, Encoding encoding, const std:
 }
 void Detection() {
     using namespace std::string_view_literals;
+    using namespace std::string_literals;
     const auto ok = Error::none;
     DetectAs("plain\ttext\r\n"sv, ok, Encoding::us_ascii, "ascii");
     DetectAs("\xef\xbb\xbfx"sv, ok, Encoding::utf_8, "utf-8 mark");
@@ -246,6 +247,28 @@ void Detection() {
     DetectAs("\x7f" "ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0\x3e\0\1\0\0\0\x80\x10\0"sv, Error::binary_data, Encoding::utf_8, "executable");
     DetectAs("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\x08\6\0\0\0\x1f\x15\xc4\x89"sv, Error::binary_data, Encoding::utf_8, "png");
     DetectAs("a\1\2\3\4\5\6"sv, Error::binary_data, Encoding::utf_8, "control characters");
+    // 8-bit text with a NUL or control byte also reads as UTF-16 ideographs; it is not UTF-16.
+    DetectAs("abcdefg\0"sv, Error::binary_data, Encoding::utf_8, "NUL-terminated ASCII");
+    std::string list;
+    for (int i = 0; i < 60; ++i) { list += "/usr/lib/file" + std::to_string(i + 100) + ".txt"; list += '\0'; }
+    DetectAs(list, Error::binary_data, Encoding::utf_8, "NUL-separated names");
+    const std::string japanese = "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\u3067\u3059\u3002\u3053\u308c\u306f\u666e\u901a\u306e\u6587\u7ae0\u3067\u3059\u3002";
+    for (const auto encoding : {Encoding::shift_jis, Encoding::euc_jp}) {
+        const auto text = S(T::Encode(japanese + japanese, encoding).bytes);
+        DetectAs(text + "\1a", ok, encoding, "Japanese with a control character");
+        DetectAs(text + "\0a"s, Error::binary_data, Encoding::utf_8, "Japanese with a NUL");
+    }
+    for (const auto encoding : {Encoding::utf_16le, Encoding::utf_16be}) {
+        DetectAs(S(T::Encode(japanese, encoding).bytes), ok, encoding, "Japanese UTF-16 without ASCII");
+        DetectAs(S(T::Encode("\u0e20\u0e32\u0e29\u0e32\u0e44\u0e17\u0e22\u0e40\u0e1b\u0e47\u0e19\u0e20\u0e32\u0e29\u0e32", encoding).bytes), ok, encoding, "Thai UTF-16 without ASCII");
+    }
+    DetectAs("d\0i\0e\0 \0\xdc\0b\0"sv, ok, Encoding::utf_16le, "UTF-16 with one accented letter");
+    DetectAs(S(T::Encode("\u041f\u0440\u0438\u0432\u0435\u0442, \u044d\u0442\u043e \u043f\u0440\u043e\u0441\u0442\u043e\u0439 \u0442\u0435\u043a\u0441\u0442 \u043d\u0430 \u0440\u0443\u0441\u0441\u043a\u043e\u043c \u044f\u0437\u044b\u043a\u0435.", Encoding::ibm855).bytes),
+        ok, Encoding::ibm855, "Russian IBM855");
+    // ISO-2022 text that cannot be read is not passed off as ASCII.
+    DetectAs("\x1b$B$3$s\x1b(B \x1b$B$"sv, ok, Encoding::iso_2022_jp, "cut iso-2022-jp");
+    DetectAs("\x1b$(O\x2e\x21\x1b(B"sv, Error::unsupported_encoding, Encoding::utf_8, "iso-2022-jp-3");
+    DetectAs("\x1b$A\x30\x21\x1b(B"sv, Error::unsupported_encoding, Encoding::utf_8, "iso-2022-jp-2");
     // One byte that several encodings read as different letters.
     const auto unclear = T::Detect(B("\xd0"));
     Check(unclear.error == Error::ambiguous_encoding || unclear.error == Error::unrecognized_encoding, "a lone byte was decided");
@@ -455,6 +478,9 @@ void Registry() {
     Check(S(convert(B("a\0\0\0"sv), {{"source_encoding", "utf-32"}}).bytes) == "a", "utf-32 source without a mark");
     Check(code(convert(B("abcd"), {{"source_encoding", "utf-16"}})) == "ambiguous_encoding", "utf-16 source of unknown order");
     Check(code(convert(B("\xef\xbb\xbf"), {})) == "empty_source", "only a mark");
+    Check(S(convert(B("a"), {{"target_encoding", "utf-8-sig"}}).bytes) == "\xef\xbb\xbf" "a"
+        && S(convert(B("a"), {{"target_encoding", "UTF_8_SIG"}, {"bom", "false"}}).bytes) == "a", "utf-8-sig target");
+    Check(code(convert(B("\x1b$B$3$s\x1b(B \x1b$B$"), {})) == "invalid_sequence", "cut ISO-2022-JP");
     Check(S(convert(B("a"), {{"bom", "true"}}).bytes) == "\xef\xbb\xbf" "a", "mark written");
     registry::Limits limits;
     limits.maximumOutputBytes = 3;

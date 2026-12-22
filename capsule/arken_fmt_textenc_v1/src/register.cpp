@@ -23,11 +23,15 @@ std::string CodePoint(char32_t c) {
     for (int shift = c > 0xffff ? 20 : 12; shift >= 0; shift -= 4) text.push_back(digits[(c >> shift) & 15]);
     return text;
 }
-// "utf-16", "utf16", "UTF_32", ...: the byte order is not stated.
-int UnstatedOrder(std::string_view name) {
+std::string Key(std::string_view name) { // separators as in FindEncoding
     std::string key;
     for (char c : name)
-        if (c != '-' && c != '_' && c != ' ') key.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c);
+        if (c != '-' && c != '_' && c != ' ' && c != '.' && c != ':') key.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c);
+    return key;
+}
+// "utf-16", "utf16", "UTF_32", ...: the byte order is not stated.
+int UnstatedOrder(std::string_view name) {
+    const auto key = Key(name);
     return key == "utf16" ? 16 : key == "utf32" ? 32 : 0;
 }
 
@@ -50,6 +54,7 @@ registry::Encoded Convert(registry::Bytes source, const registry::Options& optio
         target = targetOrder == 16 ? Encoding::utf_16le : Encoding::utf_32le;
         if (!options.has("bom")) bom = true;
     } else if (!textenc::FindEncoding(wantedTarget, target)) return unknown("target_encoding");
+    else if (Key(wantedTarget) == "utf8sig" && !options.has("bom")) bom = true; // the name means UTF-8 with a mark
 
     registry::Report report;
     const auto note = [&](std::string name, std::string value) { report.emplace_back(std::move(name), std::move(value)); };
@@ -132,7 +137,7 @@ void arken_fmt_textenc_register(registry::Registry& target) {
     transcoder.options = {
         {"source_encoding", "text", "auto", "auto detects it; otherwise a name such as windows-1252, shift_jis or utf-16le."},
         {"target_encoding", "text", "utf-8", "Encoding of the output; utf-16 and utf-32 mean little-endian with a byte order mark."},
-        {"bom", "boolean", "false", "Write a byte order mark (Unicode encodings and gb18030; default true for utf-16 and utf-32)."},
+        {"bom", "boolean", "false", "Write a byte order mark (Unicode encodings and gb18030; default true for utf-16, utf-32 and utf-8-sig)."},
         {"newline", "choice:keep|lf|crlf", "keep", "Line ending conversion of CRLF, CR and LF."},
         {"lossy", "boolean", "false", "Replace invalid source sequences and characters the target lacks, and count them."}};
     transcoder.notes = "Reads and writes UTF-8, UTF-16, UTF-32, ISO-8859-1..16, Windows-874/1250..1258, KOI8-R/U, Mac, IBM (DOS and EBCDIC), "

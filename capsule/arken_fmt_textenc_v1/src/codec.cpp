@@ -533,7 +533,7 @@ std::string_view ErrorMessage(Error error) noexcept {
         case Error::bom_unsupported: return "The target encoding has no byte order mark.";
         case Error::ambiguous_encoding: return "The encoding of the text could not be determined with confidence.";
         case Error::unrecognized_encoding: return "The text does not resemble any encoding that is detected automatically.";
-        case Error::unsupported_encoding: return "The text uses ISO-2022-KR or ISO-2022-CN, which is not supported.";
+        case Error::unsupported_encoding: return "The text uses an ISO-2022 variant that is not supported (ISO-2022-KR, ISO-2022-CN, ISO-2022-JP-2 or ISO-2022-JP-3).";
         case Error::binary_data: return "The file looks like binary data, not text.";
     }
     return "Text conversion failed.";

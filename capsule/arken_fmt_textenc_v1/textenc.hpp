@@ -20,7 +20,7 @@ enum class Encoding : std::uint8_t {
     windows_1250, windows_1251, windows_1252, windows_1253, windows_1254, windows_1255, windows_1256,
     windows_1257, windows_1258, koi8_r, koi8_u, mac_roman, ibm437, ibm850, ibm852, ibm866, windows_874,
     mac_cyrillic,
-    // Never chosen by Detect; available by name.
+    // Never chosen by Detect, except ibm855; available by name.
     ibm720, ibm737, ibm775, ibm855, ibm856, ibm857, ibm858, ibm860, ibm861, ibm862, ibm863, ibm864,
     ibm865, ibm869, ibm1125, mac_croatian, mac_greek, mac_iceland, mac_latin2, mac_romanian, mac_turkish,
     koi8_t, kz_1048, ptcp154, tis_620, hp_roman8,
@@ -39,7 +39,7 @@ enum class Error : std::uint32_t {
     bom_unsupported,       // a byte order mark was requested for an encoding without one
     ambiguous_encoding,    // detection cannot tell the candidates apart
     unrecognized_encoding, // detection found no plausible candidate
-    unsupported_encoding,  // a recognised encoding outside the profile (ISO-2022-KR, ISO-2022-CN)
+    unsupported_encoding,  // a recognised encoding outside the profile (ISO-2022-KR, -CN, -JP-2, -JP-3)
     binary_data            // not text
 };
 struct Limits {

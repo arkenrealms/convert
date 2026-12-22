@@ -31,7 +31,8 @@ constexpr Prior singles[] = {
     {Encoding::iso_8859_5, 2, cyrillic}, {Encoding::iso_8859_6, 2, " ar "}, {Encoding::iso_8859_7, 2, " el "}, {Encoding::iso_8859_8, 2, " he "},
     {Encoding::iso_8859_9, 2, " tr "}, {Encoding::iso_8859_10, 5, " is sv da nb fi et "}, {Encoding::iso_8859_11, 2, " th "}, {Encoding::iso_8859_13, 4, baltic},
     {Encoding::iso_8859_14, 5, " cy ga gd br "}, {Encoding::iso_8859_15, 2, western}, {Encoding::iso_8859_16, 5, central}, {Encoding::mac_roman, 4, western},
-    {Encoding::ibm437, 4, western}, {Encoding::ibm850, 4, western}, {Encoding::ibm852, 4, central}, {Encoding::ibm866, 3, cyrillic}, {Encoding::mac_cyrillic, 5, cyrillic}};
+    {Encoding::ibm437, 4, western}, {Encoding::ibm850, 4, western}, {Encoding::ibm852, 4, central}, {Encoding::ibm866, 3, cyrillic}, {Encoding::mac_cyrillic, 5, cyrillic},
+    {Encoding::ibm855, 5, cyrillic}};
 constexpr Prior multis[] = {{Encoding::windows_31j, 2}, {Encoding::euc_jp, 2}, {Encoding::gb18030, 2}, {Encoding::windows_950, 2}, {Encoding::windows_949, 2}};
 
 constexpr bool Within(char32_t v, char32_t low, char32_t high) noexcept { return v >= low && v <= high; }
@@ -291,6 +292,26 @@ std::optional<Encoding> Utf16(Bytes source) {
     if (bigWins) return Encoding::utf_16be;
     return std::nullopt;
 }
+// Text of an 8-bit encoding that happens to hold a NUL or control byte (NUL-terminated or NUL-separated
+// strings, a stray control character) also reads as well-formed UTF-16 ideographs. True when the bytes
+// look like that rather than like UTF-16.
+bool LooksEightBit(Bytes source, const Histogram& bytes, std::uint64_t high, std::uint64_t controls) {
+    const std::uint64_t size = source.size(), nuls = bytes.count[0];
+    if ((nuls + controls) * 4 >= size) return false; // as in UTF-16 of an alphabet
+    if ((nuls + controls) * 100 < size) return true;  // UTF-16 text has far more of them
+    std::uint64_t letters = bytes.count[' '] + bytes.count['\n'] + bytes.count['\r'] + bytes.count['\t'];
+    for (std::size_t i = 'a'; i <= 'z'; ++i) letters += bytes.count[i] + bytes.count[i - 32];
+    if (letters * 5 > size * 3 || (!high && !controls)) return true;
+    if (!high) return false;
+    if (Valid(source, Encoding::utf_8)) return true;
+    const bool cut = source.size() > sampleBytes;
+    for (const auto& prior : multis) {
+        Scored entry;
+        if (ScoreMulti(prior, source.first(std::min(source.size(), sampleBytes)), cut, entry) && entry.cost <= entry.events * 12 * bit
+            && Valid(source, prior.encoding)) return true;
+    }
+    return false;
+}
 std::optional<Encoding> Utf32(Bytes source) {
     if (source.size() < 4 || source.size() % 4) return std::nullopt;
     for (const auto encoding : {Encoding::utf_32le, Encoding::utf_32be}) {
@@ -345,17 +366,20 @@ Detection Detect(Bytes source, const Limits& limits) {
         if (!(i >= 0x07 && i <= 0x0d) && i != 0x1a && i != 0x1b) controls += bytes.count[i];
     if (bytes.count[0]) {
         if (const auto wide = Utf32(source)) return found(*wide, 99, "utf32");
-        if (const auto wide = Utf16(source)) return found(*wide, 95, "utf16");
+        if (const auto wide = Utf16(source); wide && !LooksEightBit(source, bytes, high, controls)) return found(*wide, 95, "utf16");
         return fail(Error::binary_data);
     }
     if (bytes.count[0x1b] && !high) {
         const std::string_view text(reinterpret_cast<const char*>(source.data()), source.size());
-        for (const auto escape : {"\x1b$)C", "\x1b$)A", "\x1b$)G", "\x1b$)E"})
+        for (const auto escape : {"\x1b$)C", "\x1b$)A", "\x1b$)G", "\x1b$)E", "\x1b$A", "\x1b$(C", "\x1b$(O", "\x1b$(P", "\x1b$(Q"})
             if (text.find(escape) != std::string_view::npos) return fail(Error::unsupported_encoding);
         for (const auto escape : {"\x1b$B", "\x1b$@", "\x1b$(D", "\x1b(J", "\x1b(I"})
-            if (text.find(escape) != std::string_view::npos && Valid(source, Encoding::iso_2022_jp)) return found(Encoding::iso_2022_jp, 99, "escape");
+            if (text.find(escape) != std::string_view::npos) // when damaged: named so that the decoder reports where
+                return found(Encoding::iso_2022_jp, Valid(source, Encoding::iso_2022_jp) ? 99 : 80, "escape");
     }
     const bool many = controls * 20 > source.size();
+    if (!high && many && source.size() >= 16) // alphabets whose UTF-16 bytes are all below 0x80 (Cyrillic, Thai, ...)
+        if (const auto wide = Utf16(source); wide && !LooksEightBit(source, bytes, high, controls)) return found(*wide, 85, "utf16");
     if (!high) return many ? fail(Error::binary_data) : found(Encoding::us_ascii, 100, "ascii");
     {
         Reader reader(source, Encoding::utf_8);
@@ -372,7 +396,7 @@ Detection Detect(Bytes source, const Limits& limits) {
         if (bad && good >= 20 && bad * 50 <= good && !many) return found(Encoding::utf_8, 80, "utf8");
     }
     if (controls)
-        if (const auto wide = Utf16(source)) return found(*wide, 85, "utf16");
+        if (const auto wide = Utf16(source); wide && !LooksEightBit(source, bytes, high, controls)) return found(*wide, 85, "utf16");
     if (many) return fail(Error::binary_data);
 
     // Sample: the lines that hold non-ASCII bytes. LF is never part of a multi-byte code.
@@ -428,7 +452,7 @@ Detection Detect(Bytes source, const Limits& limits) {
     result.method = "statistics";
     if (best.cost > (best.events * (detail::IsSingleByte(best.encoding) ? implausibleBits : implausibleIdeographBits) + 10) * bit) return fail(Error::unrecognized_encoding);
     if (margin < marginBits) return fail(Error::ambiguous_encoding);
-    result.confidence = static_cast<std::uint32_t>(std::min<std::uint64_t>(98, 60 + margin));
+    result.confidence = static_cast<std::uint32_t>(60 + std::min<std::uint64_t>(38, margin));
     // Name the narrowest member of a family that reads the same text.
     std::vector<Encoding> family;
     switch (best.encoding) {
