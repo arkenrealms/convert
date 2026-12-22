@@ -1,0 +1,392 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "libarchive-3.8.8-v1",
+  "packageId": "libarchive",
+  "upstreamVersion": "3.8.8",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "archive",
+    "urls": [
+      "https://github.com/libarchive/libarchive/releases/download/v3.8.8/libarchive-3.8.8.tar.gz"
+    ],
+    "sha256": "038918ea315cdd446cc63acfe880d6011832bbe1711c887de5de5441b306c190",
+    "subdirectory": "libarchive-3.8.8",
+    "files": [
+      {
+        "path": "COPYING",
+        "sha256": "30e556b3959e3985d66efefec5eaac51d4995053caa1d3cffe6eb916f146f229"
+      },
+      {
+        "path": "CMakeLists.txt",
+        "sha256": "2d5fbe066f9757354c7505ffbce824d147a2921987bfd5ff0175c6548f4f2ac7"
+      },
+      {
+        "path": "build/cmake/config.h.in",
+        "sha256": "6ae408f489c3ec6fcf0898fc5e1e358f1b606391b12cca4ccaa03415177845b2"
+      },
+      {
+        "path": "libarchive/archive_acl.c",
+        "sha256": "18292f0ac3b0de777e19edc8076ce3310ad60c1ed2453687ea4df5c9ce1e0604"
+      },
+      {
+        "path": "libarchive/archive_blake2s_ref.c",
+        "sha256": "bd4217c21aa970cea07fb0a1209fa5370daa2935927b7273317bfbe715e003ca"
+      },
+      {
+        "path": "libarchive/archive_blake2sp_ref.c",
+        "sha256": "c3891562aa2e1bd043a71a0c7f0cca46378644e384cd65f078efd1d3ea363631"
+      },
+      {
+        "path": "libarchive/archive_check_magic.c",
+        "sha256": "554f719fba48ee5a893830e9c0bb7604c8c98b1e107f257a676bc3e1c66a30b2"
+      },
+      {
+        "path": "libarchive/archive_entry.c",
+        "sha256": "46b7297cd64c974b1d85dc7ab3b62cb31a7b7527ea3c842ad13b4c475f8bffc1"
+      },
+      {
+        "path": "libarchive/archive_entry_sparse.c",
+        "sha256": "82dc763f08cb3cfd2fe7be76b9500e0e96980ffffd63169732cde228bb10d8b1"
+      },
+      {
+        "path": "libarchive/archive_entry_stat.c",
+        "sha256": "7c9d521a1ccf18fea5696cfc249f9c603c3f30aa0c87c3c30d875b37dc6efb2d"
+      },
+      {
+        "path": "libarchive/archive_entry_strmode.c",
+        "sha256": "fc3764b849346f3b91184233608d99bdc9562f008c2673b5103ee5060b0b06b6"
+      },
+      {
+        "path": "libarchive/archive_entry_xattr.c",
+        "sha256": "de7e0de097449c1bffa51f2efe90ea2b2d7db72f64b0bc9fb502fa69033075fe"
+      },
+      {
+        "path": "libarchive/archive_ppmd7.c",
+        "sha256": "a589cb82ead903e58fe67099f37efab5863ea2b3dda3d4d8cfe7af9fe4d2ecfe"
+      },
+      {
+        "path": "libarchive/archive_read.c",
+        "sha256": "4e6e72fd80a2100d6df4d3ee4b0221249572401650e4cb490b5e243de71c0264"
+      },
+      {
+        "path": "libarchive/archive_read_open_memory.c",
+        "sha256": "3d1ea3b93babe8691e23ac8b985da1f0a1e5f547bd8373e44beac51f7f606472"
+      },
+      {
+        "path": "libarchive/archive_read_support_format_ar.c",
+        "sha256": "85627a179b9db48d1e5d9a6e237c4bedde496559f3ca620e1448bcb1fae93045"
+      },
+      {
+        "path": "libarchive/archive_read_support_format_cab.c",
+        "sha256": "7035439389af056b18d6b8cd0337231987dce9737867d85930e5b35511bed286"
+      },
+      {
+        "path": "libarchive/archive_read_support_format_cpio.c",
+        "sha256": "c58fb65ab94f858f2273569a602ab6685511cad7003963c98dd98d04734d7311"
+      },
+      {
+        "path": "libarchive/archive_read_support_format_iso9660.c",
+        "sha256": "8917bf5fc1d252bf56259cc0a3c40bb0942c0b70976b98ae056edebc5bea42ff"
+      },
+      {
+        "path": "libarchive/archive_read_support_format_lha.c",
+        "sha256": "76846bec2d064d3f2e6572953122d162e5d1f0d9e4159939c84a2b7303c32574"
+      },
+      {
+        "path": "libarchive/archive_read_support_format_rar.c",
+        "sha256": "415904e9ec088143f9fbcb478e9952c221420380974a958556b82a7e851f37ed"
+      },
+      {
+        "path": "libarchive/archive_read_support_format_rar5.c",
+        "sha256": "6a5bdb9d5aec936af933b601fa2b68ed268e73d69675998bdcbe2382c2e97b48"
+      },
+      {
+        "path": "libarchive/archive_string.c",
+        "sha256": "b9ec396be0464d8b83cdf01bee4428d43256f7350fe706ffe92cc0cc5ae817d7"
+      },
+      {
+        "path": "libarchive/archive_string_sprintf.c",
+        "sha256": "16441aa05137ae1567b0fe1d6c22201daf2a31116bd617b8bd24975de645de65"
+      },
+      {
+        "path": "libarchive/archive_time.c",
+        "sha256": "c0085dce78f9d2a3a8fb318a20d0f2d1fa971157c25c380fa9e5cd8fa67b5381"
+      },
+      {
+        "path": "libarchive/archive_util.c",
+        "sha256": "3d864cdf28a54bf63f47b88b9f54c52e8a115df6f122e3c930dd4b64baea1028"
+      },
+      {
+        "path": "libarchive/archive_virtual.c",
+        "sha256": "523728aab6b92713a9eda70fec9486fc16086f55f9d035d70223e128e443bda3"
+      },
+      {
+        "path": "libarchive/archive.h",
+        "sha256": "df0741b6015027466cba3f990ba5533f0824497d595d653233ef11f3c3154a63"
+      },
+      {
+        "path": "libarchive/archive_acl_private.h",
+        "sha256": "7811a55d1d41d5e86e8fd46d44c7ac2eaf7276e517bb2c576f602c08c60683e8"
+      },
+      {
+        "path": "libarchive/archive_blake2.h",
+        "sha256": "23f9d734a79558f0bd8bba5d0b742e65865b6deb003be39cea8ba8806de321bb"
+      },
+      {
+        "path": "libarchive/archive_blake2_impl.h",
+        "sha256": "2e285a36ccb7c41078514d31585a625c646dd233c940f90f698243ac915f425c"
+      },
+      {
+        "path": "libarchive/archive_cmdline_private.h",
+        "sha256": "083256bd841a22c646f09ac9b115a94a4e44fa4b2891832aaa28c54d61caa97a"
+      },
+      {
+        "path": "libarchive/archive_crc32.h",
+        "sha256": "742848057d7475d35e898e62ebb8dbee31e1772f6f121584e1f57574f41471ac"
+      },
+      {
+        "path": "libarchive/archive_cryptor_private.h",
+        "sha256": "e7011f09d0fa77490d722363c409411507a11e35d773cf7acee261d17fefc0c6"
+      },
+      {
+        "path": "libarchive/archive_digest_private.h",
+        "sha256": "1cdb0dfe00f17f8d707a12bf1f4df79746c0354588dd327597a968c5c2497878"
+      },
+      {
+        "path": "libarchive/archive_endian.h",
+        "sha256": "ed87904c1685c722784fa7a22b3055ad878993baff8ca8a6da3bddacc9cf72a7"
+      },
+      {
+        "path": "libarchive/archive_entry.h",
+        "sha256": "497e9326d23a772d11fea239e3b8b7b204293b1636513eadd79d2f038a154be0"
+      },
+      {
+        "path": "libarchive/archive_entry_locale.h",
+        "sha256": "f2bff4563c818258c3d069922db618b8e21bdd6131778ddc9c2d62b8c14e768a"
+      },
+      {
+        "path": "libarchive/archive_entry_private.h",
+        "sha256": "04113c12987bbddfed3b2b647c61774060e21b0a9600357eec89b9acb60ce732"
+      },
+      {
+        "path": "libarchive/archive_hmac_private.h",
+        "sha256": "ffc2351681618426cfd898022bce5aab9bd18827000578a5112adbe9e5a30159"
+      },
+      {
+        "path": "libarchive/archive_integer.h",
+        "sha256": "568472eebff9e287937220d08b68d8b79aea919bb6907f8be860d63520528858"
+      },
+      {
+        "path": "libarchive/archive_openssl_evp_private.h",
+        "sha256": "0aad17e980053db8af05671683889215bfb2d0b7a4e7044cb1c2dea6fd2c8dfb"
+      },
+      {
+        "path": "libarchive/archive_openssl_hmac_private.h",
+        "sha256": "dd9a28640b9ffe591887c74af2e82cf513023cf2f7fd958fd8bb1db9e5a43dca"
+      },
+      {
+        "path": "libarchive/archive_options_private.h",
+        "sha256": "23330401c3ded3006cef7c988dd4c554e76f15155601525d83397de8ce1e1336"
+      },
+      {
+        "path": "libarchive/archive_pack_dev.h",
+        "sha256": "10b300f383bddf63aff51a3a71138c9005c3eaeaafa161737fe6091e10826078"
+      },
+      {
+        "path": "libarchive/archive_pathmatch.h",
+        "sha256": "8d222be46565a0fc716a2f496a8429db3fcdc585359f9eaa5474127eca497bbf"
+      },
+      {
+        "path": "libarchive/archive_platform.h",
+        "sha256": "0910ae12b1f45675fd6545b802780a0b25d5ef9115c101d332b9d70163352c2e"
+      },
+      {
+        "path": "libarchive/archive_platform_acl.h",
+        "sha256": "0ee41fcd0fe039f513dc32678a0f77a45accf9fc0ed7bccb6307093f13a9a2c2"
+      },
+      {
+        "path": "libarchive/archive_platform_stat.h",
+        "sha256": "d1415443c6eede4268e472a2dde7edd52c0695ae773351f605a6ef2b0f87e585"
+      },
+      {
+        "path": "libarchive/archive_platform_xattr.h",
+        "sha256": "bf11232def3a7b453df67e6d7bf5610911c8739e703cb8f411422231e5fcebad"
+      },
+      {
+        "path": "libarchive/archive_ppmd7_private.h",
+        "sha256": "c31e6af32c5a975988df4b9bc8c8256811dabca50c9907e7c374920b09c59f63"
+      },
+      {
+        "path": "libarchive/archive_ppmd8_private.h",
+        "sha256": "3b958ccced47acda8e05abcf9ff72705ce374f3fb8d3b454cff22db172c12e36"
+      },
+      {
+        "path": "libarchive/archive_ppmd_private.h",
+        "sha256": "8cb50b08e62f94219a7e77a25d19c20773fa1b04b40086127ae0cd457013b715"
+      },
+      {
+        "path": "libarchive/archive_private.h",
+        "sha256": "66dcc5645dd30d313b7cb641d9d7d016c8a84211bc6ca5615277b9d20f15c7aa"
+      },
+      {
+        "path": "libarchive/archive_random_private.h",
+        "sha256": "7d0f2c8fb1936151bec6c2beac99bdfc1cca63ca209e4cce2b47913c77fc3c73"
+      },
+      {
+        "path": "libarchive/archive_rb.h",
+        "sha256": "ac680415747facdaddd2ee03a1938f45afc4aaab68b6eb2b0ef9444f6ca6439c"
+      },
+      {
+        "path": "libarchive/archive_read_disk_private.h",
+        "sha256": "26b5fe1c39d060f67f732cfa692a56135a20ca1c7dae7b75823a287fc7ed74f6"
+      },
+      {
+        "path": "libarchive/archive_read_private.h",
+        "sha256": "c9075a5447befbc3ece9cd0d8944f8f96794f2921b5a6953403f33ba78659744"
+      },
+      {
+        "path": "libarchive/archive_string.h",
+        "sha256": "be56aa2aa579506f40df3a288297abf4b1626e9b0d36b7de3d50b402c5a27743"
+      },
+      {
+        "path": "libarchive/archive_string_composition.h",
+        "sha256": "cc5a28335f6566b22b5568558027e5bf2be82bf39aa29db46ac403c9fa648026"
+      },
+      {
+        "path": "libarchive/archive_time_private.h",
+        "sha256": "44474f0e4f892c5a5a18225add8e162dde9457b3c974a0b9f7ae1fa76a2d3894"
+      },
+      {
+        "path": "libarchive/archive_write_disk_private.h",
+        "sha256": "83bbfd20f8dcda1dd5d66883a92b5ac9378fe208f9570a0b59583735ff587575"
+      },
+      {
+        "path": "libarchive/archive_write_private.h",
+        "sha256": "3b7d137f26f6581d1dad5580564b847207f6e497bb601bafd63fa2e7216f0156"
+      },
+      {
+        "path": "libarchive/archive_write_set_format_private.h",
+        "sha256": "a8d9d2da1496d261d6cb5caf1c94aa7a9b9d5af9712661f14bd210c907a7184b"
+      },
+      {
+        "path": "libarchive/archive_xxhash.h",
+        "sha256": "2937aaefe1fa56b6de0dd0f6cfa521ab54fa55edf74eaa10c0fb48e295fc47f0"
+      },
+      {
+        "path": "libarchive/config_freebsd.h",
+        "sha256": "cfd290a0824d4c7a7f68e2a7d48298e60938ebf6759a745dfa258373973b8a89"
+      },
+      {
+        "path": "libarchive/filter_fork.h",
+        "sha256": "285b6fd58f2ad5bb8269197b1f448707408f64a73a027d6c411320e7ab6061da"
+      }
+    ],
+    "maxArchiveBytes": 16777216,
+    "maxEntries": 4096,
+    "maxExtractedBytes": 134217728,
+    "allowSafeSymlinks": false
+  },
+  "patches": [
+    {
+      "path": "patches/generated/libarchive-3.8.8/CMakeLists.txt",
+      "sha256": "61cc9865248d43a0971350b992ac8a2ad306ea225433775860e49fb9f6a03a9d",
+      "replacementPath": "CMakeLists.txt",
+      "expectedSourceSha256": "2d5fbe066f9757354c7505ffbce824d147a2921987bfd5ff0175c6548f4f2ac7"
+    },
+    {
+      "path": "patches/generated/libarchive-3.8.8/build/cmake/config.h.in",
+      "sha256": "29bc1759c0fd7f8ef8489d6b6245e95f3c7aee14c50a83b6a078bfee3fe8f0c5",
+      "replacementPath": "build/cmake/config.h.in",
+      "expectedSourceSha256": "6ae408f489c3ec6fcf0898fc5e1e358f1b606391b12cca4ccaa03415177845b2"
+    },
+    {
+      "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_cpio.c",
+      "sha256": "abea50205f0ab2ea5347314df91a9a83219e94bc0b08eee1f66da9519067333a",
+      "replacementPath": "libarchive/archive_read_support_format_cpio.c",
+      "expectedSourceSha256": "c58fb65ab94f858f2273569a602ab6685511cad7003963c98dd98d04734d7311"
+    },
+    {
+      "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_iso9660.c",
+      "sha256": "d9e847bbb707d1c06c47103d86f1606bd78753035e08dc02bf65c9987a89695e",
+      "replacementPath": "libarchive/archive_read_support_format_iso9660.c",
+      "expectedSourceSha256": "8917bf5fc1d252bf56259cc0a3c40bb0942c0b70976b98ae056edebc5bea42ff"
+    },
+    {
+      "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_lha.c",
+      "sha256": "e941ed9cdd04722824ce992e9c1c19654b16773110ad1bb99f2cf4de86c8aa08",
+      "replacementPath": "libarchive/archive_read_support_format_lha.c",
+      "expectedSourceSha256": "76846bec2d064d3f2e6572953122d162e5d1f0d9e4159939c84a2b7303c32574"
+    },
+    {
+      "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_rar5.c",
+      "sha256": "49ab5133d88b932d0836366839a51f8c0b862e7200b1832bc2576c810ea9dea3",
+      "replacementPath": "libarchive/archive_read_support_format_rar5.c",
+      "expectedSourceSha256": "6a5bdb9d5aec936af933b601fa2b68ed268e73d69675998bdcbe2382c2e97b48"
+    },
+    {
+      "path": "patches/generated/libarchive-3.8.8/libarchive/archive_string.c",
+      "sha256": "c50fdbaa38972c607182c792774ca99b35b96297254018b3e6a233cadb431035",
+      "replacementPath": "libarchive/archive_string.c",
+      "expectedSourceSha256": "b9ec396be0464d8b83cdf01bee4428d43256f7350fe706ffe92cc0cc5ae817d7"
+    }
+  ],
+  "adapter": {
+    "kind": "cmake-source",
+    "version": 1,
+    "options": {
+      "BUILD_SHARED_LIBS": false,
+      "ENABLE_MBEDTLS": false,
+      "ENABLE_NETTLE": false,
+      "ENABLE_OPENSSL": false,
+      "ENABLE_LIBB2": false,
+      "ENABLE_LZ4": false,
+      "ENABLE_LZO": false,
+      "ENABLE_LZMA": false,
+      "ENABLE_ZSTD": false,
+      "ENABLE_BZip2": false,
+      "ENABLE_LIBXML2": false,
+      "ENABLE_EXPAT": false,
+      "ENABLE_PCREPOSIX": false,
+      "ENABLE_PCRE2POSIX": false,
+      "ENABLE_TAR": false,
+      "ENABLE_CPIO": false,
+      "ENABLE_CAT": false,
+      "ENABLE_UNZIP": false,
+      "ENABLE_XATTR": false,
+      "ENABLE_ACL": false,
+      "ENABLE_ICONV": false,
+      "ENABLE_TEST": false,
+      "ENABLE_INSTALL": false,
+      "ENABLE_ZLIB": true
+    }
+  },
+  "license": {
+    "spdx": "BSD-2-Clause",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "COPYING",
+        "sha256": "30e556b3959e3985d66efefec5eaac51d4995053caa1d3cffe6eb916f146f229"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "reader",
+      "target": "arken::external_libarchive_v1",
+      "kind": "static",
+      "upstreamTarget": "archive_static",
+      "compileOptions": [
+        "-ffp-contract=off"
+      ]
+    }
+  ],
+  "dependencies": [
+    "zlib-1.3.1-v1"
+  ]
+}
