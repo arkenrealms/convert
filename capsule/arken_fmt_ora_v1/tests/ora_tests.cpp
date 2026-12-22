@@ -1,7 +1,9 @@
 #include "arken_fmt_ora_v1/ora.hpp"
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <stdexcept>
 #include <utility>
 
@@ -138,6 +140,8 @@ void MergedImage() {
     // Not a picture of the canvas (MyPaint tests/fill_outlines.ora): the layers are.
     const auto mismatch = ora::DecodeOra(Zip({oraType, Stack(oneLayer), {"a.png", Png(2, 2, red)}, {"mergedimage.png", Png(3, 3, green)}}));
     Check(bool(mismatch) && mismatch.mergedImageMismatch && mismatch.source == ora::Source::layers && mismatch.image.width == 4, "mismatched merged image");
+    // Without layers the only picture in the file would be lost: not a blank success.
+    Rejected(ora::DecodeOra(Zip({oraType, Stack(Wrap("")), {"mergedimage.png", Png(3, 3, green)}})), "invalid_stack", "mismatched merged image without layers");
     Check(bool(ora::DecodeOra(Zip({{"mimetype", Text("image/openraster\r\n")}, Stack(oneLayer), merged}))), "mimetype line end");
     auto commented = Zip({oraType, Stack(oneLayer), merged});
     Set(commented, commented.size() - 2, 5, 2);
@@ -283,6 +287,86 @@ void Rejections() {
     broken("directory signature", "zip_malformed", [](Buffer& f, const Layout& l) { Set(f, l.central[1], 0, 4); });
     broken("directory size", "zip_malformed", [](Buffer& f, const Layout& l) { Set(f, l.endOffset + 12, 1, 4); });
     broken("trailing bytes", "truncated", [](Buffer& f, const Layout&) { Put(f, 0, 3); });
+}
+void AppendChunk(Buffer& out, std::string_view type, const Buffer& data) {
+    auto body = Text(type);
+    body.insert(body.end(), data.begin(), data.end());
+    const auto big = [&](std::uint32_t value) { for (int shift = 24; shift >= 0; shift -= 8) out.push_back(static_cast<std::byte>(value >> shift & 0xff)); };
+    big(static_cast<std::uint32_t>(data.size()));
+    out.insert(out.end(), body.begin(), body.end());
+    big(Crc(body));
+}
+Buffer Zlib(const Buffer& data) { // stored blocks
+    Buffer out{std::byte{0x78}, std::byte{0x01}};
+    std::uint32_t a = 1, b = 0;
+    for (const auto v : data) { a = (a + std::to_integer<std::uint32_t>(v)) % 65521; b = (b + a) % 65521; }
+    for (std::size_t at = 0; at < data.size(); at += 65535) {
+        const auto size = std::min<std::size_t>(65535, data.size() - at);
+        Put(out, at + size == data.size(), 1);
+        Put(out, size, 2);
+        Put(out, ~size & 0xffff, 2);
+        out.insert(out.end(), data.begin() + static_cast<std::ptrdiff_t>(at), data.begin() + static_cast<std::ptrdiff_t>(at + size));
+    }
+    for (const auto v : {b >> 8, b, a >> 8, a}) out.push_back(static_cast<std::byte>(v & 0xff));
+    return out;
+}
+void BigSet(Buffer& out, std::size_t at, std::uint32_t value) {
+    for (int i = 0; i < 4; ++i) out[at + static_cast<std::size_t>(i)] = static_cast<std::byte>(value >> (24 - 8 * i) & 0xff);
+}
+// A gray profile with a linear tone curve, padded to `size`.
+Buffer GrayProfile(std::size_t size = 156) {
+    Buffer profile(size);
+    BigSet(profile, 0, static_cast<std::uint32_t>(size));
+    BigSet(profile, 16, 0x47524159);
+    BigSet(profile, 128, 1);
+    BigSet(profile, 132, 0x6b545243);
+    BigSet(profile, 136, 144);
+    BigSet(profile, 140, 12);
+    BigSet(profile, 144, 0x63757276);
+    return profile;
+}
+Buffer Iccp(const Buffer& stream) {
+    auto data = Text(std::string_view("p\0\0", 3));
+    data.insert(data.end(), stream.begin(), stream.end());
+    return data;
+}
+// A gray 1x1 PNG of value 128 with the given chunks between IHDR and IDAT.
+Buffer GrayPng(const std::function<void(Buffer&)>& colour) {
+    auto png = Text("\x89PNG\r\n\x1a\n");
+    AppendChunk(png, "IHDR", Text(std::string_view("\0\0\0\1\0\0\0\1\10\0\0\0\0", 13)));
+    colour(png);
+    AppendChunk(png, "IDAT", Zlib({std::byte{0}, std::byte{128}}));
+    AppendChunk(png, "IEND", {});
+    return png;
+}
+void ColourChunks() {
+    const auto decode = [](const std::function<void(Buffer&)>& colour) {
+        return ora::DecodeOra(Zip({oraType, Stack("<image w='1' h='1'><stack/></image>"), {"mergedimage.png", GrayPng(colour)}}));
+    };
+    const auto profile = Iccp(Zlib(GrayProfile()));
+    const auto pq = Text(std::string_view("\x09\x10\0\1", 4)), srgb = Text(std::string_view("\1\x0d\0\1", 4)), gamma = Text(std::string_view("\0\0\xb1\x8f", 4));
+    const auto linear = decode([&](Buffer& out) { AppendChunk(out, "gAMA", gamma); AppendChunk(out, "iCCP", profile); });
+    Check(bool(linear) && linear.grayProfileApplied && At(linear.image, 0, 0) == Pixel{188, 188, 188, 255}, "gray profile");
+    const auto points = decode([&](Buffer& out) { AppendChunk(out, "cICP", srgb); AppendChunk(out, "iCCP", profile); });
+    Check(bool(points) && !points.grayProfileApplied && At(points.image, 0, 0) == Pixel{128, 128, 128, 255}, "sRGB code points win");
+    // cICP outranks the profile, so a gray HDR picture must not be rendered through the profile.
+    Rejected(decode([&](Buffer& out) { AppendChunk(out, "cICP", pq); AppendChunk(out, "iCCP", profile); }), "unsupported_png", "gray PQ with a profile");
+    Rejected(decode([&](Buffer& out) { AppendChunk(out, "cICP", pq); AppendChunk(out, "cICP", srgb); }), "invalid_png", "two cICP chunks");
+    Rejected(decode([&](Buffer& out) { AppendChunk(out, "iCCP", profile); AppendChunk(out, "iCCP", profile); }), "invalid_png", "two profiles");
+    Rejected(decode([&](Buffer& out) { AppendChunk(out, "iCCP", profile); out.back() ^= std::byte{1}; }), "invalid_png", "profile checksum");
+    Rejected(decode([&](Buffer& out) { AppendChunk(out, "cICP", srgb); out.back() ^= std::byte{1}; }), "invalid_png", "cICP checksum");
+    auto header = profile;
+    header[3] = std::byte{0x79};
+    Rejected(decode([&](Buffer& out) { AppendChunk(out, "iCCP", header); }), "unsupported_colour_profile", "zlib header");
+    // One small image with a large profile, used by many layers: the profile is inflated every time.
+    const auto repeated = [&](int layers) {
+        std::string content;
+        for (int i = 0; i < layers; ++i) content += "<layer src='g.png'/>";
+        const auto png = GrayPng([](Buffer& out) { AppendChunk(out, "iCCP", Iccp(Zlib(GrayProfile(2 * 1024 * 1024)))); });
+        return ora::DecodeOra(Zip({oraType, Stack(Wrap(content)), {"g.png", png}}));
+    };
+    Check(bool(repeated(32)), "layer profiles at the limit");
+    Rejected(repeated(33), "limit_exceeded", "layer profiles over the limit");
 }
 void LimitBoundaries() {
     const auto file = Zip({oraType, Stack(oneLayer), {"a.png", Png(2, 2, red)}, merged});
@@ -451,6 +535,7 @@ int main(int argc, char** argv) {
         Compositing();
         Krita();
         Rejections();
+        ColourChunks();
         LimitBoundaries();
         Registry(formats);
         DamagedSources(formats);

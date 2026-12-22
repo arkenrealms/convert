@@ -47,6 +47,7 @@ std::vector<std::uint8_t> ToneCurve(Bytes chunk) {
     while (at < chunk.size() && U8(chunk, at)) ++at; // profile name
     // NUL, compression method 0, then a zlib stream.
     if (!Range(chunk, at, 2 + 2 + 4) || U8(chunk, at + 1)) Unsupported();
+    if ((U8(chunk, at + 2) & 15) != 8 || B16(chunk, at + 2) % 31 || (U8(chunk, at + 3) & 32)) Unsupported();
     std::vector<std::byte> storage;
     const auto stream = chunk.subspan(at + 4, chunk.size() - at - 4 - 4);
     const auto bound = std::min<std::uint64_t>(maximumProfileBytes, std::uint64_t{stream.size()} * 1032);
@@ -74,6 +75,26 @@ std::vector<std::uint8_t> ToneCurve(Bytes chunk) {
     Unsupported();
 }
 }
+std::uint64_t ProfileBytes(Bytes png, std::uint64_t maximum) {
+    std::uint64_t total = 0;
+    for (std::size_t at = 8; Range(png, at, 12);) {
+        const auto count = B32(png, at), kind = B32(png, at + 4);
+        if (!Range(png, at + 12, count) || kind == 0x49444154u) break;
+        if (kind == iccpChunk) {
+            const auto chunk = png.subspan(at + 8, count);
+            std::size_t name = 0;
+            while (name < chunk.size() && U8(chunk, name)) ++name;
+            if (total || !Range(chunk, name, 8)) return total; // the decoder rejects a second or damaged profile
+            const auto stream = chunk.subspan(name + 4, chunk.size() - name - 8);
+            const auto bound = std::min({std::uint64_t{maximumProfileBytes}, std::uint64_t{stream.size()} * 1032, maximum});
+            std::vector<std::byte> storage;
+            // A stream that is damaged or longer than admitted has cost as much as was admitted.
+            total = InflateUpTo(stream, static_cast<std::size_t>(bound), storage) ? storage.size() : bound + 1;
+        }
+        at += std::size_t{count} + 12;
+    }
+    return total;
+}
 PreparedPng PreparePng(std::vector<std::byte> png) {
     PreparedPng result;
     result.bytes = std::move(png);
@@ -82,7 +103,7 @@ PreparedPng PreparePng(std::vector<std::byte> png) {
     const bool gray = U8(bytes, 25) == 0 || U8(bytes, 25) == 4;
     // Which description of the colours wins: cICP, then sRGB, then iCCP, then gAMA and cHRM.
     Bytes profile;
-    bool srgbCodePoints = false, srgbChunk = false;
+    bool srgbCodePoints = false, srgbChunk = false, codePoints = false;
     struct Chunk {
         std::size_t at, size;
     };
@@ -91,17 +112,23 @@ PreparedPng PreparePng(std::vector<std::byte> png) {
         const auto count = B32(bytes, at), kind = B32(bytes, at + 4);
         if (!Range(bytes, at + 12, count) || kind == 0x49444154u) break; // IDAT ends the colour chunks
         const auto data = bytes.subspan(at + 8, count);
+        // What is left out never reaches the decoder, so its checks are made here: an intact chunk, at most one of each.
+        const bool leaveOut = kind == cicpChunk || kind == iccpChunk || kind == 0x67414d41u || kind == 0x6348524du;
+        if (leaveOut) {
+            for (const auto& other : colour)
+                if (B32(bytes, other.at + 4) == kind) Fail("invalid_png", "A PNG image in the package repeats a colour chunk.");
+            if (Crc32(bytes.subspan(at + 4, std::size_t{count} + 4)) != B32(bytes, at + 8 + count))
+                Fail("invalid_png", "A colour chunk of a PNG image in the package failed its checksum.");
+            colour.push_back({at, std::size_t{count} + 12});
+        }
         // sRGB spelled as coding-independent code points (BT.709 primaries, sRGB transfer, RGB, full range).
-        if (kind == cicpChunk) srgbCodePoints = count == 4 && B32(data, 0) == 0x010d0001u;
+        if (kind == cicpChunk) codePoints = true, srgbCodePoints = count == 4 && B32(data, 0) == 0x010d0001u;
         if (kind == 0x73524742u) srgbChunk = true;
         if (kind == iccpChunk) profile = data;
-        if (kind == cicpChunk || kind == iccpChunk || kind == 0x67414d41u || kind == 0x6348524du)
-            colour.push_back({at, std::size_t{count} + 12});
-        if (colour.size() > 16) return result; // repeated chunks: the decoder rejects them
         at += std::size_t{count} + 12;
     }
     if (!srgbCodePoints) {
-        if (!gray || profile.empty()) return result;
+        if (codePoints || !gray || profile.empty()) return result; // the decoder refuses other code points
         if (!srgbChunk) result.toneCurve = ToneCurve(profile);
     }
     std::vector<std::byte> kept;
