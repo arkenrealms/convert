@@ -175,6 +175,9 @@ std::string DecodeText(registry::Bytes source, const std::string& encoding, bool
     View raw(reinterpret_cast<const char*>(source.data()), source.size());
     std::string text;
     std::string used;
+    // A name that is not known is rejected even when a byte order mark makes it moot.
+    const int chosen = encoding == "auto" || encoding == "utf-8" ? 0 : CodePage(encoding);
+    if (chosen < 0) Fail("invalid_options", "text_encoding names an encoding this conversion does not read.");
     const auto zero = [&](std::size_t i) { return raw[i] == 0; };
     if (raw.starts_with("\xEF\xBB\xBF")) { raw.remove_prefix(3); }
     else if (raw.starts_with(View("\xFF\xFE\0\0", 4))) { text = FromUtf32(raw.substr(4), false); used = "utf-32le"; }
@@ -184,9 +187,7 @@ std::string DecodeText(registry::Bytes source, const std::string& encoding, bool
     else if (raw.size() >= 4 && !zero(0) && zero(1) && !zero(2) && zero(3)) { text = FromUtf16(raw, false); used = "utf-16le"; }
     else if (raw.size() >= 4 && zero(0) && !zero(1) && zero(2) && !zero(3)) { text = FromUtf16(raw, true); used = "utf-16be"; }
     else if (encoding != "auto" && encoding != "utf-8") {
-        const int page = CodePage(encoding);
-        if (page < 0) Fail("invalid_options", "text_encoding names an encoding this conversion does not read.");
-        text = FromCodePage(raw, page); used = encoding;
+        text = FromCodePage(raw, chosen); used = encoding;
     } else if (xml && encoding == "auto") {
         const auto declared = XmlEncoding(raw);
         const int page = CodePage(declared);
