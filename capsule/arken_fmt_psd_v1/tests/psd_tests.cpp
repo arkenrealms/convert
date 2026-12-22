@@ -353,6 +353,11 @@ void Profiles() {
         auto gray = Make(1, 1, depth, 1, 1).samples({100 * scale}).resource(1039, GrayProfile());
         const auto g = Srgb(100 / 255.0);
         Expect(gray.build(), {g, g, g, 255}, "gray icc", 1);
+        auto ramp = Make(1, 1, depth, 256, 1).resource(1039, GrayProfile());
+        for (std::uint32_t i = 0; i < 256; ++i) Be(ramp.planes, i * scale, depth / 8);
+        const auto neutral = Good(ramp.build(), "gray ramp").image.rgba8;
+        for (std::size_t i = 0; i < 1024; i += 4)
+            Check(neutral[i] == neutral[i + 1] && neutral[i] == neutral[i + 2] && (!i || neutral[i] >= neutral[i - 4]), "gray is not neutral");
         auto cmyk = Make(4, 5, depth, 2, 1).samples({0, 255 * scale, 9 * scale, 9 * scale, 0, 0, 255 * scale, 0, 12 * scale, 13 * scale})
             .resource(1039, CmykProfile());
         Expect(cmyk.build(), {255, 255, 255, 12, 0, 0, 0, 13}, "cmyk icc", 1);

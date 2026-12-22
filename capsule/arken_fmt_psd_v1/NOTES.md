@@ -88,10 +88,11 @@ oov/psd, psd_sdk and ImageMagick (none committed).
   invalid test files and two unsupported modes.
 - Without a profile, exact against Pillow: 370 of 375 RGB, 14 of 14 gray and 14 of 16 CMYK files. In the
   other files Pillow reads the RLE row table without counting the extra channels; psd-tools agrees here.
-- With an RGB profile: all 278 within 1 of LittleCMS. Gray: within 1, 3 at the edges of removed mattes.
+- With an RGB profile: all 278 within 1 of LittleCMS. 8-bit gray: within 1, up to 3 where a matte was removed.
 - psd-tools: 8-bit RGB 679 of 679 within 1 after matte removal; alpha 240 of 241 exact, one within 1; bitmap,
   indexed, duotone, gray and CMYK without a profile exact; 8-bit Lab within 1 (LittleCMS); 32-bit within 2.
-- 16-bit RGB: within 1 against psd-tools, which truncates to 8 bits first (one near-transparent file: 6).
+- 16-bit RGB: within 1 against psd-tools, except 6 at low alpha in one file. 16-bit gray with a dot-gain profile: up to 3,
+  and 7 at low alpha. psd-tools narrows to 8 bits before the matte and the profile, which magnifies its rounding.
 - 16-bit Lab: the 4x4 mode sample gives the same red and blue as its 8-bit RGB sibling; the comparison is
   up to 10 off because psd-tools narrows the samples to 8 bits before LittleCMS.
 - CMYK with a profile: mean difference from LittleCMS below 2, up to 20 at the edge of the sRGB gamut
