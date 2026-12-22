@@ -43,6 +43,8 @@ Codec capsules that register decoders for these ids should also declare the `aud
   among them because writers disagree about their channel order.
 - FFmpeg 6.1 writes 24-bit `ipcm` with a `pcmC` that says 32 bits. When the table has one frame per
   sample, the stored size wins (`declared_sample_size_corrected`).
+- Holes between fragments (`tfdt` jumps) are not filled with silence; they are reported
+  (`timeline_gap_frames_not_inserted`), as are fragments of unknown tracks (`orphan_fragments_ignored`).
 - Option `audio_track` (default 1).
 - Report: brand, codec, counts of tracks, ignored video, audio and other tracks, dropped tags, trims.
 

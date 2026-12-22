@@ -185,16 +185,19 @@ PcmResult DecodePcm(Bytes source, const Movie& movie, const Track& track, const 
             result.report.sampleSizeCorrected = true;
         }
 
-        std::uint64_t frames = 0;
+        std::uint64_t frames = 0, expected = track.runs.front().decodeTime, gap = 0;
         for (const auto& run : track.runs) {
             if (run.description != 0) return fail(Error::multiple_descriptions);
             if (run.size % layout.frameBytes != 0) return fail(Error::invalid_sample_table);
             const std::uint64_t bytes = std::uint64_t(run.size) * run.count;
             if (run.offset > source.size() || bytes > source.size() - run.offset) return fail(Error::truncated);
             frames += bytes / layout.frameBytes;
+            gap += run.decodeTime - expected; // decode times never run backwards
+            expected = run.decodeTime + std::uint64_t(run.duration) * run.count;
             if (frames > limits.maximumTotalSamples / e.channels) return fail(Error::sample_limit);
         }
         if (frames == 0) return fail(Error::no_samples);
+        result.report.timelineGapFrames = internal::Rescale(gap, e.sampleRate, track.timescale);
 
         // Presentation: which frames, in which order.
         std::vector<Segment> segments;
