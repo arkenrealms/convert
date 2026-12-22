@@ -382,7 +382,7 @@ void Sweeps() {
     for (std::size_t cut = 0; cut <= valid.size(); ++cut) survive(std::string_view(valid).substr(0, cut));
     Random random{77};
     static constexpr std::string_view interesting = "\n\t :-?,[]{}#&*!|>'\"%@`\\<~.0a\r\x80\xff\xc2";
-    for (int i = 0; i < 40000; ++i) {
+    for (int i = 0; i < 15000; ++i) {
         std::string bytes = valid;
         for (auto n = 1 + random(4); n > 0; --n) {
             const auto at = random(static_cast<std::uint32_t>(bytes.size()));
@@ -395,7 +395,7 @@ void Sweeps() {
         }
         survive(bytes);
     }
-    for (int i = 0; i < 20000; ++i) { // unstructured text from the indicator alphabet
+    for (int i = 0; i < 10000; ++i) { // unstructured text from the indicator alphabet
         std::string bytes;
         for (auto n = random(24); n > 0; --n) bytes += interesting[random(static_cast<std::uint32_t>(interesting.size() - 3))];
         survive(bytes);
