@@ -21,7 +21,7 @@ void Check(bool ok, const std::string& what) {
     if (!ok) throw std::runtime_error(what);
 }
 void Be(Bytes& out, std::uint64_t value, unsigned width) {
-    while (width--) out.push_back(std::byte((value >> (8 * width)) & 0xff));
+    while (width--) out.push_back(width < 8 ? std::byte((value >> (8 * width)) & 0xff) : std::byte{0});
 }
 void Join(Bytes& out, const Bytes& more) { out.insert(out.end(), more.begin(), more.end()); }
 
@@ -382,7 +382,7 @@ void Rejections() {
     Reject(patched(0, 'R'), psd::Error::wrong_magic, "magic");
     Reject(patched(5, 3), psd::Error::unsupported_version, "version 3");
     Reject(patched(5, 0), psd::Error::unsupported_version, "version 0");
-    Reject(patched(8, 1), psd::Error::invalid_header, "reserved bytes");
+    Check(bool(psd::Decode(patched(8, 0x20))), "reserved header bytes must be ignored"); // spaces in old files
     Reject(patched(13, 0), psd::Error::invalid_header, "zero channels");
     Reject(patched(13, 57), psd::Error::invalid_header, "57 channels");
     Reject(patched(13, 2), psd::Error::invalid_header, "two-channel RGB");
