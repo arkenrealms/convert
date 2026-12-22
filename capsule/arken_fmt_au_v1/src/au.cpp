@@ -32,9 +32,12 @@ DecodeResult Decode(Bytes source, const Limits& limits) noexcept {
         if (channels == 0 || channels > limits.maximumChannels) return Fail(Error::channel_limit);
         if (rate == 0) return Fail(Error::sample_rate_limit);
         const std::uint32_t width = mulaw || alaw ? 1 : real ? (encoding == 6 ? 4 : 8) : encoding - 1; // bytes per sample
-        std::uint64_t dataBytes = source.size() - offset;
+        std::uint64_t dataBytes = source.size() - offset, trailing = 0;
         if (declared != 0xffffffffu) {
             if (declared > dataBytes) return Fail(Error::truncated);
+            // A recorder that never patched its header: an empty success would lose the audio.
+            if (declared == 0 && dataBytes != 0) return Fail(Error::unfinalized_header);
+            trailing = dataBytes - declared;
             dataBytes = declared;
         }
         const std::uint64_t frameBytes = std::uint64_t(width) * channels;
@@ -44,6 +47,7 @@ DecodeResult Decode(Bytes source, const Limits& limits) noexcept {
         DecodeResult result;
         result.annotationBytes = static_cast<std::uint32_t>(offset - 24);
         result.encoding = encoding; result.floatSource = real;
+        result.trailingBytes = trailing; result.unknownLength = declared == 0xffffffffu;
         auto& audio = result.audio;
         audio.sampleRate = rate; audio.channels = channels; audio.frames = frames;
         audio.bitsPerSample = mulaw || alaw ? 16 : real ? limits.floatBitDepth : width * 8;
@@ -113,7 +117,7 @@ std::string_view ErrorCode(Error error) noexcept {
         case Error::channel_limit: return "channel_limit"; case Error::sample_rate_limit: return "sample_rate_limit";
         case Error::sample_limit: return "sample_limit"; case Error::unsupported_bit_depth: return "unsupported_bit_depth";
         case Error::invalid_audio: return "invalid_audio"; case Error::output_limit: return "output_limit";
-        case Error::invalid_option: return "invalid_options";
+        case Error::invalid_option: return "invalid_options"; case Error::unfinalized_header: return "unfinalized_header";
     }
     return "unknown";
 }
@@ -132,6 +136,7 @@ std::string_view ErrorMessage(Error error) noexcept {
         case Error::invalid_audio: return "The audio samples are inconsistent with their declared format.";
         case Error::output_limit: return "The AU output is larger than this conversion admits.";
         case Error::invalid_option: return "float_bit_depth must be 16, 24 or 32.";
+        case Error::unfinalized_header: return "The recording was never finalised: its data size is zero.";
     }
     return "AU conversion failed.";
 }

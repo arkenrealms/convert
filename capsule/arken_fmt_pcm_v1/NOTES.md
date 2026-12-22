@@ -40,7 +40,8 @@ PCM container coverage over the canonical integer audio model (`audio`). First-p
 - G.711 and ADPCM decode to 16-bit with `source_encoding` and `lossy_source=true`.
 - ADPCM length: `fact` (WAVE) or `pakt` (CAF) trims padding inside the final block only
   (`padding_frames_trimmed`); any other value is `declared_frames_ignored`. FFmpeg does not trim.
-  A short final block is decoded (`partial_final_block`).
+  A short final block is decoded (`partial_final_block`). ima4 AIFF-C may count packets, sample
+  frames, or (libsndfile, stereo) packets / channels.
 - Integer samples are left-justified in their container. Nonzero bits below the declared
   significant bits keep the whole container (`declared_significant_bits_ignored`): no bit is lost.
 - FFmpeg's Wave64 and RF64 writers count alignment bytes in the data size; zero bytes proven not
@@ -57,7 +58,8 @@ PCM container coverage over the canonical integer audio model (`audio`). First-p
 `unsupported_codec` (named: MP3, GSM, AAC, ALAC, MACE, ... ; ADPCM in RIFX or extensible),
 `unsupported_bit_depth` (integers above 32-bit, 16/24-bit float, 2/3/5-bit IMA),
 `unsupported_variant`, `channel_limit`, `sample_rate_limit`, `sample_limit`, `source_limit`,
-`output_limit`, `metadata_limit` (4096 chunks), `truncated`, `unfinalized_header` (sizes still 0),
+`output_limit`, `metadata_limit` (4096 chunks), `truncated`, `unfinalized_header` (outer size, data
+size or AIFF frame count still 0 with audio after it),
 `partial_frame`, `invalid_header`, `invalid_layout`, `corrupt_stream`, `wrong_magic`,
 `missing_options`, `invalid_options`, `invalid_audio`.
 A file with an unknown-size header has no declared length, so a cut on a frame boundary cannot be
