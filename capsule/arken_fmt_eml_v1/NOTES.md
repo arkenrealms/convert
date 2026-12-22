@@ -38,6 +38,8 @@ become `_`; trailing dots and spaces go; device names get `_`; 180 bytes at most
 - Structure: any nested `multipart/*`; digest defaults; missing part headers; preamble and
   epilogue (counted); reused boundaries; inner multiparts closed only by an outer boundary.
 - Transfer encodings: 7bit, 8bit, binary, base64, quoted-printable, uuencode, and common misspellings.
+  Separately padded base64 pieces are joined (counted); other text after the padding is a footer and
+  is counted as ignored. A second uuencoded file, or other text after `end`, in one part is rejected.
 - Charsets: UTF-8, US-ASCII, ISO-8859-1, ISO-8859-15, Windows-1252, UTF-16/BE/LE. Judgement calls:
   - text labelled with another stateless superset of ASCII (ISO-8859-x, Windows-125x, KOI8, GBK,
     Big5, EUC, ...) is read when it holds only 7-bit bytes, which is exact;
@@ -51,7 +53,8 @@ become `_`; trailing dots and spaces go; device names get `_`; 180 bytes at most
   signatures are never verified (`signatures_not_verified`).
 - mbox: mboxo, mboxrd, mboxcl, mboxcl2 and Mozilla's `From - `. A `From ` line separates when it
   carries a date, or when a header field follows it after a blank line; other ones stay text and
-  are counted. Content-Length is not used.
+  are counted. Content-Length is not used. The first
+  `From ` line must carry a date or precede a header field; otherwise the file is `not_mbox`.
 
 ## Rejections
 

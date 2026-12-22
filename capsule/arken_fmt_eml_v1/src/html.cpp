@@ -19,7 +19,7 @@ bool AlphaNumeric(char c) noexcept { return Alpha(c) || (c >= '0' && c <= '9'); 
 bool Space(char c) noexcept { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'; }
 
 // Decodes the character reference at s[at] == '&'; returns its length, 0 when it is plain text.
-std::size_t Reference(std::string_view s, std::size_t at, std::string& out) {
+std::size_t Reference(std::string_view s, std::size_t at, std::string& out, bool attribute) {
     std::size_t i = at + 1;
     if (i < s.size() && s[i] == '#') {
         ++i;
@@ -50,14 +50,15 @@ std::size_t Reference(std::string_view s, std::size_t at, std::string& out) {
     if (found == std::end(entities) || found->name != name) return 0;
     if (i >= s.size() || s[i] != ';') {
         if (found->code >= 0x100 || name.size() < 2) return 0; // only the legacy Latin-1 names work without ';'
+        if (attribute && i < s.size() && (s[i] == '=' || AlphaNumeric(s[i]))) return 0; // href="?a=1&copy=2" is a query
     } else ++i;
     AppendUtf8(out, found->code);
     return i - at;
 }
-std::string Unescape(std::string_view s) {
+std::string Unescape(std::string_view s, bool attribute) {
     std::string out;
     for (std::size_t i = 0; i < s.size();) {
-        const auto n = s[i] == '&' ? Reference(s, i, out) : 0;
+        const auto n = s[i] == '&' ? Reference(s, i, out, attribute) : 0;
         if (!n) out.push_back(s[i]);
         i += n ? n : 1;
     }
@@ -86,7 +87,7 @@ std::string Attribute(std::string_view tag, std::string_view wanted) { // tag: t
             while (i < tag.size() && !Space(tag[i])) ++i;
             value = tag.substr(from, i - from);
         }
-        if (EqualsNoCase(name, wanted)) return Unescape(value);
+        if (EqualsNoCase(name, wanted)) return Unescape(value, true);
     }
     return {};
 }
@@ -105,7 +106,7 @@ public:
         for (std::size_t at = 0; at < s.size();) {
             if (s[at] != '<') {
                 const auto end = std::min(s.find('<', at), s.size());
-                Text(Unescape(s.substr(at, end - at)));
+                Text(Unescape(s.substr(at, end - at), false));
                 at = end;
                 continue;
             }
@@ -171,6 +172,7 @@ private:
         if (name == "a") {
             link_ = closing ? std::string() : std::string(Trim(Attribute(tag, "href")));
             link_.erase(std::remove_if(link_.begin(), link_.end(), [](char c) { return static_cast<unsigned char>(c) < 0x20; }), link_.end());
+            sameLink_ = false;
             restyle_ = true;
             return;
         }
@@ -228,7 +230,8 @@ private:
         if (text.empty()) return;
         context_.charge(text.size());
         if (restyle_ || block_.runs.empty()) {
-            const bool same = !block_.runs.empty() && block_.runs.back().bold == (bold_ > 0) && block_.runs.back().italic == (italic_ > 0) && block_.runs.back().link == link_;
+            const bool same = !block_.runs.empty() && block_.runs.back().bold == (bold_ > 0) && block_.runs.back().italic == (italic_ > 0)
+                && (sameLink_ || block_.runs.back().link == link_); // one comparison per link: it may be long
             if (!same) {
                 context_.charge(sizeof(document::Run) + link_.size());
                 document::Run run;
@@ -238,6 +241,7 @@ private:
                 block_.runs.push_back(std::move(run));
             }
             restyle_ = false;
+            sameLink_ = true;
         }
         block_.runs.back().text.append(text);
     }
@@ -290,6 +294,7 @@ private:
     std::uint32_t bold_ = 0, italic_ = 0, quote_ = 0, pre_ = 0;
     std::uint8_t heading_ = 0;
     bool restyle_ = true, item_ = false;
+    bool sameLink_ = false; // the last run carries link_
 };
 }
 void AppendHtml(Context& context, std::string_view html, document::Document& target) { Reader(context, target).Run(html); }

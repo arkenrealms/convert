@@ -34,6 +34,7 @@ struct Context {
 struct Base64 {
     std::string bytes;
     std::uint64_t ignored = 0;   // characters outside the alphabet, or after the padding
+    std::uint64_t joined = 0;    // further separately padded pieces, decoded as well
     bool missingPadding = false; // the last group has 2 or 3 characters and no '='
     bool dangling = false;       // one character left over: data was lost
 };
