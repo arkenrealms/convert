@@ -1,0 +1,17 @@
+{
+  "key": "arken_fmt_brotli_v1",
+  "name": "Arken Format: Brotli stream",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only Brotli (RFC 7932, plus large-window streams on read) decode and deterministic encode over the single-file archive model, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "brotli-1.1.0-v1",
+      "scope": "private",
+      "components": ["common", "dec", "enc"],
+      "reason": "Pinned MIT Google brotli 1.1.0 static libraries (no command-line tool, no tests) for memory-only decoding and deterministic encoding."
+    }
+  ]
+}
