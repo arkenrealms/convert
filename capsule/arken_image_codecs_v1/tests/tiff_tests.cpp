@@ -371,6 +371,25 @@ void JpegTablesTests(){
     }
     std::cout<<"TIFF JPEGTables: worst decode "<<int(worst*1000)<<" ms ("<<strips<<" strips sharing 64 KiB)\n";
     Require(worst<limit,"Shared JPEGTables exceeded their time bound");
+    // Many scans in each of many tiles that reach far past the image: the bound is
+    // on the whole image, not per stream. One scan per tile stays accepted.
+    {
+        const auto tile=image::EncodeImage(image::Format::jpeg,16,2048,Gradient(16,2048,9)).bytes;
+        std::size_t scan=2;while(std::to_integer<unsigned>(tile[scan+1])!=0xda)scan+=2+((std::to_integer<std::size_t>(tile[scan+2])<<8)|std::to_integer<std::size_t>(tile[scan+3]));
+        const auto body=scan+2+((std::to_integer<std::size_t>(tile[scan+2])<<8)|std::to_integer<std::size_t>(tile[scan+3]));
+        tf::Bytes many(tile.begin(),tile.end()-2);
+        for(unsigned i=0;i<99;++i){many.insert(many.end(),tile.begin()+std::ptrdiff_t(scan),tile.begin()+std::ptrdiff_t(body));many.push_back(std::byte{0});}
+        many.insert(many.end(),tile.end()-2,tile.end());
+        const auto tiled=[&](const tf::Bytes& chunk){tf::Page page;page.tiled=true;page.chunks.assign(512,chunk);
+            page.tags={{256,{4,{8192},{}}},{257,{4,{1},{}}},{258,Short({8,8,8})},{259,Short({7})},{262,Short({6})},{277,Short({3})},{322,Short({16})},{323,Short({2048})}};
+            return tf::Build({page});};
+        Require(bool(Decode(tiled(tile))),"Padded JPEG tiles rejected");
+        const auto flood=tiled(many);const auto spent=Seconds([&]{Expect(flood,DecodeError::resource_limit,"JPEG scan flood across tiles accepted");});
+        Require(spent<limit,"JPEG scan flood rejected too late");
+        // A cut stream is damage, not a partly gray image.
+        auto cut=tile;cut.resize(cut.size()/2);
+        Expect(tiled(cut),DecodeError::truncated,"Cut JPEG tiles accepted");
+    }
     // Zero-length runs cannot grow a row with the input.
     tf::Bytes flood;while(flood.size()<8u*1024*1024)for(auto c:Bits("00110101 0000110111 00110101 0000110111 00110101 0000110111 00110101 0000110111"))flood.push_back(c);
     const auto fax=tf::Build({FaxPage(8192,1,2,0,0,{flood},1)});image::DecodeResult d;
