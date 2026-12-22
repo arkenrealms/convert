@@ -267,10 +267,11 @@ WriteResult WriteObj(const Mesh& mesh, const Limits& limits) {
     Writer out(limits.maximumOutputBytes);
     // "v 0 0 0" and "f 1 1 1" are the shortest lines.
     if (!out.reserve(std::uint64_t{vertices} * 8 + std::uint64_t{mesh.triangleCount()} * 8)) return out.take({});
+    std::uint64_t renamed = 0;
     if (!mesh.name.empty()) {
         std::string name = mesh.name;
         for (auto& c : name)
-            if (c == '#' || c == '\\') c = '_'; // comment and continuation characters
+            if (c == '#' || c == '\\') { c = '_'; ++renamed; } // comment and continuation characters
         out.text("o " + name + "\n");
     }
     const auto line = [&](std::string_view keyword, const float* values, std::size_t count) {
@@ -311,6 +312,8 @@ WriteResult WriteObj(const Mesh& mesh, const Limits& limits) {
         }
         if (i % 3 == 2) out.text("\n");
     }
-    return out.take(DropReport(mesh, {true, true, true, false, true}, true));
+    auto report = DropReport(mesh, {true, true, true, false, true}, true);
+    AddCount(report, "name_characters_replaced", renamed);
+    return out.take(std::move(report));
 }
 } // namespace arken::fmt::mesh

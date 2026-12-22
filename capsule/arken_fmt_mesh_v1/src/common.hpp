@@ -98,7 +98,8 @@ inline float Attribute(float value, std::uint64_t& replaced) noexcept {
     return 0.0f;
 }
 // raw: four channels per vertex. A channel in `automatic` holds file values whose scale is decided
-// for the whole file: 0..1 when nothing exceeds 1, otherwise 0..255. Other channels are 0..1.
+// for the whole file: 0..1 when nothing reaches 2 (values just above 1
+// are rounding or highlights and are clamped), otherwise 0..255. Other channels are 0..1.
 // absentColor reads as 255. Values outside the range are clamped and NaN reads as 255, both counted.
 // Returns true when the 0..255 scale was chosen for the automatic channels.
 bool FinishColors(const std::vector<float>& raw, const bool (&automatic)[4], std::vector<std::uint8_t>& out,

@@ -35,10 +35,19 @@ ReadResult ReadOff(Bytes source, const Limits& limits) {
     if (variant == 0) return ReadFailure("wrong_magic", "The file does not start with an OFF keyword.");
     if (variant == 2) return ReadFailure("unsupported_variant", "Four- and n-dimensional OFF files are not supported.");
     if (!rest.empty()) scan.seek(scan.position() - rest.size());
-    // Vertices, faces, edges. The edge count is never used and some writers leave it out.
+    // Vertices, faces, edges. The edge count is never used and some writers leave it out, so on a
+    // later line it is only taken when it stands alone there: a vertex line has at least three values.
+    const auto edgesAlone = [&] {
+        const auto at = scan.position();
+        std::string_view next;
+        std::int64_t value = 0;
+        if (scan.tokenAcrossLines(word) && ParseInteger(word, value) && !scan.token(next)) return true;
+        scan.seek(at);
+        return false;
+    };
     std::int64_t counts[3]{};
     for (int i = 0; i < 3; ++i) {
-        if (i == 2 ? !scan.token(word) : !scan.tokenAcrossLines(word)) {
+        if (i == 2 ? !scan.token(word) && !edgesAlone() : !scan.tokenAcrossLines(word)) {
             if (i == 2) break;
             return truncated();
         }
@@ -150,6 +159,9 @@ WriteResult WriteOff(const Mesh& mesh, const Limits& limits) {
     out.text(" ");
     out.number(std::uint64_t{mesh.triangleCount()});
     out.text(" 0\n");
+    // Bytes that never exceed 1 would read back as the unit scale (1 = full), so such colours are
+    // written as fractions; readers tell the two scales apart by value.
+    const bool fractions = !mesh.colors.empty() && *std::max_element(mesh.colors.begin(), mesh.colors.end()) == 1;
     for (std::size_t i = 0; i < vertices && !out.full(); ++i) {
         for (std::size_t k = 0; k < 3; ++k) {
             if (k) out.text(" ");
@@ -157,7 +169,8 @@ WriteResult WriteOff(const Mesh& mesh, const Limits& limits) {
         }
         for (std::size_t k = 0; k < 4 && !mesh.colors.empty(); ++k) {
             out.text(" ");
-            out.number(std::uint64_t{mesh.colors[i * 4 + k]});
+            if (fractions) out.number(static_cast<float>(mesh.colors[i * 4 + k]) / 255.0f);
+            else out.number(std::uint64_t{mesh.colors[i * 4 + k]});
         }
         out.text("\n");
     }
