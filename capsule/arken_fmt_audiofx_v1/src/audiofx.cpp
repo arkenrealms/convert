@@ -192,10 +192,13 @@ Result Process(const Audio& source, const Settings& settings, const Limits& limi
         const bool resample = rate != source.sampleRate;
         const std::uint64_t frames = resample ? ResampledFrames(source.frames, source.sampleRate, rate) : source.frames;
         if (frames > std::min(limits.maximumTotalSamples, absoluteSampleLimit) / channels) return fail(Error::sample_limit);
+        if (frames > freeResultSamples / channels && frames / maximumExpansion > source.frames) return fail(Error::sample_limit);
         if (frames == 0 && source.frames != 0) return fail(Error::audio_too_short);
         outcome.changed = resample || !map.identity || bits != source.bitsPerSample;
         outcome.exact = !resample && map.matrix.empty() && bits >= source.bitsPerSample;
-        outcome.dithered = settings.dither == Dither::tpdf && !outcome.exact;
+        // Half sums of two channels are whole numbers after widening by at least one bit.
+        const bool wholeHalves = !resample && source.channels == 2 && channels == 1 && bits > source.bitsPerSample;
+        outcome.dithered = settings.dither == Dither::tpdf && !outcome.exact && !wholeHalves;
 
         auto& target = result.audio;
         target.sampleRate = rate;
