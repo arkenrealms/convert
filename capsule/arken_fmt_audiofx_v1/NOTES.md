@@ -108,7 +108,15 @@ Working memory beyond source and result is below 50 MiB (coefficients 8 MiB, one
   band-limited noise agree to 137 dB or better (asserted 120); white noise to 28 dB (asserted 25)
   because the transition bands differ in shape, not position. Channel matrices agree to 161 dB or
   better. Without `ffmpeg` on the host it prints SKIPPED and passes.
-- Corpus (`oracle_tests --corpus <dir>`, not committed): CORPUS_RESULT
+- Corpus (`oracle_tests --corpus <dir>`, not committed): 87 WAV, MP3, Ogg, FLAC,
+  Opus and M4A files from jiaaro/pydub, pdx-cs-sound/wavs, bastibe/python-soundfile and
+  quodlibet/mutagen. FFmpeg cannot read 12 (deliberately damaged or empty); the other 75 gave 267
+  resampling comparisons: SNR 25.4 dB minimum and 72.4 dB median on the raw audio, whose content
+  inside the transition band is treated differently by design, and 82.3 dB minimum and 145.9 dB
+  median (asserted 80) once content above 0.44 r is removed. The
+  comparisons below 125 dB are all near-silent files, limited by the 32-bit sample grid. No defect
+  was found.
+- The same tests pass under AddressSanitizer and UndefinedBehaviorSanitizer
 
 ## Known gaps
 
