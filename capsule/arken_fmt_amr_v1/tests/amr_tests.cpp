@@ -118,6 +118,8 @@ constexpr Fixture fixtures[] = {
     {"wb-19850.awb", Band::wide, 6, 40, 40, 0, 0, 0x6324ef12e612cc01ull},
     {"wb-23050.awb", Band::wide, 7, 40, 40, 0, 0, 0x5417e0e0fa85b938ull},
     {"wb-23850.awb", Band::wide, 8, 40, 40, 0, 0, 0x714b8bc214a4c7f9ull},
+    {"wb-6600-clipped.awb", Band::wide, 0, 40, 40, 0, 0, 0xdb4d3c2238416191ull},
+    {"wb-23850-clipped.awb", Band::wide, 8, 40, 40, 0, 0, 0xf4942689082936f6ull},
     {"wb-12650-dtx.awb", Band::wide, 2, 80, 57, 4, 19, 0x2c256cb6183117f3ull},
 };
 std::filesystem::path FixturePath(const Fixture& fixture) {
@@ -125,6 +127,7 @@ std::filesystem::path FixturePath(const Fixture& fixture) {
 }
 
 // Files made by FFmpeg/libopencore_amrnb and VisualOn's AMR-WB encoder (tests/fixtures/generate.py).
+// The clipped files depend on the recipe's saturation patches (NOTES.md).
 void Fixtures(bool print) {
     for (const auto& fixture : fixtures) {
         const auto bytes = ReadFile(FixturePath(fixture));
@@ -467,7 +470,8 @@ void Oracle() {
         Check(snr > threshold, "decoded audio differs from ffmpeg for " + name);
     };
     for (const auto& fixture : fixtures)
-        if (fixture.sid == 0) compare(fixture.band, fixture.name, ReadFile(FixturePath(fixture)), 15);
+        if (fixture.sid == 0) compare(fixture.band, fixture.name, ReadFile(FixturePath(fixture)),
+            std::string_view(fixture.name).find("clipped") == std::string_view::npos ? 15 : 7); // float and fixed point clip differently
     const auto audio = Speech(16000);
     for (std::uint32_t mode = 0; mode < 8; ++mode)
         compare(Band::narrow, "own " + std::string(amr::ModeName(Band::narrow, mode)), amr::EncodeNarrowband(audio, mode).bytes, 15);
@@ -489,6 +493,26 @@ int DecodeFile(const char* source, const char* target) { // developer aid for co
     WriteFile(target, out);
     return decoded ? 0 : 3;
 }
+void Stress(unsigned rounds) { // developer aid for sanitizer runs: long random streams and signals
+    std::uint32_t seed = 4242;
+    const auto next = [&] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+    for (unsigned round = 0; round < rounds; ++round) {
+        const auto band = round % 2 == 0 ? Band::narrow : Band::wide;
+        auto bytes = Bytes(band == Band::narrow ? narrowMagic : wideMagic);
+        const auto odd = 1 + next() % 30, fixed = next() % 8;
+        for (int i = 0; i < 200; ++i) {
+            int type = static_cast<int>(next() % odd == 0 ? next() % 16 : fixed);
+            if ((band == Band::narrow ? narrowSizes : wideSizes)[static_cast<std::size_t>(type)] < 0) type = 15;
+            AddFrame(bytes, band, type, next() % 16 != 0, next());
+        }
+        Check(bool(amr::Decode(band, bytes)), "stress stream rejected");
+        auto audio = Speech(8000, 0.01 * static_cast<double>(1u << (next() % 14)));
+        for (std::size_t i = 0; i < audio.samples.size(); ++i)
+            if (next() % 512 < odd) audio.samples[i] = static_cast<std::int32_t>(next() % 65536) - 32768;
+        const auto encoded = amr::EncodeNarrowband(audio, round % 8);
+        Check(bool(encoded) && bool(amr::Decode(Band::narrow, encoded.bytes)), "stress signal failed");
+    }
+}
 }
 int main(int argc, char** argv) {
     try {
@@ -501,6 +525,10 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (argc == 4 && !std::strcmp(argv[1], "--decode")) return DecodeFile(argv[2], argv[3]);
+        if (argc == 3 && !std::strcmp(argv[1], "--stress")) {
+            Stress(static_cast<unsigned>(std::strtoul(argv[2], nullptr, 10)));
+            return 0;
+        }
         Fixtures(false);
         Truncation();
         FrameTypes();
