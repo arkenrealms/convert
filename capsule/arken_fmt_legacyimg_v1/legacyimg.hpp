@@ -20,6 +20,7 @@ struct Limits {
     std::uint64_t maximumOutputBytes = 64ull * 1024 * 1024;
     std::uint64_t maximumPixels = 8ull * 1024 * 1024;
     std::uint32_t maximumDimension = 8192;
+    std::uint64_t maximumPaletteEntries = 1'000'000; // XPM colour lines read
 };
 // Sun raster 32-bit pixels carry a pad byte that some writers (ImageMagick) use as alpha.
 enum class RasAlpha : std::uint32_t { automatic, ignore, use }; // automatic: alpha unless every pad byte is zero
