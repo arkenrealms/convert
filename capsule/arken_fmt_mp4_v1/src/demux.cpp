@@ -766,8 +766,9 @@ Trim AudioTrimming(const Movie& movie, const Track& track, std::uint32_t sampleR
     const auto available = track.mediaDuration > start ? track.mediaDuration - start : 0;
     if (main->duration == 0 && movie.fragmented) { trim.frames = Rescale(available, sampleRate, track.timescale); return trim; }
     const auto wanted = Rescale(main->duration, track.timescale, movie.timescale);
-    const auto tick = movie.timescale ? track.timescale / movie.timescale + 1 : 1;
-    const bool toEnd = wanted >= available || available - wanted <= tick;
+    // Media ticks per movie tick, rounded up: a difference below it is only rounding.
+    const auto tick = movie.timescale ? (std::uint64_t(track.timescale) + movie.timescale - 1) / movie.timescale : 1;
+    const bool toEnd = wanted >= available || available - wanted < tick;
     trim.frames = Rescale(toEnd ? available : wanted, sampleRate, track.timescale);
     return trim;
 }

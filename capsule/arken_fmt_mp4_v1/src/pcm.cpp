@@ -169,7 +169,7 @@ PcmResult DecodePcm(Bytes source, const Movie& movie, const Track& track, const 
         auto layout = internal::DescribePcm(e);
         if (!layout.pcm) return fail(Error::unsupported_codec);
         if (layout.error != Error::none) return fail(layout.error);
-        if (e.channels == 0 || e.channels > limits.maximumChannels) return fail(Error::channel_limit);
+        if (e.channels == 0 || e.channels > limits.maximumChannels || layout.frameBytes == 0) return fail(Error::channel_limit);
         if (e.sampleRate == 0 || e.sampleRate > limits.maximumSampleRate) return fail(Error::sample_rate_limit);
         if (track.tableError != Error::none) return fail(track.tableError);
         if (e.externalData) return fail(Error::external_data);

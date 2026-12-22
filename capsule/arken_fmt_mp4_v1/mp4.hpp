@@ -208,8 +208,8 @@ struct ParseResult {
 // Which decoded frames are presented, at `sampleRate` (the decoder's output rate).
 // `start` frames are skipped, then `frames` are kept (nullopt: everything that is left).
 // The edit list decides when the track has one; iTunSMPB supplies the exact length when it
-// agrees with the edit list, and both values when there is none. An edit whose length is
-// within one movie tick of the end of the media means "to the end of the media", and the end
+// agrees with the edit list, and both values when there is none. An edit whose length is less than
+// one movie tick away from the end of the media means "to the end of the media", and the end
 // of the media is Track::mediaDuration, which excludes padding the last stts entry declares.
 struct Trim {
     enum class Source : std::uint32_t { none, edit_list, itunes };
