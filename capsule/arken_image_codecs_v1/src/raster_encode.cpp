@@ -136,7 +136,8 @@ EncodeResult EncodeScalarPng16(std::uint32_t width,std::uint32_t height,
             put(static_cast<std::uint32_t>(data.size()));std::uint32_t crc=0xffffffffu;
             const auto append_crc=[&](unsigned char v){bytes.push_back(std::byte(v));crc=(crc>>8)^crc_table[(crc^v)&255u];};
             for(unsigned i=0;i<4;++i)append_crc(static_cast<unsigned char>(type[i]));
-            for(const auto v:data)append_crc(v);put(crc^0xffffffffu);
+            for(const auto v:data)append_crc(v);
+            put(crc^0xffffffffu);
         };
         for(const auto v:std::array<unsigned char,8>{137,80,78,71,13,10,26,10})bytes.push_back(std::byte(v));
         std::array<unsigned char,13> header{};
