@@ -83,6 +83,11 @@ void Structure() {
     Same(messy, expected, "padding and unknown elements");
     Check(messy.report.unknownElements == 2 && messy.report.tags == 2 && messy.report.chapters == 1 && messy.report.attachments == 1
         && messy.report.trailingBytes == 3, "ignored elements not counted");
+    // Text that the audio model cannot hold is counted: the title and the selected track's name.
+    const auto named = matroska::Decode(Cat({Header(), Segment(Cat({E(0x1549A966, E(0x7BA9, T("Title"))),
+        Tracks(Cat({PcmTrack(1, E(0x536E, T("Main"))), PcmTrack(2, E(0x536E, T("Other")))})), Cluster(0, Cat({a, b}))}))}));
+    Same(named, expected, "names");
+    Check(named.report.names == 2, "dropped names not counted");
     // An EBML header without DocType means matroska; SamplingFrequency as a 32-bit float.
     Same(matroska::Decode(Cat({E(0x1A45DFA3, {}), Segment(Cat({Tracks(E(0xAE, Cat({U(0xD7, 200), U(0x83, 2), E(0x86, T("A_PCM/INT/LIT")),
         E(0xE1, Cat({E(0xB5, O({0x44, 0x7A, 0, 0})), U(0x6264, 16)}))}))), Cluster(0, Cat({Simple(200, 0, Pcm16(Ramp(0, 20)))}))}))})), expected, "defaults");
@@ -147,6 +152,8 @@ void Pcm() {
     const auto extensible = matroska::Decode(acm(wave(0xFFFE, 16, O({16, 0, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71}))));
     Same(extensible, {1, 2}, "ACM extensible PCM");
     Check(extensible.audio.channelMask == 3u, "channel mask lost");
+    const auto unassigned = matroska::Decode(acm(wave(0xFFFE, 16, O({16, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71}))));
+    Check(bool(unassigned) && unassigned.audio.channelMask == 0u, "zero channel mask lost");
     Fails(acm(wave(3, 32)), Error::unsupported_float, "ACM float");
     Fails(acm(wave(0x161, 16)), Error::unsupported_codec, "ACM WMA");
     Fails(acm({}), Error::invalid_codec_header, "ACM without a header");
@@ -315,6 +322,12 @@ void LimitBoundaries() {
     check(&matroska::Limits::maximumChannels, 1, Error::channel_limit, "channels");
     check(&matroska::Limits::maximumSampleRate, 1000, Error::sample_rate_limit, "sample rate");
     matroska::Limits limits;
+    // Empty clusters cost five bytes each in the source and more than that in memory.
+    limits.maximumClusters = 2;
+    const auto one = Cluster(0, Simple(1, 0, Pcm16({1})));
+    Check(bool(matroska::Decode(File(PcmTrack(), Cat({one, one})), {}, limits)), "clusters at the limit");
+    Fails(File(PcmTrack(), Cat({one, one, E(0x1F43B675, {})})), Error::metadata_limit, "clusters", {}, limits);
+    limits = {};
     limits.maximumCodecPrivateBytes = 18;
     Fails(File(Audio(1, "A_OPUS", 48000, 1, 0, E(0x63A2, opusHead)), Cluster(0, Simple(1, 0, O({0xF8, 0xFF, 0xFE})))), Error::metadata_limit, "private bytes", {}, limits);
     // 120 ms of silence from three bytes: the budget holds while decoding.

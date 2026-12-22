@@ -12,7 +12,7 @@ constexpr std::uint32_t ebml = 0x1A45DFA3, readVersion = 0x42F7, maxIdLength = 0
     docType = 0x4282, docTypeReadVersion = 0x4285, voidElement = 0xEC, crc32 = 0xBF,
     segment = 0x18538067, seekHead = 0x114D9B74, info = 0x1549A966, tracks = 0x1654AE6B, cluster = 0x1F43B675,
     cues = 0x1C53BB6B, attachments = 0x1941A469, chapters = 0x1043A770, tags = 0x1254C367,
-    timestampScale = 0x2AD7B1, trackEntry = 0xAE, trackNumber = 0xD7, trackType = 0x83, codecId = 0x86,
+    timestampScale = 0x2AD7B1, title = 0x7BA9, trackName = 0x536E, trackEntry = 0xAE, trackNumber = 0xD7, trackType = 0x83, codecId = 0x86,
     codecPrivate = 0x63A2, codecDelay = 0x56AA, audio = 0xE1, samplingFrequency = 0xB5, channels = 0x9F,
     bitDepth = 0x6264, contentEncodings = 0x6D80, contentEncoding = 0x6240, encodingOrder = 0x5031,
     encodingScope = 0x5032, encodingType = 0x5033, compression = 0x5034, compressionAlgorithm = 0x4254,
@@ -38,7 +38,7 @@ struct TrackEntry {
     Bytes codecPrivate;
     double samplingFrequency = 8000.0;
     std::uint64_t channels = 1, bitDepth = 0, codecDelay = 0;
-    bool hasCodecDelay = false;
+    bool hasCodecDelay = false, named = false;
     std::vector<Encoding> encodings;
 };
 struct ClusterRef { std::size_t begin, end; };
@@ -187,6 +187,7 @@ public:
             if (e.id == id::cluster) {
                 if (e.unknownSize)
                     if (const auto error = measure(e, end); error != Error::none) return error;
+                if (clusters_.size() >= limits_.maximumClusters) return Error::metadata_limit;
                 clusters_.push_back({e.data, e.end});
                 p = e.end;
                 continue;
@@ -229,6 +230,7 @@ public:
         }
         if (result_.report.audioTracks == 0) return Error::no_audio_track;
         if (!chosen) return Error::track_not_found;
+        if (chosen->named) ++result_.report.names;
         if (chosen->number == 0) return Error::invalid_element;
         for (const auto& t : entries_)
             if (&t != chosen && t.number == chosen->number) return Error::invalid_element;
@@ -333,6 +335,7 @@ private:
     }
     Error info(const Element& e) {
         const auto error = children(e, [&](const Element& c) {
+            if (c.id == id::title && c.end > c.data) ++result_.report.names;
             return c.id == id::timestampScale ? unsignedValue(c, scale_) : Error::none;
         });
         if (error != Error::none) return error;
@@ -356,6 +359,7 @@ private:
                 // Video tracks may carry large private data; only audio tracks are ever read.
                 t.codecPrivate = b_.subspan(c.data, c.end - c.data);
                 return Error::none;
+            case id::trackName: t.named = c.end > c.data; return Error::none;
             case id::codecDelay: t.hasCodecDelay = true; return unsignedValue(c, t.codecDelay);
             case id::audio:
                 return children(c, [&](const Element& a) {

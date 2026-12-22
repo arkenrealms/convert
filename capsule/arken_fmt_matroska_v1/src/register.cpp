@@ -61,6 +61,7 @@ registry::Decoded Run(registry::Bytes source, const registry::Options& options, 
     count("attachments_ignored", r.attachments);
     count("chapters_ignored", r.chapters);
     count("tags_ignored", r.tags);
+    count("names_dropped", r.names);
     count("unknown_elements_ignored", r.unknownElements);
     count("additional_segments_ignored", r.additionalSegments);
     count("junk_bytes_ignored", r.junkBytes);
