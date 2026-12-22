@@ -494,11 +494,13 @@ void Mutations() {
     std::vector<Buffer> seeds{Stream(biff8, globals, {{"S", records}})}; // bare: nearly every byte matters
     for (const auto& sample : formats.samples()) seeds.push_back(sample.bytes);
     unsigned accepted = 0, rejected = 0;
+    xls::Limits limits;
+    limits.maximumCells = 20'000; // a mutated coordinate would otherwise fill huge tables, minutes under a sanitizer
     for (unsigned i = 0; i < 60000; ++i) {
         auto bytes = seeds[i % 2 ? 0 : 1 + i / 2 % 2];
         const auto range = std::min<std::size_t>(bytes.size(), i % 8 == 0 ? bytes.size() : i % 2 ? bytes.size() : 2700);
         for (std::size_t edits = 1 + random(4); edits; --edits) bytes[random(range)] = std::byte(random(3) ? random(256) : random(2) * 255);
-        const auto result = xls::Decode(bytes);
+        const auto result = xls::Decode(bytes, tabular::SheetSelector{}, limits);
         if (result) {
             for (const auto& row : result.table.rows)
                 if (row.size() != result.table.columns) throw std::runtime_error("mutated table is not rectangular");
