@@ -15,7 +15,8 @@ namespace {
 constexpr std::size_t maximum_allocation=128u*1024u*1024u+8192u;
 void* raster_allocate(std::size_t size){
     if(size>maximum_allocation){errno=EOVERFLOW;return nullptr;}
-    auto* value=std::malloc(size);if(!value&&size)errno=ENOMEM;return value;
+    // Zeroed: a decoder that leaves samples unwritten must not expose heap bytes.
+    auto* value=std::calloc(1,size);if(!value&&size)errno=ENOMEM;return value;
 }
 void* raster_reallocate(void* pointer,std::size_t size){
     if(size>maximum_allocation){errno=EOVERFLOW;return nullptr;}
@@ -59,6 +60,7 @@ struct RasterAllocationObservation {
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
+#include "jpeg_load.hpp"
 #include <skcms_public.h>
 
 #include <array>
@@ -230,6 +232,25 @@ DecodeError png_profile(Bytes bytes,bool allow16,bool scalarData=false,ColourPro
     }
     return DecodeError::truncated;
 }
+// Inflates one zlib stream into exactly `output` and compares its Adler-32 trailer,
+// which stb ignores: a mismatch means damaged samples. Bytes behind the trailer
+// (libpng: "extra compressed data") and a trailer cut short are tolerated.
+bool inflate_png(std::span<char> output,Bytes stream){
+    stbi__zbuf inflater{};
+    inflater.zbuffer=reinterpret_cast<stbi_uc*>(const_cast<std::byte*>(stream.data()));
+    inflater.zbuffer_end=inflater.zbuffer+stream.size();
+    const auto size=static_cast<int>(output.size());
+    if(!stbi__do_zlib(&inflater,output.data(),size,0,1)||inflater.zout-inflater.zout_start!=size)return false;
+    if(inflater.hit_zeof_once||inflater.num_bits<0)return true;
+    const auto left=inflater.zbuffer_end-inflater.zbuffer+inflater.num_bits/8;
+    if(left<4)return true;
+    std::uint32_t a=1,b=0;
+    for(std::size_t i=0;i<output.size();){
+        for(const auto end=std::min(output.size(),i+5552);i<end;++i){a+=static_cast<std::uint8_t>(output[i]);b+=a;}
+        a%=65521;b%=65521;
+    }
+    return ((b<<16)|a)==be32(stream,stream.size()-static_cast<std::size_t>(left));
+}
 // A pixel-count limit alone does not bound IDAT expansion: a PNG can declare
 // one pixel and inflate megabytes of ignored trailing scanlines. Validate the
 // exact admitted filtered extent before the decoder can grow an inflate buffer.
@@ -261,8 +282,7 @@ DecodeError png_inflate_shape(Bytes bytes,std::uint32_t width,std::uint32_t heig
         if(stream.size()>std::size_t(std::numeric_limits<int>::max()))return DecodeError::invalid_layout;
         auto& rgba=*destination;
         rgba.resize(static_cast<std::size_t>(extent));
-        if(stbi_zlib_decode_buffer(reinterpret_cast<char*>(rgba.data()),int(extent),
-            reinterpret_cast<const char*>(stream.data()),int(stream.size()))!=int(extent))return DecodeError::invalid_layout;
+        if(!inflate_png({reinterpret_cast<char*>(rgba.data()),rgba.size()},stream))return DecodeError::invalid_layout;
         // Each destination precedes its unread source by y+1 bytes.
         // Unfilter forward into the same allocation and retain exactly
         // stride*height samples. The image owner charges vector capacity.
@@ -293,9 +313,7 @@ DecodeError png_inflate_shape(Bytes bytes,std::uint32_t width,std::uint32_t heig
     }
     if(compressed.size()<6||compressed.size()>std::size_t(std::numeric_limits<int>::max()))return DecodeError::invalid_layout;
     std::vector<char> filtered(static_cast<std::size_t>(extent));
-    const auto decoded=stbi_zlib_decode_buffer(filtered.data(),static_cast<int>(extent),
-        reinterpret_cast<const char*>(compressed.data()),static_cast<int>(compressed.size()));
-    if(decoded!=static_cast<int>(extent))return DecodeError::invalid_layout;
+    if(!inflate_png(filtered,compressed))return DecodeError::invalid_layout;
     // stb expands an index beyond PLTE from an uninitialised table, so the pixels
     // would differ between runs. Reconstruct the indices of a palette shorter than
     // the bit depth allows and reject any that has no entry.
@@ -386,27 +404,107 @@ struct JpegInfo {
     std::vector<Bytes> icc;
     std::vector<bool> iccSeen;
     std::size_t end=0; // one past the primary image's EOI marker
+    // Frame and table state that decides whether every scan can be decoded in full.
+    struct Component {std::uint8_t id=0,h=0,v=0,table=0;bool started=false;};
+    std::array<Component,4> component{};
+    bool progressive=false;
+    std::uint32_t width=0,height=0,restartInterval=0;
+    unsigned quantisers=0; // bit per DQT table defined so far
 };
-// Offset one past the primary image's EOI, scanning from its first SOS marker, or
-// 0 when the stream ends (or another SOI starts) first. Entropy-coded data holds
-// FF only before 00 stuffing, RSTn or FF fill; later segments (progressive DHT
-// and SOS, DNL, COM) are stepped over by length. Bytes after EOI belong to no
-// part of the primary image (an Ultra HDR gain map, the other MPF/MPO images, a
-// camera trailer, padding) and never reach the decoder.
-std::size_t jpeg_end(Bytes bytes,std::size_t at){
+// Far beyond any encoder (libjpeg's progressive scripts use 10): every scan of a few
+// bytes costs a pass over the whole image.
+constexpr unsigned maximum_jpeg_scans=500;
+// stb ends the decode and reports success at the first segment it cannot parse
+// after the frame header, which leaves the samples of the remaining scans unset.
+// Everything it would refuse is therefore refused here first.
+DecodeError jpeg_segment(unsigned marker,Bytes payload,JpegInfo& info){
+    if(marker==0xdd){
+        if(payload.size()!=2)return DecodeError::invalid_layout;
+        info.restartInterval=(std::uint32_t(U8(payload,0))<<8)|U8(payload,1);
+    }else if(marker==0xdb){
+        for(std::size_t at=0;at<payload.size();){
+            const auto head=U8(payload,at);const std::size_t size=(head>>4)?129:65;
+            if((head>>4)>1||(head&15)>3||!Range(payload,at,size))return DecodeError::invalid_layout;
+            info.quantisers|=1u<<(head&15);at+=size;
+        }
+    }else if(marker==0xc4){
+        for(std::size_t at=0;at<payload.size();){
+            if(!Range(payload,at,17)||(U8(payload,at)>>4)>1||(U8(payload,at)&15)>3)return DecodeError::invalid_layout;
+            std::uint32_t count=0,code=0;
+            for(unsigned length=1;length<=16;++length){
+                const auto codes=U8(payload,at+length);
+                count+=codes;code+=codes;
+                if(codes&&code>(1u<<length))return DecodeError::invalid_layout; // oversubscribed
+                code<<=1;
+            }
+            if(count>256||!Range(payload,at+17,count))return DecodeError::invalid_layout;
+            at+=17+count;
+        }
+    }else if(marker!=0xdc&&marker!=0xfe&&(marker<0xe0||marker>0xef))return DecodeError::invalid_layout;
+    return DecodeError::none;
+}
+// Admits one SOS header and returns the restart markers its entropy-coded data must hold.
+DecodeError jpeg_scan(Bytes payload,JpegInfo& info,std::uint64_t& restarts){
+    if(payload.empty())return DecodeError::invalid_layout;
+    const unsigned count=U8(payload,0);
+    if(!count||count>info.components||payload.size()!=4+2*std::size_t(count))return DecodeError::invalid_layout;
+    const bool first=U8(payload,1+2*count)==0&&(U8(payload,3+2*count)>>4)==0; // DC, no refinement
+    unsigned hmax=1,vmax=1;
+    for(unsigned i=0;i<info.components;++i){hmax=std::max<unsigned>(hmax,info.component[i].h);vmax=std::max<unsigned>(vmax,info.component[i].v);}
+    const auto blocks=[](std::uint32_t size,unsigned own,unsigned largest){return ((size*own+largest-1)/largest+7)/8;};
+    std::uint64_t units=std::uint64_t(blocks(info.width,1,hmax))*blocks(info.height,1,vmax);
+    for(unsigned i=0;i<count;++i){
+        unsigned which=0;
+        while(which<info.components&&info.component[which].id!=U8(payload,1+2*i))++which;
+        if(which==info.components)return DecodeError::invalid_layout;
+        auto& component=info.component[which];
+        if(!((info.quantisers>>component.table)&1))return DecodeError::invalid_layout;
+        // A progressive component starts with its DC scan; stb clears its coefficients there.
+        if(info.progressive&&!first&&!component.started)return DecodeError::invalid_layout;
+        component.started=true;
+        if(count==1)units=std::uint64_t(blocks(info.width,component.h,hmax))*blocks(info.height,component.v,vmax);
+    }
+    restarts=info.restartInterval?(units-1)/info.restartInterval:0;
+    return DecodeError::none;
+}
+// Walks from the first SOS marker to one past the primary image's EOI (info.end).
+// Entropy-coded data holds FF only before 00 stuffing, RSTn or FF fill; later
+// segments (progressive DHT and SOS, DNL, COM) are checked and stepped over by
+// length. A stream that ends, or restarts with another SOI, before EOI is
+// truncated. A scan with fewer restart intervals than the frame needs, or a frame
+// with a component no scan codes, is incomplete. Bytes after EOI belong to no part
+// of the primary image (an Ultra HDR gain map, the other MPF/MPO images, a camera
+// trailer, padding) and never reach the decoder.
+DecodeError jpeg_end(Bytes bytes,std::size_t at,JpegInfo& info){
+    unsigned scans=0;std::uint64_t restarts=0,seen=0;
+    bool entropy=false;std::size_t restartEnd=0;
     while(at+1<bytes.size()){
-        if(U8(bytes,at)!=255){++at;continue;}
+        if(U8(bytes,at)!=255){if(!entropy)return DecodeError::invalid_layout;++at;continue;}
         const auto marker=U8(bytes,at+1);
-        if(marker==255){++at;continue;}
-        if(marker==217)return at+2;
-        if(marker==216)return 0;
-        if(marker<0xc0||(marker>=0xd0&&marker<=0xd7)){at+=2;continue;}
-        if(!Range(bytes,at+2,2))return 0;
+        if(marker==255){if(restartEnd==at)++restartEnd;++at;continue;}
+        if(entropy&&marker==0){at+=2;continue;}
+        if(entropy&&marker>=0xd0&&marker<=0xd7){++seen;at+=2;restartEnd=at;continue;}
+        if(marker==216)return DecodeError::truncated;
+        // One restart marker may close the last interval, with no data behind it.
+        if(entropy&&seen!=restarts&&(seen!=restarts+1||restartEnd!=at))return DecodeError::invalid_layout;
+        entropy=false;
+        if(marker==217){
+            for(unsigned i=0;i<info.components;++i)if(!info.component[i].started)return DecodeError::invalid_layout;
+            info.end=at+2;return DecodeError::none;
+        }
+        if(marker<0xc0)return DecodeError::invalid_layout;
+        if(!Range(bytes,at+2,2))return DecodeError::truncated;
         const auto length=(std::uint32_t(U8(bytes,at+2))<<8)|U8(bytes,at+3);
-        if(length<2||!Range(bytes,at+2,length))return 0;
+        if(length<2)return DecodeError::invalid_layout;
+        if(!Range(bytes,at+2,length))return DecodeError::truncated;
+        const auto payload=bytes.subspan(at+4,length-2);
+        if(marker==218&&++scans>maximum_jpeg_scans)return DecodeError::resource_limit;
+        const auto error=marker==218?jpeg_scan(payload,info,restarts):jpeg_segment(marker,payload,info);
+        if(error!=DecodeError::none)return error;
+        if(marker==218){entropy=true;seen=0;}
         at+=2+std::size_t(length);
     }
-    return 0;
+    return DecodeError::truncated;
 }
 // Orientation of one Exif APP1 TIFF structure, or 0 when it states none. Exif is
 // optional metadata: browsers and libjpeg-based viewers show an image whose Exif
@@ -441,19 +539,21 @@ DecodeError jpeg_profile(Bytes bytes,JpegInfo& info){
     bool seen_orientation=false;
     for(std::size_t at=2;at+1<bytes.size();){
         // Stray bytes between header segments (a segment whose length is a few
-        // bytes short) are skipped to the next marker, as libjpeg and stb do.
+        // bytes short) are skipped to the next marker, as libjpeg and stb do. stb
+        // does so only before the frame header; after it they end its decode.
+        if(info.components&&at<bytes.size()&&U8(bytes,at)!=255)return DecodeError::invalid_layout;
         while(at<bytes.size()&&U8(bytes,at)!=255)++at;
         if(at==bytes.size())return DecodeError::truncated;
         ++at;
         while(at<bytes.size()&&U8(bytes,at)==255)++at;
         if(at==bytes.size())return DecodeError::truncated;
         const auto marker=U8(bytes,at++);
-        if(marker==0)return DecodeError::invalid_layout; // stuffing outside entropy-coded data
+        // Stuffing, reserved codes, RSTn and a second SOI have no length and no place here.
+        if(marker<0xc0||(marker>=0xd0&&marker<=0xd8))return DecodeError::invalid_layout;
         if(marker==218){
             if(!info.components)return DecodeError::invalid_layout;
             for(unsigned i=0;i<info.iccCount;++i)if(!info.iccSeen[i])return DecodeError::invalid_layout;
-            info.end=jpeg_end(bytes,at-2);
-            return info.end?DecodeError::none:DecodeError::truncated;
+            return jpeg_end(bytes,at-2,info);
         }
         if(marker==217)return DecodeError::invalid_layout;
         if(!Range(bytes,at,2))return DecodeError::truncated;
@@ -470,7 +570,17 @@ DecodeError jpeg_profile(Bytes bytes,JpegInfo& info){
             if(U8(payload,0)!=8)return DecodeError::unsupported_content; // 12-bit samples
             info.components=U8(payload,5);
             if(info.components!=1&&info.components!=3&&info.components!=4)return DecodeError::unsupported_content;
-        }
+            if(payload.size()!=6+3*std::size_t(info.components))return DecodeError::invalid_layout;
+            info.progressive=marker==0xc2;
+            info.height=(std::uint32_t(U8(payload,1))<<8)|U8(payload,2);
+            info.width=(std::uint32_t(U8(payload,3))<<8)|U8(payload,4);
+            for(unsigned i=0;i<info.components;++i){
+                const auto sampling=U8(payload,7+3*i);
+                info.component[i]={U8(payload,6+3*i),std::uint8_t(sampling>>4),std::uint8_t(sampling&15),U8(payload,8+3*i)};
+                if(!info.component[i].h||!info.component[i].v||info.component[i].table>3)return DecodeError::invalid_layout;
+            }
+            if(!info.width||!info.height)return DecodeError::invalid_dimensions; // height 0: stated by DNL later
+        }else if(const auto error=jpeg_segment(marker,payload,info);error!=DecodeError::none)return error;
         if(marker==226&&payload.size()>=12&&!std::memcmp(payload.data(),"ICC_PROFILE\0",12)){
             // ICC.1 B.4: chunks carry a 1-based sequence number and the chunk
             // count; every chunk must agree on the count and appear once.
@@ -529,6 +639,7 @@ bool jpeg_cmyk(Bytes bytes,std::uint32_t width,std::uint32_t height,std::vector<
     auto decoder=std::make_unique<stbi__jpeg>();
     decoder->s=&context;
     stbi__setup_jpeg(decoder.get());
+    decoder->idct_block_kernel=jpeg_idct_block;
     context.img_n=0;
     struct Cleanup {stbi__jpeg* jpeg;~Cleanup(){stbi__cleanup_jpeg(jpeg);}} cleanup{decoder.get()};
     auto& j=*decoder;
@@ -995,7 +1106,9 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
             gif.assign(bytes.begin(),bytes.end());gif[11]=std::byte{0};
             data=reinterpret_cast<const unsigned char*>(gif.data());
         }
-        std::unique_ptr<unsigned char,decltype(&stbi_image_free)> pixels(stbi_load_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
+        std::unique_ptr<unsigned char,decltype(&stbi_image_free)> pixels(format==Format::jpeg
+            ?load_jpeg_rgba(data,static_cast<int>(bytes.size()),&width,&height,&components)
+            :stbi_load_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
         if(!pixels)return Failure(allocation.failure());
         if(width!=expected_width||height!=expected_height)return Failure(DecodeError::invalid_dimensions);
         result.image.width=static_cast<std::uint32_t>(width);result.image.height=static_cast<std::uint32_t>(height);

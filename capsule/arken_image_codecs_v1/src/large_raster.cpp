@@ -7,7 +7,8 @@ namespace {
 // PNG IDAT accumulation and inflater capacity growth can exceed the decoded
 // surface extent. Keep the ordinary decoder's smaller guard unchanged.
 constexpr std::size_t maximumAllocation=arken::image::v1::detail::maximumLargeRasterAllocation;
-void* Allocate(std::size_t size){return size<=maximumAllocation?std::malloc(size):nullptr;}
+// Zeroed: a decoder that leaves samples unwritten must not expose heap bytes.
+void* Allocate(std::size_t size){return size<=maximumAllocation?std::calloc(1,size):nullptr;}
 void* Reallocate(void* pointer,std::size_t size){return size<=maximumAllocation?std::realloc(pointer,size):nullptr;}
 }
 #define STBI_ONLY_PNG
@@ -35,6 +36,7 @@ void* Reallocate(void* pointer,std::size_t size){return size<=maximumAllocation?
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
+#include "jpeg_load.hpp"
 
 namespace arken::image::v1::detail {
 DecodeResult DecodeLargeRasterPixels(std::span<const std::byte> bytes,std::uint32_t expectedWidth,std::uint32_t expectedHeight,std::uint64_t maximumPixels){
@@ -45,8 +47,11 @@ DecodeResult DecodeLargeRasterPixels(std::span<const std::byte> bytes,std::uint3
         result.issue.code=DecodeError::resource_limit;return result;
     }
     int width=0,height=0,components=0;
-    std::unique_ptr<unsigned char,decltype(&stbi_image_free)> pixels(stbi_load_from_memory(
-        reinterpret_cast<const unsigned char*>(bytes.data()),static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
+    const auto* data=reinterpret_cast<const unsigned char*>(bytes.data());
+    const auto size=static_cast<int>(bytes.size());
+    const bool jpeg=size>=2&&data[0]==0xff&&data[1]==0xd8;
+    std::unique_ptr<unsigned char,decltype(&stbi_image_free)> pixels(jpeg?load_jpeg_rgba(data,size,&width,&height,&components)
+        :stbi_load_from_memory(data,size,&width,&height,&components,4),stbi_image_free);
     if(!pixels){result.issue.code=DecodeError::invalid_layout;return result;}
     if(width!=static_cast<int>(expectedWidth)||height!=static_cast<int>(expectedHeight)){
         result.issue.code=DecodeError::invalid_dimensions;return result;

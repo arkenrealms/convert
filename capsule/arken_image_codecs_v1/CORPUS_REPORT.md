@@ -81,7 +81,7 @@ where upsampling dominates, and `icc_profile_big` is at 44.3 dB from ICC evaluat
 1. JPEG data after EOI (Ultra HDR gain maps, MPO images, trailers) is ignored; the end is now
    found by walking the markers. A stream without EOI is still truncated.
 2. JPEG damaged Exif blocks and orientation 0 no longer reject the image; LONG and SLONG
-   orientations and several Exif blocks are read; stray bytes between header segments are
+   orientations and several Exif blocks are read; stray bytes between segments before the frame header are
    skipped. Orientation above 8 still rejects, which `arken_file_conversion_v1` tests require.
 3. APNG decodes as its default image; `frameCount` reports the frames. 64 files.
 4. GIF: when the background index was not 0, stb painted transparent and uncovered pixels of the
@@ -114,20 +114,21 @@ Fixes 9 and 10 are in `arken_audio_codecs_v1/CORPUS_REPORT.md`.
 First-party code, stb and skcms were built with AddressSanitizer and UBSan (libwebp was not
 instrumented). All 1,616 corpus files (image and audio) and 3,500 seeded mutations of real files
 (250 per format) ran with no crash, no hang and no AddressSanitizer report. UBSan reported only
-defect 3. The slowest file (16 Mi pixel JPEG with ICC) took 8.5 s in that build.
+an overflow in stb's IDCT, since replaced (see Independent review). The slowest file (16 Mi pixel JPEG with ICC) took 8.5 s in that build.
 
 A random sample of up to 25 files per format was also converted through the real server
 (`convert_file` over stdio): each was accepted or rejected exactly as the direct call was.
 
 ## Remaining defects, ranked
 
-1. Damaged JPEG entropy-coded data is accepted: stb conceals it and returns garbage pixels.
-   libjpeg warns; this codec should report `invalid_layout`. Not visible to the caller today.
+1. Damaged JPEG entropy-coded data that keeps valid codes and the right number of restart
+   intervals is still accepted: stb conceals it and returns garbage pixels, without a report.
+   libjpeg warns. The structural cases are rejected (see Independent review).
 2. GIF frames whose LZW stream goes more than 8,192 codes without a clear code are rejected by
    stb although valid (`iss634.gif`: 40,626 codes after its only clear). Needs a first-party LZW decoder.
-3. stb's integer IDCT (`stb_image.h` 2502 and 2517) overflows `int` on corrupt coefficients, which
-   is undefined behaviour. Compiling `raster.cpp` with `-fwrapv` would define it; that build
-   file was outside this assignment.
+   stb also rejects a stream without a leading clear code (`triangle-001.gif` of the Go test
+   data) and accepts one that ends before the frame is full (the rest stays transparent).
+3. `blp_jpeg.cpp` holds its own stb copy, without the JPEG checks and the defined IDCT below.
 4. DDS: DX10 headers, BC4, BC5, BC6H, BC7 and the uncompressed variants.
 5. An unusable ICC profile rejects the PNG or JPEG; browsers ignore the profile.
 6. ICO bitmap entries with V4/V5 headers or 16-bit pixels, and 32-bit entries with a short mask.
@@ -135,3 +136,22 @@ A random sample of up to 25 files per format was also converted through the real
 8. GIF first frames that extend past the logical screen; PNG cICP; BMP RLE24; TGA
    premultiplied alpha (attributes type 4) is read as straight alpha.
 9. MPO and gain-map images after a JPEG's EOI are dropped without a count in the result.
+
+## Independent review
+
+The tables above were measured before these changes. 2,472 further PNG and JPEG files (Go
+`src/image`, drewnoakes/metadata-extractor-images with its ImageTestSuite, scrimage,
+libjpeg-turbo, SDL_image, Pillow, image-png) were decoded before and after. Only damaged files
+changed from accepted to rejected: 1 PNG and 7 JPEG.
+
+- JPEG: stb reports success when it meets a segment it cannot parse after the frame header, so
+  samples were never written and heap memory reached the pixels (6 of those 7 files gave
+  different pixels under different heap fill bytes; the acceptance of stray header bytes in fix 2
+  had widened this). Now `invalid_layout`: such segments, stray bytes after the frame header, a
+  component without a scan or a quantiser, an AC scan before its DC scan, and missing or
+  undeclared restart markers. Decoder allocations are zeroed as well.
+- JPEG: more than 500 scans is `resource_limit`; each scan of about 10 bytes costs a pass over the image.
+- JPEG: `jpeg_load.hpp` supplies an inverse DCT that wraps instead of overflowing `int`.
+- PNG: the Adler-32 of the image data is compared (`invalid-zlib.png` of the Go test data).
+
+1,231 new mutations of real images and audio ran clean under AddressSanitizer and UBSan.

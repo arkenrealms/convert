@@ -693,6 +693,90 @@ void JpegCorpusTests(){
     stray.push_back(std::byte{0xff});stray.push_back(std::byte{0});
     Expect(image::Format::jpeg,with({stray}),image::DecodeError::invalid_layout,"JPEG FF 00 between header segments admitted");
 }
+// Streams stb reports as decoded although it never set, or never finished, some samples.
+void JpegIncompleteTests(){
+    const auto bytes=[](std::initializer_list<unsigned> values){Bytes out;for(auto v:values)out.push_back(std::byte(v));return out;};
+    const auto find=[](const Bytes& jpeg,unsigned marker){
+        for(std::size_t at=2;at+4<jpeg.size();at+=2+std::to_integer<unsigned>(jpeg[at+2])*256+std::to_integer<unsigned>(jpeg[at+3]))
+            if(jpeg[at+1]==std::byte(marker))return at;
+        throw std::runtime_error("JPEG fixture marker missing");
+    };
+    const auto insert=[](Bytes jpeg,std::size_t at,const Bytes& added){jpeg.insert(jpeg.begin()+at,added.begin(),added.end());return jpeg;};
+    image::DecodeOptions large;large.resourceProfile=image::RasterProfile::largeRaster;large.maximumPixels=32ull*1024*1024;
+    const auto reject=[&](const Bytes& jpeg,image::DecodeError error,const char* message){
+        Expect(image::Format::jpeg,jpeg,error,message);
+        const auto decoded=image::DecodeImage(image::Format::jpeg,jpeg,large);
+        require(decoded.issue.code==error&&decoded.image.rgba8.empty(),message);
+    };
+    using image::DecodeError;
+    for(unsigned sof:{0xc0u,0xc2u}){
+        rf::HandJpeg hand;hand.sof=std::uint8_t(sof);hand.mcus={{200,100,50},{10,20,30},{90,128,128}};
+        const auto jpeg=rf::MakeJpeg(hand);
+        const auto pixels=Decoded(image::Format::jpeg,jpeg,"JPEG hand fixture");
+        const auto dht=find(jpeg,0xc4),sos=find(jpeg,0xda),end=jpeg.size()-2;
+        // Stray bytes, unparsable tables and unknown segments after the frame header.
+        for(std::size_t at:{dht,sos})for(const auto& added:{bytes({0}),bytes({0x68,2}),bytes({0xff,0xf0,0,2}),bytes({0xff,1}),
+            bytes({0xff,0xdd,0,3,0}),bytes({0xff,0xdb,0,4,0,0}),bytes({0xff,0xdb,0,3,0x20}),bytes({0xff,0xc4,0,3,0}),bytes({0xff,0xc4,0,3,0x20})})
+            reject(insert(jpeg,at,added),DecodeError::invalid_layout,"JPEG broken after its frame header admitted");
+        auto oversubscribed=jpeg;oversubscribed[dht+5]=std::byte{3};
+        reject(oversubscribed,DecodeError::invalid_layout,"JPEG oversubscribed Huffman table admitted");
+        reject(insert(jpeg,end,bytes({0xff,1})),DecodeError::invalid_layout,"JPEG reserved marker in entropy data admitted");
+        reject(insert(insert(jpeg,end,bytes({0xff,0xfe,0,2})),end+4,bytes({7})),DecodeError::invalid_layout,"JPEG stray byte after a scan's segment admitted");
+        require(Decoded(image::Format::jpeg,insert(jpeg,end,bytes({0xff,0xfe,0,3,9})),"JPEG comment after its scan")==pixels,"JPEG comment after its scan changed pixels");
+        require(Decoded(image::Format::jpeg,insert(jpeg,end,bytes({7,0xff})),"JPEG junk after its scan")==pixels,"JPEG junk after its scan changed pixels");
+        // No quantiser for a component; a component no scan codes.
+        auto quantiser=jpeg;quantiser[find(jpeg,0xdb)+4]=std::byte{1};
+        reject(quantiser,DecodeError::invalid_layout,"JPEG without its quantiser admitted");
+        auto sharedId=jpeg;sharedId[find(jpeg,sof)+13]=std::byte{1};sharedId[sos+7]=std::byte{1};
+        reject(sharedId,DecodeError::invalid_layout,"JPEG with an uncoded component admitted");
+        auto noScan=jpeg;noScan.erase(noScan.begin()+sos,noScan.end()-2);
+        reject(noScan,DecodeError::invalid_layout,"JPEG without a scan admitted");
+        // Three MCUs at interval 1 need two restart markers.
+        reject(insert(jpeg,dht,bytes({0xff,0xdd,0,4,0,1})),DecodeError::invalid_layout,"JPEG missing restart markers admitted");
+        reject(insert(jpeg,end-1,bytes({0xff,0xd0})),DecodeError::invalid_layout,"JPEG undeclared restart marker admitted");
+        for(unsigned interval:{3u,4u})
+            require(Decoded(image::Format::jpeg,insert(jpeg,dht,bytes({0xff,0xdd,0,4,0,interval})),"JPEG long restart interval")==pixels,"JPEG long restart interval changed pixels");
+    }
+    // Gray blocks with a DC difference of zero are the bits 0000 0: five one-bits pad nothing away.
+    rf::HandJpeg flat;flat.components=1;flat.mcus={{128},{128},{128}};
+    auto restarted=rf::MakeJpeg(flat);
+    const auto flatPixels=Decoded(image::Format::jpeg,restarted,"flat JPEG");
+    const auto data=find(restarted,0xda)+10;
+    restarted.erase(restarted.begin()+data,restarted.end());
+    for(unsigned v:{0x07u,0xffu,0xd0u,0x07u,0xffu,0xd1u,0x07u})restarted.push_back(std::byte(v));
+    restarted=insert(restarted,find(restarted,0xc4),bytes({0xff,0xdd,0,4,0,1}));
+    auto closed=restarted;
+    for(unsigned v:{0xffu,0xd9u})restarted.push_back(std::byte(v));
+    for(unsigned v:{0xffu,0xd2u,0xffu,0xd9u})closed.push_back(std::byte(v));
+    require(Decoded(image::Format::jpeg,restarted,"JPEG restart intervals")==flatPixels&&Decoded(image::Format::jpeg,closed,"JPEG closing restart marker")==flatPixels,"JPEG restart interval pixels");
+    // An AC scan before the component's DC scan reads coefficients nobody wrote.
+    rf::HandJpeg order=flat;order.sof=0xc2;
+    auto early=rf::MakeJpeg(order);const auto scan=find(early,0xda);
+    early[scan+7]=std::byte{1};early[scan+8]=std::byte{63};
+    reject(early,DecodeError::invalid_layout,"Progressive JPEG AC scan before DC admitted");
+    // Every scan costs a pass over the image.
+    const auto progressive=rf::MakeJpeg(order);
+    const Bytes again(progressive.begin()+scan,progressive.end()-2);
+    Bytes many;for(unsigned i=0;i<499;++i)many.insert(many.end(),again.begin(),again.end());
+    require(Decoded(image::Format::jpeg,insert(progressive,progressive.size()-2,many),"JPEG with 500 scans")==flatPixels,"JPEG scan repeats changed pixels");
+    many.insert(many.end(),again.begin(),again.end());
+    reject(insert(progressive,progressive.size()-2,many),DecodeError::resource_limit,"JPEG scan bomb admitted");
+    // Extreme coefficients: the inverse DCT must stay defined (UBSan) and deterministic.
+    rf::HandJpeg extreme;extreme.components=1;extreme.mcus={{0},{255},{0}};
+    auto wide=rf::MakeJpeg(extreme);const auto dqt=find(wide,0xdb);
+    for(std::size_t i=dqt+5;i<dqt+69;++i)wide[i]=std::byte{255};
+    const auto acAt=find(wide,0xc4)+4+29+17;
+    wide[acAt]=std::byte{0x0a}; // the one AC code now carries ten bits of the next coefficient
+    // Per block: DC difference 0, then 63 times 640, which times 255 stores 32128.
+    std::string bits;
+    for(unsigned block=0;block<3;++block){bits+="0000";for(unsigned i=0;i<63;++i)bits+="01010000000";}
+    while(bits.size()%8)bits+='1';
+    wide.erase(wide.begin()+find(wide,0xda)+10,wide.end());
+    for(std::size_t i=0;i<bits.size();i+=8)wide.push_back(std::byte(std::stoul(bits.substr(i,8),nullptr,2)));
+    for(unsigned v:{0xffu,0xd9u})wide.push_back(std::byte(v));
+    const auto first=image::DecodeImage(image::Format::jpeg,wide),second=image::DecodeImage(image::Format::jpeg,wide),third=image::DecodeImage(image::Format::jpeg,wide,large);
+    require(first&&first.image.rgba8==second.image.rgba8&&first.image.rgba8==third.image.rgba8,"JPEG extreme coefficients");
+}
 void PngCorpusTests(){
     const auto still=rf::Encode(image::Format::png,32,16,true);
     const auto pixels=rf::Pixels(32,16,true);
@@ -721,6 +805,27 @@ void PngCorpusTests(){
     image::DecodeOptions wide;wide.allowPng16BitRenderingDerivative=true;
     const auto deep=image::DecodeImage(image::Format::png,rf::WithChunk(rf::Png16(),"acTL",rf::BeWords({2,0})),wide);
     require(deep&&deep.image.frameCount==3&&deep.image.sourceBitsPerChannel==16,"16-bit APNG frame count");
+    // The Adler-32 trailer of the image data is compared, in the direct RGBA path and
+    // the general one; bytes behind it are not image data.
+    const auto rewritten=[](const Bytes& png,auto change){
+        for(std::size_t at=8;;){
+            const auto count=std::to_integer<std::size_t>(png[at])<<24|std::to_integer<std::size_t>(png[at+1])<<16|std::to_integer<std::size_t>(png[at+2])<<8|std::to_integer<std::size_t>(png[at+3]);
+            if(png[at+4]==std::byte{'I'}&&png[at+5]==std::byte{'D'}){
+                Bytes data(png.begin()+at+8,png.begin()+at+8+count);change(data);
+                const auto chunk=rf::PngChunk("IDAT",data);
+                Bytes out(png.begin(),png.begin()+at);out.insert(out.end(),chunk.begin(),chunk.end());out.insert(out.end(),png.begin()+at+12+count,png.end());
+                return out;
+            }
+            at+=count+12;
+        }
+    };
+    for(const auto& png:{still,rf::WithChunk(still,"tEXt",Bytes(3,std::byte{'a'})),rf::SamplePng(9,5,8,0,true,std::vector<std::uint8_t>(45,7),{})}){
+        const auto expected=Decoded(image::Format::png,png,"PNG checksum fixture");
+        for(unsigned back=1;back<=4;++back)
+            Expect(image::Format::png,rewritten(png,[&](Bytes& data){data[data.size()-back]^=std::byte{1};}),image::DecodeError::invalid_layout,"PNG image data checksum ignored");
+        require(Decoded(image::Format::png,rewritten(png,[](Bytes& data){data.insert(data.end(),9,std::byte{0xa5});}),"PNG bytes behind the image data")==expected,"PNG bytes behind the image data changed pixels");
+        require(Decoded(image::Format::png,rewritten(png,[](Bytes& data){data.resize(data.size()-2);}),"PNG cut checksum")==expected,"PNG cut checksum changed pixels");
+    }
     // An index beyond PLTE has no colour: rejected at every packed depth, in plain
     // and Adam7 order; the highest valid index still decodes.
     for(unsigned depth:{1u,2u,4u,8u})for(bool adam7:{false,true}){
@@ -847,6 +952,7 @@ void TgaCorpusTests(){
 }
 void RunWidenedRasterTests(){
     JpegCorpusTests();
+    JpegIncompleteTests();
     PngCorpusTests();
     GifCorpusTests();
     BmpCorpusTests();
