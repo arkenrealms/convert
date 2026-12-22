@@ -27,7 +27,8 @@ One `CREATE TABLE` and multi-row `INSERT` statements in UTF-8 with LF line ends,
   (it assumes `NO_BACKSLASH_ESCAPES` is off); postgres uses `E'...'` when a backslash or control
   character occurs; ansi uses `U&'...'` for control characters other than tab, CR and LF; sqlite
   writes text with NUL as `CAST(X'..' AS TEXT)`; mssql writes `N'...'` and splits the literal at
-  NUL, at a backslash before a line break and at `$(`.
+  NUL, at a backslash before a line break and at `$(` (over 4000 bytes it starts with
+  `CAST(N'' AS NVARCHAR(MAX))`, because T-SQL cuts a concatenation of short literals).
 - Rejected: NUL in a postgres cell (`unsupported_character`); more columns than the dialect
   admits (sqlite 2000, postgres 1600, mysql 4096, mssql 1024: `column_limit`); an empty table.
 - Lossy: display text is not written (counted), error cells become text (counted).
@@ -46,7 +47,8 @@ The names differ from the writer's because sql to sql passes both sets of option
 
 - Rows: `INSERT`/`REPLACE INTO ... VALUES` (modifiers, `OR REPLACE`, partial or no column list,
   `ROW(...)`, conflict and `RETURNING` clauses), MySQL `INSERT ... SET`, Oracle `INSERT ALL`, and
-  text-form `COPY ... FROM stdin` with `DELIMITER` and `NULL`.
+  text-form `COPY ... FROM stdin` with `DELIMITER`, `NULL` and `HEADER` (that line is skipped and
+  counted). A backslash before a line break in COPY data keeps the break in the value.
 - Names and types: the column list, else the `CREATE TABLE` in the script, else `column_N`. The
   declared type decides whether `'1.50'` is a number, `'t'` a boolean, `'2024-01-02 03:04:05'` a
   date; `2002/8/14`, `20020814` and times without seconds are rewritten as ISO (counted).
@@ -59,19 +61,23 @@ The names differ from the writer's because sql to sql passes both sets of option
   format, SSMS `CAST(0x... AS DateTime)`. Casts do not round or truncate.
 - MySQL `/*! ... */` comments are read as statements; `DELIMITER`, `GO`, SQL*Plus `/`, and psql,
   sqlite3 and sqlcmd command lines are understood. T-SQL needs no semicolons.
-- Every other statement is skipped and counted. `UPDATE`, `DELETE`, `ALTER`, `TRUNCATE`,
+- PostgreSQL column names that differ only in case are separate columns; in other dialects a
+  `CREATE TABLE` with such a pair is rejected for the selected table.
+- SQL*Plus line continuation (a hyphen at the end of a line) is understood.
+- Every other statement is skipped and counted. `UPDATE`, `DELETE`, `ALTER`, `TRUNCATE`, `DROP` after rows,
   `INSERT ... SELECT` and inserts inside routines are counted separately, because the table read
   may differ from what a database would hold.
 - Report: dialect, encoding, selected table, row count per table (the first 256), source column
   types, and all counts above.
 - Dialect detection reads markers at line starts (dump headers, `ENGINE=`, `COPY ... FROM stdin`,
   `PRAGMA`, `GO`, `[dbo]`, quoting of the first names). Without a marker the standard rules apply;
-  only when that reading fails and the text has `\'` is the MySQL reading tried.
+  only when that reading fails or yields expressions, and the text has `\'`, is the MySQL reading tried.
 - Encoding: a byte order mark, else UTF-8. Bytes that are not UTF-8 are read as windows-1252 only
   if the script declares LATIN1 or WIN1252 itself; otherwise `invalid_encoding`.
 
 Rejected: no table or no literal rows (`no_tables`, `no_rows`), unknown `table`
-(`table_not_found`), row width other than the column list (`column_count_mismatch`), malformed
+(`table_not_found`), row width other than the column list, or than the first row of the same
+statement when there is no list (`column_count_mismatch`), malformed
 statements that carry rows (`syntax_error` with the line), `COPY` in CSV or binary form for the
 selected table (`unsupported_variant`), and `truncated`: an open string, comment, list or COPY
 block, or a last statement without terminator when earlier ones have one.
