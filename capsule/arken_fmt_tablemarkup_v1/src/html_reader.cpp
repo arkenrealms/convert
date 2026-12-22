@@ -52,13 +52,13 @@ public:
                 continue;
             }
             flush();
-            if (pre_ && !preserve_ && spaces_ && c == '\n') put(' ');
+            if (spaces_ && c == '\n') put(' '); // only preformatted text gets here with a line feed
             else put(c);
         }
     }
-    void space() { if (!preserve_) space_ = true; }
+    void space() { space_ = true; }
     void lineBreak() {
-        if (preserve_) { flush(); put('\n'); return; }
+        if (preserve_) { flush(); put(spaces_ ? ' ' : '\n'); return; }
         if (!text_.empty()) ++breaks_;
         space_ = false;
     }
@@ -80,7 +80,7 @@ private:
     }
     void flush() {
         if (breaks_) {
-            if (spaces_ && !preserve_) put(' ');
+            if (spaces_) put(' ');
             else for (; breaks_; --breaks_) put('\n');
         } else if (space_ && !text_.empty() && text_.back() != '\n') {
             put(' ');
@@ -215,6 +215,7 @@ private:
         bool headerCell = false;
         bool hiddenAround = false, hiddenGroup = false, hiddenRow = false, hiddenCell = false;
         std::uint32_t colspan = 1, rowspan = 1;
+        std::array<std::uint32_t, blocks.size()> open{}; // blocks open in the current cell, by name
         [[nodiscard]] bool hidden() const noexcept { return hiddenAround || hiddenGroup || hiddenRow || hiddenCell; }
     };
 
@@ -423,6 +424,7 @@ private:
             f.hiddenCell = selecting() && hides(a);
             f.colspan = a.colspan;
             f.rowspan = a.rowspan;
+            f.open.fill(0);
             if (top()) text_.begin(a.preserve);
         } else if (name == "tr") {
             closeRow();
@@ -447,8 +449,13 @@ private:
     }
     // An element inside a cell of the selected table (at any table depth).
     void content(const std::string& name, const Attributes& a) {
+        const auto block = Block(name);
+        if (skipping_ && !skipReplaced_ && skip_ == "p" && block != blocks.size() && skipDepth_ == frames_.size()) skipping_ = 0; // a block ends a paragraph
         if (skipping_) {
-            if (name != skip_ || skipDepth_ != frames_.size()) return;
+            if (block != blocks.size() && skipDepth_ == frames_.size()) ++inside_[block];
+            const bool pair = (skip_ == "dt" && name == "dd") || (skip_ == "dd" && name == "dt");
+            if ((name != skip_ && !pair) || skipDepth_ != frames_.size()) return;
+            if (In(name, selfNesting) && nestedList()) return; // an item of a list inside the hidden item
             if (!In(name, selfNesting)) {
                 if (!(a.selfClosing && foreign_)) ++skipping_;
                 return;
@@ -461,6 +468,7 @@ private:
             if (!isVoid && !In(name, rawText)) skip(name, false);
             return;
         }
+        if (block != blocks.size()) ++frames_.back().open[block];
         if (In(name, replaced)) {
             ++(name == "select" ? controls_ : embedded_);
             if (!(a.selfClosing && (foreign_ || name == "svg"))) skip(name, true);
@@ -485,6 +493,18 @@ private:
         skip_ = name;
         skipDepth_ = frames_.size();
         skipReplaced_ = replacedElement;
+        inside_.fill(0);
+    }
+    static std::size_t Block(std::string_view name) noexcept { return static_cast<std::size_t>(std::find(blocks.begin(), blocks.end(), name) - blocks.begin()); }
+    [[nodiscard]] bool nestedList() const noexcept {
+        for (const std::string_view name : {"ul", "ol", "dl", "menu", "dir"}) if (inside_[Block(name)]) return true;
+        return false;
+    }
+    // An end tag of a block opened before the hidden element also ends that element (its own end tag may be omitted).
+    [[nodiscard]] bool endsSkipped(std::size_t block) {
+        if (block == blocks.size() || skipDepth_ != frames_.size()) return false;
+        if (inside_[block]) { --inside_[block]; return false; }
+        return !skipReplaced_ && frames_.back().open[block];
     }
     void end(const std::string& name) {
         if (foreign_) {
@@ -513,10 +533,16 @@ private:
         }
         if (!inCell()) return;
         if (skipping_) {
-            if (name == skip_ && skipDepth_ == frames_.size()) --skipping_;
-            return;
+            const bool outer = endsSkipped(Block(name));
+            if (name == skip_ && skipDepth_ == frames_.size()) {
+                if (!(In(name, selfNesting) && nestedList())) --skipping_;
+                return;
+            }
+            if (!outer) return;
+            skipping_ = 0;
         }
         if (f.hidden()) return;
+        if (const auto block = Block(name); block != blocks.size() && f.open[block]) --f.open[block];
         if (name == "br") text_.lineBreak(); // </br> is a line break in every browser
         else if (name == "pre" || name == "listing") { text_.preEnd(); text_.blockBreak(); }
         else if (In(name, blocks)) text_.blockBreak();
@@ -565,6 +591,7 @@ private:
     std::string skip_;
     std::size_t skipDepth_ = 0;
     bool skipReplaced_ = false;
+    std::array<std::uint32_t, blocks.size()> inside_{}; // blocks open inside the skipped element, by name
     std::uint64_t foreign_ = 0, foreignObject_ = 0; // open svg and foreignObject elements
     std::string decoded_;
     std::uint64_t tables_ = 0, nested_ = 0, captions_ = 0, links_ = 0, images_ = 0, controls_ = 0, embedded_ = 0, scripts_ = 0,
