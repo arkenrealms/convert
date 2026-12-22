@@ -1,4 +1,5 @@
 #include "arken_fmt_json_v1/json.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "identifier_ranges.hpp"
 #include "unicode.hpp"
 #include <algorithm>
@@ -566,7 +567,7 @@ private:
         }
         return large(out, start, [&] {
             double magnitude = 0;
-            const auto parsed = std::from_chars(text.data() + significant, text.data() + at_, magnitude, std::chars_format::hex);
+            const auto parsed = number_text::FromChars(text.data() + significant, text.data() + at_, magnitude, std::chars_format::hex);
             if (parsed.ec != std::errc{}) magnitude = HUGE_VAL;
             return negative ? -magnitude : magnitude;
         });
@@ -636,7 +637,7 @@ private:
         const double magnitude = std::fabs(converted);
         if (significant <= 15 && magnitude >= std::numeric_limits<double>::min()) return true;
         char buffer[32]; // d.dddddddddddddddde-ddd
-        const auto written = std::to_chars(buffer, buffer + sizeof buffer, magnitude, std::chars_format::scientific, static_cast<int>(significant) - 1);
+        const auto written = number_text::ToChars(buffer, buffer + sizeof buffer, magnitude, std::chars_format::scientific, static_cast<int>(significant) - 1);
         if (written.ec != std::errc{}) return false;
         std::size_t i = digits;
         while (text[i] == '0' || text[i] == '.') ++i;
@@ -650,7 +651,7 @@ private:
     // Correctly rounded, locale independent. Infinity when out of range.
     double real(std::size_t digits, bool negative) const {
         double magnitude = 0;
-        const auto parsed = std::from_chars(text.data() + digits, text.data() + at_, magnitude);
+        const auto parsed = number_text::FromChars(text.data() + digits, text.data() + at_, magnitude);
         if (parsed.ec == std::errc::result_out_of_range) magnitude = overflows(digits) ? HUGE_VAL : 0.0;
         return negative ? -magnitude : magnitude;
     }

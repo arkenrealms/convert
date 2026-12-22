@@ -1,4 +1,5 @@
 #include "tabular_detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <limits>
 #include <map>
 #include <set>
@@ -33,7 +34,7 @@ bool ExactJsonNumber(std::string_view s) {
     double d=0;
     if(!ParseDouble(s,d))return false;
     char buffer[64];
-    const auto [end,ec]=std::to_chars(buffer,buffer+sizeof buffer,d);
+    const auto [end,ec]=number_text::ToChars(buffer,buffer+sizeof buffer,d);
     return ec==std::errc()&&std::string_view(buffer,std::size_t(end-buffer))==s;
 }
 bool ValidDelimiter(char c) {return c==','||c==';'||c=='\t';}
