@@ -512,6 +512,48 @@ void Sniffing() {
         Check(!sql::Sniff(Raw(no)), std::string("wrongly recognised: ") + no);
     Check(!sql::Sniff(Raw(std::string_view("INSERT INTO t VALUES (\0);", 26))), "binary recognised");
 }
+// Found by independent review.
+void Review() {
+    // Two backslash quotes also read as one standard expression.
+    Rows("INSERT INTO t VALUES ('it\\'s', 'b\\'c');", "t:column_1|t:column_2\nt:it's|t:b'c\n");
+    sql::ReadOptions strict;
+    strict.rejectExpressions = true;
+    Rows("INSERT INTO t VALUES ('it\\'s', 'b\\'c');", "t:column_1|t:column_2\nt:it's|t:b'c\n", strict);
+    Rows("INSERT INTO t VALUES (now(), 'c:\\');", "t:column_1|t:column_2\nt:now()|t:c:\\\n");
+    // PostgreSQL names that differ only in case are two columns.
+    const std::string pg = "SET client_encoding = 'UTF8';\n";
+    Rows(pg + "CREATE TABLE t (\"a\" int, \"A\" int, b text);\nINSERT INTO t VALUES (1,2,'x');\n", "t:a|t:A|t:b\nn:1|n:2|t:x\n");
+    Rows(pg + "INSERT INTO t (\"a\",\"A\") VALUES (1,2);\nINSERT INTO t (\"A\",a) VALUES (3,4);\n", "t:a|t:A\nn:1|n:2\nn:4|n:3\n");
+    Rows("CREATE TABLE t (\"a\" int, \"A\" int);\nCOPY t (\"A\", a) FROM stdin;\n1\t2\n\\.\n", "t:a|t:A\nn:2|n:1\n");
+    Bad("CREATE TABLE t (\"a\" int, \"A\" int, b text);\nINSERT INTO t VALUES (1,2,'x');\n", "syntax_error");
+    // COPY options and line breaks escaped by a backslash.
+    Rows("COPY t (a,b) FROM stdin WITH (FORMAT text, HEADER true);\na\tb\n1\tx\n\\.\n", "t:a|t:b\nn:1|t:x\n");
+    Rows("COPY t (a,b) FROM stdin WITH (HEADER false);\na\tb\n\\.\n", "t:a|t:b\nt:a|t:b\n");
+    Bad("COPY t (a) FROM stdin WITH (FORMAT 'csv');\n\"a\"\n\\.\n", "unsupported_variant");
+    Rows("COPY t (a,b) FROM stdin;\n1\tx\\\ny\n2\tz\\\\\n\\.\n", "t:a|t:b\nn:1|t:x\ny\nn:2|t:z\\\n");
+    Bad("COPY t (a) FROM stdin;\nx\\\n\\.\n", "truncated");
+    // Rows of one statement or block are equally wide.
+    Bad("INSERT INTO t VALUES (1,2),(3);", "column_count_mismatch");
+    Bad("INSERT INTO t VALUES (1),(2,3);", "column_count_mismatch");
+    Bad("COPY t FROM stdin;\n1\t2\n3\n\\.\n", "column_count_mismatch");
+    // Dialect markers: # comments with an apostrophe, quoted names with one.
+    Rows("# phpMyAdmin SQL Dump\n# Don't edit\nCREATE TABLE `t` (`a` int, `b` text) TYPE=MyISAM;\nINSERT INTO `t` VALUES (1, 'it\\'s');\n", "t:a|t:b\nn:1|t:it's\n");
+    Rows("# Don't edit\nINSERT INTO `t` VALUES (1, 'it\\'s');\n", "t:column_1|t:column_2\nn:1|t:it's\n");
+    Rows("BEGIN TRANSACTION;\nCREATE TABLE t (\"a'b\" text);\nINSERT INTO t VALUES ('x\\\ngo\ny');\nCOMMIT;\n", "t:a'b\nt:x\\\ngo\ny\n");
+    // Rows read before a DROP TABLE are reported.
+    Check(Entry(Good("DROP TABLE IF EXISTS t;\nINSERT INTO t VALUES (1);\n").report, "data_changes_not_applied").empty(), "drop before rows");
+    Check(Entry(Good("INSERT INTO t VALUES (1);\nDROP TABLE IF EXISTS x, t;\nINSERT INTO t VALUES (2);\n").report, "data_changes_not_applied") == "1", "drop after rows");
+    Rows("INSERT INTO t VALUES (date('2020-01-01 10:00:00'));", "t:column_1\nd:2020-01-01\n");
+    Rows("INSERT INTO t VALUES (1-\n,UNISTR(-\r\n'a\\00e4'||-\n'b')-\n);", "t:column_1|t:column_2\nn:1|t:a\xc3\xa4" "b\n"); // SQL*Plus continuation
+    // T-SQL cuts a concatenation of short literals at 4000 characters unless it starts as MAX.
+    sql::WriteOptions o;
+    o.dialect = Dialect::mssql;
+    const auto table = Make({{T("a")}, {T(std::string(3000, 'x') + "$(" + std::string(3000, 'y'))}});
+    const auto text = Text(table, o);
+    Check(text.find("(CAST(N'' AS NVARCHAR(MAX)) + N'xxx") != std::string::npos, "long split literal");
+    Check(Show(Good(text, As(Dialect::mssql)).table) == Show(table), "long split literal read back");
+}
+
 void Registry() {
     registry::Registry formats;
     arken_fmt_sql_register(formats);
@@ -569,7 +611,7 @@ int main(int argc, char** argv) {
     };
     run("goldens", Goldens); run("round trips", RoundTrips); run("sqlite oracle", SqliteOracle); run("reading", Reading);
     run("sqlite", Sqlite); run("mysql", MySql); run("postgres", Postgres); run("sql server", SqlServer); run("oracle", Oracle);
-    run("encodings", Encodings); run("rejections", Rejections); run("bounds", Bounds); run("sweeps", Sweeps); run("sniffing", Sniffing); run("registry", Registry);
+    run("encodings", Encodings); run("rejections", Rejections); run("bounds", Bounds); run("sweeps", Sweeps); run("sniffing", Sniffing); run("review", Review); run("registry", Registry);
     if (failures) return 1;
     std::printf("SQL format checks passed: %u\n", checks);
     return 0;

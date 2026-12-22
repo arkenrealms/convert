@@ -18,6 +18,7 @@ struct Name {
 struct Column {
     std::string name;
     TypeClass type = TypeClass::unknown;
+    std::string key; // what names are compared by, see Script::key
 };
 struct TableEntry {
     std::string display;
@@ -54,18 +55,19 @@ private:
     std::size_t table(const Name&);
     void createTable();
     void insert();
-    void insertRows(std::size_t entry, std::vector<std::string>& columns, bool listed);
+    void insertRows(std::size_t entry, const std::vector<Column>& columns, bool listed);
     void insertAll();
     void insertSet(std::size_t entry);
     void insertClauses();
-    [[nodiscard]] std::vector<std::string> columnList();
+    [[nodiscard]] std::vector<Column> columnList();
     bool copy();
-    void copyRows(std::size_t entry, std::vector<std::string>& columns, bool listed, char separator, const std::string& nullText);
+    void copyRows(std::size_t entry, const std::vector<Column>& columns, bool listed, char separator, const std::string& nullText, bool header, bool csv);
     void setStatement();
+    void dropStatement();
 
     bool selecting(std::size_t entry);
     void adoptColumns(std::size_t entry);
-    std::size_t columnIndex(const std::string& name);
+    std::size_t columnIndex(const std::string& name, const std::string& key);
     void beginRow();
     void place(std::size_t column, TableCell cell);
     TableCell cell(Value, TypeClass);
@@ -91,7 +93,7 @@ private:
     bool harmless_ = false;     // the current statement carries no rows whatever follows it
     bool finalOpen_ = false;    // the last statement ran into the end of the script
     std::uint64_t statements_ = 0, inserts_ = 0, insertSelects_ = 0, copies_ = 0, skipped_ = 0, changes_ = 0, routineInserts_ = 0,
-        clauses_ = 0, clientCommands_ = 0, missing_ = 0, unnamed_ = 0, dates_ = 0;
+        clauses_ = 0, clientCommands_ = 0, copyHeaders_ = 0, missing_ = 0, unnamed_ = 0, dates_ = 0;
 };
 
 void Script::chargeText(std::size_t bytes) {
@@ -174,22 +176,27 @@ bool Script::selecting(std::size_t entry) {
     return true;
 }
 void Script::adoptColumns(std::size_t entry) {
+    std::unordered_map<std::string_view, std::string_view> own;
     for (const auto& column : tables_[entry].columns) {
-        const auto found = columnByName_.find(Folded(column.name));
+        // Rows without a column list go by position, so two names must not become one column.
+        const auto [first, fresh] = own.emplace(column.key, column.name);
+        if (!fresh && first->second != column.name)
+            Fail("syntax_error", "The CREATE TABLE of the selected table has two columns whose names differ only in case. Give source_dialect postgres when that is meant.");
+        const auto found = columnByName_.find(column.key);
         if (found == columnByName_.end()) {
-            columnByName_.emplace(Folded(column.name), columns_.size());
+            columnByName_.emplace(column.key, columns_.size());
             columns_.push_back(column);
         } else if (columns_[found->second].type == TypeClass::unknown) {
             columns_[found->second].type = column.type;
         }
     }
 }
-std::size_t Script::columnIndex(const std::string& text) {
-    const auto [it, added] = columnByName_.emplace(Folded(text), columns_.size());
+std::size_t Script::columnIndex(const std::string& text, const std::string& nameKey) {
+    const auto [it, added] = columnByName_.emplace(nameKey, columns_.size());
     if (added) {
         if (columns_.size() >= limits_.maximumColumns) Fail("column_limit", "The table has more columns than this conversion admits.");
         chargeText(text.size());
-        columns_.push_back({text, TypeClass::unknown});
+        columns_.push_back({text, TypeClass::unknown, nameKey});
     }
     return it->second;
 }
@@ -207,7 +214,7 @@ void Script::place(std::size_t column, TableCell value) {
             if (!columnByName_.contains(text)) break;
         }
         ++unnamed_;
-        (void)columnIndex(text);
+        (void)columnIndex(text, text);
     }
     if ((rows_.size() + (options_.includeHeader ? 1u : 0u)) * std::uint64_t{columns_.size()} > limits_.maximumCells)
         Fail("cell_limit", "The table has more cells than this conversion admits.");
@@ -311,6 +318,7 @@ void Script::statement() {
         }
         return skipStatement(false);
     }
+    if (c_.word("drop")) return dropStatement();
     if (c_.word("copy") && copy()) return;
     if (c_.word("set")) return setStatement();
     if (c_.word("use")) { // clients accept USE without a semicolon
@@ -332,6 +340,25 @@ void Script::statement() {
         return skipStatement(!transaction);
     }
     if (c_.word("update") || c_.word("delete") || c_.word("merge") || c_.word("truncate") || c_.word("load")) ++changes_;
+    skipStatement(false);
+}
+// DROP TABLE of a table whose rows were already read: a database would no longer hold them.
+void Script::dropStatement() {
+    c_.advance();
+    if (c_.accept("table")) {
+        if (c_.accept("if")) (void)c_.accept("exists");
+        while (isName()) {
+            const auto dropped = name();
+            auto it = byFull_.find(dropped.full);
+            if (it == byFull_.end()) {
+                it = byLast_.find(dropped.last);
+                if (it != byLast_.end() && dropped.qualified && tables_[it->second].qualified) it = byLast_.end();
+                if (it == byLast_.end()) it = byFull_.end();
+            }
+            if (it != byFull_.end() && tables_[it->second].rows) ++changes_;
+            if (!c_.acceptPunct(',')) break;
+        }
+    }
     skipStatement(false);
 }
 void Script::setStatement() {
@@ -448,7 +475,9 @@ void Script::createTable() {
         }
         if (column) {
             Column c;
+            const auto token = c_.token;
             c.name = identifier();
+            c.key = key(token, c.name);
             chargeText(c.name.size());
             if (created.columns.size() >= limits_.maximumColumns) Fail("column_limit", "The table has more columns than this conversion admits.");
             if (++schemaColumns_ > limits_.maximumCells) Fail("limit_exceeded", "The script declares more columns than this conversion admits.");
@@ -491,17 +520,21 @@ void Script::createTable() {
 }
 
 // ---- INSERT ----
-std::vector<std::string> Script::columnList() {
-    std::vector<std::string> names;
+std::vector<Column> Script::columnList() {
+    std::vector<Column> names;
     std::unordered_map<std::string, bool> seen;
     while (true) {
         if (names.size() >= limits_.maximumColumns) Fail("column_limit", "The table has more columns than this conversion admits.");
-        const auto token = c_.token;
+        auto token = c_.token;
         auto text = identifier();
-        while (c_.acceptPunct('.')) text = identifier(); // table.column
+        while (c_.acceptPunct('.')) { // table.column
+            token = c_.token;
+            text = identifier();
+        }
         if (c_.token.kind == Kind::quoted && c_.token.form == '[' ) c_.advance(); // array subscript
-        if (!seen.emplace(key(token, text), true).second) Fail("syntax_error", "Line " + std::to_string(c_.lexer.line(token.begin)) + ": a column list names a column twice.");
-        names.push_back(std::move(text));
+        auto nameKey = key(token, text);
+        if (!seen.emplace(nameKey, true).second) Fail("syntax_error", "Line " + std::to_string(c_.lexer.line(token.begin)) + ": a column list names a column twice.");
+        names.push_back({std::move(text), TypeClass::unknown, std::move(nameKey)});
         if (c_.acceptPunct(',')) continue;
         if (!c_.acceptPunct(')')) c_.syntax("a comma or the end of a column list");
         return names;
@@ -535,7 +568,7 @@ void Script::insert() {
     }
     if (c_.accept("as")) (void)identifier();
     if (c_.word("set") && !dialect(Dialect::postgres)) return insertSet(entry);
-    std::vector<std::string> columns;
+    std::vector<Column> columns;
     bool listed = false;
     if (c_.punct('(')) {
         const auto next = c_.peek();
@@ -582,13 +615,14 @@ void Script::insertClauses() {
     }
     c_.syntax("a comma or the end of the INSERT statement");
 }
-void Script::insertRows(std::size_t entry, std::vector<std::string>& names, bool listed) {
+void Script::insertRows(std::size_t entry, const std::vector<Column>& names, bool listed) {
     std::vector<std::size_t> target;
     std::vector<TypeClass> types;
     bool ready = false, keep = false;
     const auto mismatch = [&](const Token& at) {
-        Fail("column_count_mismatch", "Line " + std::to_string(c_.lexer.line(at.begin)) + ": a row has another number of values than the column list.");
+        Fail("column_count_mismatch", "Line " + std::to_string(c_.lexer.line(at.begin)) + ": a row has another number of values than the column list or the first row.");
     };
+    std::size_t expected = none; // without a list, every row of one statement is as wide as the first
     do {
         (void)c_.accept("row"); // MySQL VALUES ROW(...)
         const auto open = c_.token;
@@ -596,7 +630,7 @@ void Script::insertRows(std::size_t entry, std::vector<std::string>& names, bool
         if (!ready) {
             keep = selecting(entry);
             if (keep)
-                for (const auto& text : names) target.push_back(columnIndex(text));
+                for (const auto& column : names) target.push_back(columnIndex(column.name, column.key));
             ready = true;
         }
         ++tables_[entry].rows;
@@ -621,6 +655,8 @@ void Script::insertRows(std::size_t entry, std::vector<std::string>& names, bool
             }
         }
         if (listed && width != names.size()) mismatch(open);
+        if (expected == none) expected = width;
+        if (width != expected) mismatch(open);
         if (keep && width < columns_.size()) missing_ += columns_.size() - width;
         c_.advance();
     } while (c_.acceptPunct(','));
@@ -634,7 +670,7 @@ void Script::insertAll() {
     }
     while (c_.accept("into")) {
         const auto entry = table(name());
-        std::vector<std::string> columns;
+        std::vector<Column> columns;
         const bool listed = c_.acceptPunct('(');
         if (listed) columns = columnList();
         if (!c_.accept("values")) c_.syntax("VALUES");
@@ -652,8 +688,12 @@ void Script::insertSet(std::size_t entry) {
     std::vector<bool> assigned;
     do {
         c_.advance(); // SET or ','
+        auto token = c_.token;
         auto text = identifier();
-        while (c_.acceptPunct('.')) text = identifier();
+        while (c_.acceptPunct('.')) {
+            token = c_.token;
+            text = identifier();
+        }
         if (!c_.acceptPunct('=')) c_.syntax("an assignment");
         const auto start = c_.token.begin;
         std::uint64_t depth = 0;
@@ -675,7 +715,7 @@ void Script::insertSet(std::size_t entry) {
         values_.counts.expressions += reader.counts.expressions;
         values_.counts.defaults += reader.counts.defaults;
         values_.counts.doubleQuoted += reader.counts.doubleQuoted;
-        const auto column = columnIndex(text);
+        const auto column = columnIndex(text, key(token, text));
         if (assigned.size() <= column) assigned.resize(column + 1);
         if (assigned[column]) c_.syntax("each column once");
         assigned[column] = true;
@@ -692,7 +732,7 @@ bool Script::copy() {
     (void)c_.accept("binary");
     if (!isName()) { c_ = start; return false; }
     const auto parsed = name();
-    std::vector<std::string> columns;
+    std::vector<Column> columns;
     const bool listed = c_.acceptPunct('(');
     if (listed && !isName()) { c_ = start; return false; }
     if (listed) columns = columnList();
@@ -701,12 +741,18 @@ bool Script::copy() {
         if (!dialect(Dialect::mysql)) ++changes_;
         return false;
     }
-    bool csv = false, binary = false;
+    bool csv = false, binary = false, header = false;
     std::string separator = "\t", nullText = "\\N";
     while (!c_.finished()) {
         std::string* slot = nullptr;
-        if (c_.word("csv")) csv = true;
-        else if (c_.word("binary")) binary = true;
+        const auto format = c_.token.kind == Kind::string ? c_.lexer.body(c_.token) : std::string_view(); // FORMAT 'csv'
+        if (c_.word("csv") || Same(format, "csv")) csv = true;
+        else if (c_.word("binary") || Same(format, "binary")) binary = true;
+        else if (c_.word("header")) {
+            const auto next = c_.peek();
+            const auto value = next.kind == Kind::string ? c_.lexer.body(next) : c_.lexer.slice(next);
+            header = !Same(value, "false") && !Same(value, "off") && value != "0";
+        }
         else if (c_.word("delimiter") || c_.word("delimiters")) slot = &separator;
         else if (c_.word("null")) slot = &nullText;
         c_.advance();
@@ -724,37 +770,51 @@ bool Script::copy() {
     if (listed && tables_[entry].columns.empty()) { // an empty block still names the columns
         schemaColumns_ += columns.size();
         if (schemaColumns_ > limits_.maximumCells) Fail("limit_exceeded", "The script declares more columns than this conversion admits.");
-        for (const auto& text : columns) {
-            chargeText(text.size());
-            tables_[entry].columns.push_back({text, TypeClass::unknown});
+        for (const auto& column : columns) {
+            chargeText(column.name.size());
+            tables_[entry].columns.push_back(column);
         }
     }
     const auto dataStart = c_.lexer.lineEnd(c_.token.end);
     c_.lexer.seek(std::min(dataStart + 1, c_.lexer.source().size()));
     if ((csv || binary || separator.size() != 1 || separator[0] == '\\' || separator[0] == '\n' || separator[0] == '\r') && selecting(entry))
         Fail("unsupported_variant", "The selected table is loaded by COPY in CSV or binary form; only the text form is read.");
-    copyRows(entry, columns, listed, separator.empty() ? '\t' : separator[0], nullText);
+    copyRows(entry, columns, listed, separator.empty() ? '\t' : separator[0], nullText, header, csv);
     c_.advance();
     return true;
 }
-void Script::copyRows(std::size_t entry, std::vector<std::string>& names, bool listed, char separator, const std::string& nullText) {
+void Script::copyRows(std::size_t entry, const std::vector<Column>& names, bool listed, char separator, const std::string& nullText, bool header, bool csv) {
     const auto source = c_.lexer.source();
     std::size_t at = c_.lexer.position();
     std::vector<std::size_t> target;
     bool ready = false, keep = false;
+    std::size_t expected = none;
     for (;;) {
         if (at >= source.size()) Fail("truncated", "The script ends inside COPY data.");
-        const auto end = c_.lexer.lineEnd(at);
+        auto end = c_.lexer.lineEnd(at);
+        // A backslash directly before a line break makes the break part of the value.
+        for (auto from = at; !csv && end < source.size();) {
+            std::size_t slashes = 0;
+            while (end - slashes > from && source[end - slashes - 1] == '\\') ++slashes;
+            if (slashes % 2 == 0) break;
+            from = end + 1;
+            end = c_.lexer.lineEnd(from);
+        }
         auto line = source.substr(at, end - at);
         const auto lineAt = at;
         at = std::min(end + 1, source.size());
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
         if (line == "\\.") break;
         if (end == source.size()) Fail("truncated", "The script ends inside COPY data.");
+        if (header) { // HEADER: the first line repeats the column names
+            header = false;
+            ++copyHeaders_;
+            continue;
+        }
         if (!ready) {
             keep = selecting(entry);
             if (keep)
-                for (const auto& text : names) target.push_back(columnIndex(text));
+                for (const auto& column : names) target.push_back(columnIndex(column.name, column.key));
             ready = true;
         }
         ++tables_[entry].rows;
@@ -796,6 +856,8 @@ void Script::copyRows(std::size_t entry, std::vector<std::string>& names, bool l
             place(column, null ? TableCell{} : copyCell(std::move(text), type));
         }
         if (listed && width != names.size()) Fail("column_count_mismatch", where() + "a COPY row has another number of fields than the column list.");
+        if (expected == none) expected = width;
+        if (width != expected) Fail("column_count_mismatch", where() + "a COPY row has another number of fields than the first row.");
         if (width < columns_.size()) missing_ += columns_.size() - width;
     }
     c_.lexer.seek(at);
@@ -813,6 +875,11 @@ bool DeclaresLatin1(std::string_view text) {
             return true;
     }
     return false;
+}
+std::uint64_t Expressions(const Report& report) {
+    for (const auto& [name, value] : report)
+        if (name == "expressions_as_text") return std::stoull(value);
+    return 0;
 }
 std::string Clip(const std::string& text) {
     if (text.size() <= 200) return text;
@@ -884,11 +951,12 @@ ReadResult Script::finish() {
     r.push_back({"copy_blocks", number(copies_)});
     r.push_back({"statements_skipped", number(skipped_)});
     const auto some = [&](const char* name, std::uint64_t count) { if (count) r.push_back({name, number(count)}); };
-    some("data_changes_not_applied", changes_); // UPDATE, DELETE, ALTER, TRUNCATE, MERGE, LOAD
+    some("data_changes_not_applied", changes_); // UPDATE, DELETE, ALTER, TRUNCATE, MERGE, LOAD, DROP after rows
     some("inserts_without_literal_rows", insertSelects_);
     some("inserts_inside_routines", routineInserts_);
     some("insert_clauses_ignored", clauses_);
     some("client_commands_skipped", clientCommands_);
+    some("copy_header_lines_skipped", copyHeaders_);
     some("version_comments_read", c_.lexer.versionComments);
     some("literal_expressions_resolved", values_.counts.folded);
     some("expressions_as_text", values_.counts.expressions);
@@ -925,21 +993,26 @@ ReadResult Read(std::span<const std::byte> source, const ReadOptions& options, c
                 return result;
             };
             // Without any marker, \' tells MySQL-style escapes apart: try the standard reading first.
+            // ('it\'s', 'b\'c') also reads as one standard expression, so expressions are a sign too.
             if (rules.inferred && rules.dialect == Dialect::ansi && text.find("\\'") != std::string::npos) {
                 std::optional<detail::Fault> first;
+                std::optional<ReadResult> standard;
                 try {
-                    return run(rules);
+                    standard = run(rules);
+                    if (!detail::Expressions(standard->report)) return std::move(*standard);
                 } catch (const detail::Fault& fault) {
-                    if (fault.code != "syntax_error" && fault.code != "truncated" && fault.code != "column_count_mismatch") throw;
+                    if (fault.code != "syntax_error" && fault.code != "truncated" && fault.code != "column_count_mismatch" && fault.code != "unsupported_expression") throw;
                     first = fault;
                 }
                 auto escaped = rules;
                 escaped.dialect = Dialect::mysql;
                 try {
-                    return run(escaped);
+                    auto result = run(escaped);
+                    if (first || detail::Expressions(result.report) < detail::Expressions(standard->report)) return result;
                 } catch (const detail::Fault&) {
-                    throw *first;
+                    if (first) throw *first;
                 }
+                return std::move(*standard);
             }
             return run(rules);
         } catch (const detail::Fault& fault) {
