@@ -116,7 +116,40 @@ Exceeding one gives `source_limit`, `output_limit`, `model_limit`, `item_limit`,
 
 ## Evidence
 
-@@EVIDENCE@@
+Tests (`Fmt.vcard.vcard_tests`, 84,475 checks): exact columns and exact output for every version,
+every rejection above, every truncation point and 6,000 seeded mutations of each sample (read,
+written both ways, read again), limits at their boundary, registry routes. The same tests and the
+corpus below also ran clean under AddressSanitizer and UBSan.
+
+Oracles: Python `icalendar` 7.3.3 and `vobject` 0.9.13 (test tools only).
+
+Corpus: 710 distinct `.ics` and `.vcf` files from the public repositories of ez-vcard, ical4j, libical,
+icalendar, ical.js, node-ical, golang-ical, khal, Radicale, vobject (Python and PHP), Nextcloud
+and three smaller ones (Outlook, Apple, Android, Lotus Notes, BlackBerry, Evolution, Gmail exports);
+zone definition files excluded, nothing committed.
+
+| | read | entries | rejected |
+| --- | --- | --- | --- |
+| `.ics` | 412 | 4,646 | 247: 125 without a VCALENDAR (server fragments, parser fixtures), 71 without entries, 51 damaged or out of profile |
+| `.vcf` | 49 | 64 | 2: damaged UTF-8 (read with `lenient`), version `1.1.4` |
+
+With `lenient`, 504 and 50 files are read.
+
+- Reading, against the oracles (89,057 field comparisons): 442 differences. 430 follow two
+  conventions: `\"` is read as `"` here, and a date without `VALUE=DATE` is a date here but midnight
+  there (292). The other 12 were inspected: `http\://` left escaped by vobject, escaped or
+  damaged recurrence rules, a quoted-printable value icalendar does not decode, a trailing
+  comma, a duplicated property and an empty CLASS. 7 files are rejected by the oracle.
+- Writing, read by the oracles: 374 calendars (4,468 entries) and 47 contact files in 4.0 and in
+  3.0: 86,545 comparisons, no difference.
+- Files re-serialised by the oracles read back as the same rows, apart from the conventions
+  above, the order of rule parts and of properties, and `PT24H` written as `P1D`.
+- 38 readable calendars were not written: 35 have an event without a start, 2 an invalid rule, 1 mixes dates and times.
+  2 contact files were not written: one has no known property, one no usable name.
+- Worst cases at 60 MB (folds, soft breaks, separators, parameters, invalid bytes) take under 3 seconds.
+
+The corpus led to: dates written `20131210Z`, blanks and escaped semicolons inside rules, blanks
+around zone names, bare components and repair of damaged UTF-8 under `lenient`.
 
 ## Known gaps, by weight
 
