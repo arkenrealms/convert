@@ -23,7 +23,8 @@ JPEG XL (ISO/IEC 18181, `.jxl`), media type `image/jxl`, family `image`, model k
   frames are not decoded, so damage inside their pixel data is not detected.
 - HDR (PQ, HLG): refused with `hdr_unsupported` by default. With `tone_map=true` libjxl's defined
   mapping to a 255 cd/m2 display is used (BT.2408 curve for PQ, BT.2100 OOTF for HLG) and
-  reported as `tone_mapped`. HDR described only by an ICC profile is always refused.
+  reported as `tone_mapped`. The HLG OOTF is applied by the capsule's colour conversion, once, to the stored signal, because
+  libjxl skips it for XYB-coded HLG that is delivered as HLG; lossy and lossless files therefore agree. HDR described only by an ICC profile is always refused.
 
 Report: `width`, `height`, `source_frames`, `source_bits_per_channel`, `source_colour`
 (`srgb`, `enumerated`, `icc`, `cmyk`), `container`, and when they apply `frames_dropped`,
@@ -90,7 +91,7 @@ Speed on one core of the qualification host, 11-megapixel photograph: decode abo
 
 ## Results
 
-Tests: `Fmt.jxl.jxl_tests`, 5528 checks: round trips at every effort, cjxl 0.7.0 fixtures, all
+Tests: `Fmt.jxl.jxl_tests`, 5568 checks: round trips at every effort, cjxl 0.7.0 fixtures, all
 orientations, containers, every limit at its boundary, truncation at up to 400 points of each file, 250
 seeded mutations of each file, the registry route.
 
@@ -111,6 +112,10 @@ seeded mutations of each file, the registry route.
 - 11 400 random edits of the 190 corpus files under 200 kB: no crash; the slowest took 6.7 s.
 - AddressSanitizer and UBSan: the tests and the corpus (plus 7 random edits of each file) found only the two uninitialised-flag copies replaced above;
   with the replacements both are clean (tests, and the jxl-rs and web-platform-tests files with 5 random edits of each).
+
+- Independent review: about 40 cjxl 0.7 files and 8 files from pillow-jpegxl-plugin and jxl-oxide against imagecodecs, djxl and
+  numpy colour equations; 25 encoder outputs read back by libjxl, djxl and FFmpeg; 6 700 mutations, 258 of them under ASan and UBSan.
+  A 36 kB file with 30 full-size layers of 4 megapixels takes 12 s; the work limit stops such files after minutes at worst.
 
 ## Known gaps
 
