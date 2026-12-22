@@ -413,7 +413,8 @@ void Failures() {
     l = {}; l.maximumExpandedBytes = 3'000'000;
     const auto before = allocatedBytes;
     fails(quotes, {}, l, Error::content_limit, "label budget");
-    Check(allocatedBytes - before < 20'000'000, "labels grew past the content budget: " + std::to_string(allocatedBytes - before));
+    // 17 to 21 MB with either standard library's string growth; about 90 MB without the budget.
+    Check(allocatedBytes - before < 30'000'000, "labels grew past the content budget: " + std::to_string(allocatedBytes - before));
 
     bool succeeded = false;
     const epubw::Options plain; // Built outside the sweep: only the writer's own allocations fail.

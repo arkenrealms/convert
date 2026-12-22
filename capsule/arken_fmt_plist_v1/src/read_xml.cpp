@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -500,7 +501,7 @@ private:
         if (SameText(text, "nan")) return Value::Real(std::numeric_limits<double>::quiet_NaN());
         if (text.empty() || !((text.front() >= '0' && text.front() <= '9') || text.front() == '.')) throw Stop{Error::invalid_real, at};
         double value = 0;
-        const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+        const auto parsed = arken::number_text::FromChars(text.data(), text.data() + text.size(), value);
         if (parsed.ec == std::errc::invalid_argument || parsed.ptr != text.data() + text.size()) throw Stop{Error::invalid_real, at};
         // Position of the first significant digit relative to the decimal point, and the digit count.
         const auto mantissa = text.substr(0, text.find_first_of("eE"));
