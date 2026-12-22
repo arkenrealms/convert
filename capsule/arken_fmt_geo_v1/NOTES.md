@@ -92,7 +92,7 @@ foreign `crs` (`unsupported_crs`).
 ## Evidence
 
 - `tests/geo_tests.cpp`: 129,274 checks: exact mappings, round trips, every rejection, truncation at every
-  byte, 3,000 seeded mutations of each of 9 sources to all three outputs (every output is read
+  byte, 3,000 seeded mutations of each of 7 sources to all three outputs (every output is read
   back), budget boundaries by bisection, determinism, the registry route of each sample. Clean under
   AddressSanitizer and UndefinedBehaviorSanitizer with libstdc++ assertions.
 - `tests/oracle.py` (not in ctest): mappings written separately with Python `json` and `xml.etree`, and
@@ -104,7 +104,7 @@ foreign `crs` (`unsupported_crs`).
   | --- | --- | --- | --- |
   | KML | 250 | 241 | 9: 6 without vector content, 2 with a bare geometry root, 1 malformed coordinates |
   | GPX | 73 | 71 | 2: points without lat/lon |
-  | GeoJSON | 304 | 247 | 57: mostly deliberately invalid fixtures and invalid rings |
+  | GeoJSON | 304 | 247 | 57, each for a named RFC 7946 or JSON defect; most often (8) `properties` on the FeatureCollection |
 
   No unexplained difference. The corpus led to tolerating extra numbers in a KML tuple and to
   rejecting KML update files instead of returning an empty collection.
