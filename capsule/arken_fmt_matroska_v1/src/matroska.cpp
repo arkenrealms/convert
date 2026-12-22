@@ -171,19 +171,30 @@ public:
         std::size_t end = s.end;
         for (p = s.data; p < end;) {
             Element e;
-            if (const auto error = element(p, end, e); error != Error::none) return error;
+            if (const auto error = element(p, end, e); error != Error::none) {
+                // Filler that is no element is tolerated only in the header of a live stream.
+                if (error != Error::invalid_element || !s.unknownSize || !clusters_.empty()) return error;
+                const auto next = nextSegmentLevel(p, end);
+                if (next == end) return error;
+                report.junkBytes += next - p;
+                p = next;
+                continue;
+            }
             if (s.unknownSize && (e.id == id::ebml || e.id == id::segment)) {
                 end = p; // a concatenated file starts here
                 break;
             }
             if (e.id == id::cluster) {
                 if (e.unknownSize)
-                    if (const auto error = unsizedCluster(e, end); error != Error::none) return error;
+                    if (const auto error = measure(e, end); error != Error::none) return error;
                 clusters_.push_back({e.data, e.end});
                 p = e.end;
                 continue;
             }
-            if (e.unknownSize) return Error::invalid_element;
+            if (e.unknownSize) { // some live muxers leave Cues and Tags unsized too
+                if (e.id != id::cues && e.id != id::tags && e.id != id::seekHead && e.id != id::chapters) return Error::invalid_element;
+                if (const auto error = measure(e, end); error != Error::none) return error;
+            }
             Error error = Error::none;
             switch (e.id) {
             case id::info:
@@ -289,15 +300,21 @@ private:
         return e == id::cluster || e == id::cues || e == id::tags || e == id::seekHead || e == id::info
             || e == id::tracks || e == id::attachments || e == id::chapters || e == id::segment || e == id::ebml;
     }
-    // A cluster of unknown size ends at the next segment-level element.
-    Error unsizedCluster(Element& cluster, std::size_t end) const noexcept {
+    // Next segment-level id within 64 KiB of `p`, or `end`.
+    std::size_t nextSegmentLevel(std::size_t p, std::size_t end) const noexcept {
+        for (const auto stop = std::min(end, p + 65536); ++p + 4 <= stop;)
+            if (segmentLevel(Be32(b_, p))) return p;
+        return end;
+    }
+    // A cluster (or index) of unknown size ends at the next segment-level element.
+    Error measure(Element& cluster, std::size_t end) const noexcept {
         std::size_t p = cluster.data;
         while (p < end) {
             Element e;
             if (const auto error = element(p, end, e); error != Error::none) return error;
             if (segmentLevel(e.id)) break;
-            if (e.unknownSize) return Error::invalid_element;
-            p = e.end;
+            if (e.unknownSize && cluster.id == id::cluster) return Error::invalid_element;
+            p = e.unknownSize ? e.data : e.end; // an unsized CuePoint: its children follow, flat
         }
         cluster.end = p;
         cluster.unknownSize = false;
@@ -628,6 +645,7 @@ DecodeResult Decode(std::span<const std::byte> source, const DecodeOptions& opti
         result.report.codecFrames = context.track.frames.size();
         if (const auto error = DecodeTrack(context); error != Error::none) return fail(error);
         if (result.audio.samples.empty()) return fail(Error::no_audio_data);
+        result.report.delayFrames = context.leading;
         MeasureTimeline(context, reader.scale());
         if (const auto error = Trim(context); error != Error::none) return fail(error);
         return result;

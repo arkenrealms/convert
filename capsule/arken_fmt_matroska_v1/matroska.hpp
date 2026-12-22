@@ -37,11 +37,13 @@ struct Report {
     std::uint64_t otherBlocks = 0;                 // of every ignored track
     std::uint32_t attachments = 0, chapters = 0, tags = 0; // ignored elements
     std::uint32_t unknownElements = 0, additionalSegments = 0;
+    std::uint64_t junkBytes = 0;                   // filler between the header elements of a live stream
     std::uint64_t trailingBytes = 0;               // bytes after the last segment
     std::uint32_t droppedComments = 0;             // Vorbis comments of Vorbis and FLAC headers
     std::uint32_t droppedMetadataBlocks = 0;       // other FLAC metadata blocks (pictures, seek tables, ...)
     bool lossy = false;
     std::uint64_t trimmedLeading = 0, trimmedTrailing = 0; // sample frames
+    std::uint64_t delayFrames = 0;                 // Opus pre-skip or CodecDelay, part of trimmedLeading
     std::uint32_t silencedFrames = 0;              // MPEG audio frames whose bit reservoir is missing
     std::uint32_t infoFrames = 0;                  // Xing/Info frames kept in the stream (decoded as silence)
     std::uint32_t concealedFrames = 0;             // empty Opus frames (lost or DTX), concealed by libopus
