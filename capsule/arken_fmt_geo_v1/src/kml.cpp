@@ -111,10 +111,10 @@ private:
     void walk(Node first, Value& collection) {
         struct Level {
             Node end;
-            std::string folder;
+            std::shared_ptr<const std::string> folder; // shared: a long name must not be copied per container
             bool top;
         };
-        std::vector<Level> levels{{static_cast<Node>(doc_.nodes.size()), {}, true}};
+        std::vector<Level> levels{{static_cast<Node>(doc_.nodes.size()), std::make_shared<const std::string>(), true}};
         bool named = false;
         for (Node n = first; n < doc_.nodes.size();) {
             while (n >= levels.back().end) levels.pop_back();
@@ -123,7 +123,7 @@ private:
             if (node.isText()) {
                 counts_.add("stray_text_dropped");
             } else if (is(n, "Placemark")) {
-                placemark(n, levels.back().folder);
+                placemark(n, *levels.back().folder);
             } else if (is(n, "Document") || is(n, "Folder")) {
                 const bool document = node.name == "Document" && levels.size() == 1;
                 Level level{next, levels.back().folder, document && !named};
@@ -133,8 +133,8 @@ private:
                         if (!is(child, "name")) return;
                         const auto name = std::string(Trim(doc_.text(child)));
                         if (name.empty()) return;
-                        budget_.take(0, level.folder.size() + name.size() + 1);
-                        level.folder += (level.folder.empty() ? "" : "/") + name;
+                        budget_.take(0, level.folder->size() + name.size() + 1);
+                        level.folder = std::make_shared<const std::string>(*level.folder + (level.folder->empty() ? "" : "/") + name);
                     });
                 }
                 if (next > n + 1) levels.push_back(std::move(level));
@@ -146,7 +146,7 @@ private:
                     named = true;
                     auto value = textValue(n);
                     Put(collection, std::string(node.name), std::move(value));
-                } else if (node.name == "description" || levels.back().folder.empty()) {
+                } else if (node.name == "description" || levels.back().folder->empty()) {
                     if (!Trim(doc_.text(n)).empty()) counts_.add("container_metadata_dropped");
                 }
             } else if (is(n, "Schema")) {
@@ -413,9 +413,11 @@ private:
         std::vector<std::string> names;
         for (const auto& track : tracks_)
             for (const auto& column : track.columns)
-                if (std::find(names.begin(), names.end(), column.first) == names.end()) names.push_back(column.first);
-        if (names.size() > maximumColumns)
-            Fail("limit_exceeded", "The positions of a KML track carry more distinct values than this conversion admits.");
+                if (std::find(names.begin(), names.end(), column.first) == names.end()) {
+                    names.push_back(column.first);
+                    if (names.size() > maximumColumns)
+                        Fail("limit_exceeded", "The positions of a KML track carry more distinct values than this conversion admits.");
+                }
         auto columns = Value::Object();
         for (const auto& name : names) {
             budget_.take(1 + tracks_.size(), name.size());
@@ -443,16 +445,22 @@ private:
     }
     void model(Node n) {
         std::optional<double> lon, lat, ele;
+        bool located = false;
         doc_.eachChild(n, [&](Node child) {
             if (!is(child, "Location")) {
                 counts_.add("model_elements_dropped");
                 return;
             }
+            located = true;
             doc_.eachChild(child, [&](Node axis) {
                 auto* target = is(axis, "longitude") ? &lon : is(axis, "latitude") ? &lat : is(axis, "altitude") ? &ele : nullptr;
                 if (target) *target = ParseReal(doc_.text(axis));
             });
         });
+        if (!located) { // Location is optional: such a model has no position
+            counts_.add("empty_geometries");
+            return;
+        }
         if (!lon || !lat) Fail("invalid_coordinates", "A KML Model has no usable Location.");
         counts_.add("models_as_points");
         auto holder = Value::Array();
@@ -945,10 +953,9 @@ DecodeResult DecodeKml(registry::Bytes source, const registry::Limits& limits, c
 EncodeResult EncodeKml(const models::Value& value, const registry::Limits& limits, const EncodeOptions&) noexcept {
     return detail::Guard<EncodeResult>([&](EncodeResult& result) {
         using namespace detail;
-        Counts counts, ignored;
-        Shape shape;
+        Counts counts;
         Value storage;
-        const auto& collection = EncoderInput(value, storage, limits, ignored, shape);
+        const auto& collection = EncoderInput(value, storage, limits, counts);
         RequireWgs84(collection);
         Output out(limits.maximumOutputBytes);
         KmlWriter(out, counts, limits.maximumOutputBytes).run(collection);
