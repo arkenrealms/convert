@@ -78,7 +78,8 @@ Buffer Zip(const std::vector<Member>& members, Layout* layout = nullptr) {
         Put(central, 20, 2);
         fields(central);
         Put(central, member.centralExtra.size(), 2);
-        Put(central, 0, 10);
+        Put(central, 0, 8); // comment length, volume, attributes
+        Put(central, 0, 2);
         Put(central, offset, 4);
         central.insert(central.end(), name.begin(), name.end());
         central.insert(central.end(), member.centralExtra.begin(), member.centralExtra.end());
@@ -181,7 +182,7 @@ void Krita() {
         const auto old = ora::DecodeKra(legacy);
         Check(bool(old) && old.legacyMimetype && ora::SniffKra(legacy) && !ora::SniffOra(legacy), "legacy Krita mimetype");
     }
-    // Krita 4 builds write an empty ZIP64 record into every local header of an ordinary package.
+    // Some Krita builds write an empty ZIP64 record into every local header of an ordinary package.
     Buffer record;
     Put(record, 1, 2);
     Put(record, 16, 2);
