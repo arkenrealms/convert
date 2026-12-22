@@ -108,26 +108,26 @@ extension.
 | Family | Maximum source | Read and write | Read only | Write only |
 | --- | --- | --- | --- | --- |
 | archive | 256 MiB | `brotli`, `bzip2`, `gzip`, `lz4`, `lzma`, `sevenzip`, `tar`, `xz`, `zip`, `zstd` | `ar`, `cab`, `cfb`, `cpio`, `iso`, `lha`, `rar` | – |
-| audio | 64 MiB | `aac`, `aiff`, `alac`, `amr`, `au`, `caf`, `flac`, `m4a`, `mp3`, `opus`, `raw`, `rf64`, `vorbis`, `w64`, `wav`, `wavpack` | `awb`, `mp1`, `mp2` | – |
+| audio | 64 MiB | `aac`, `aiff`, `alac`, `amr`, `au`, `caf`, `flac`, `m4a`, `mp3`, `opus`, `raw`, `rf64`, `vorbis`, `w64`, `wav`, `wavpack` | `awb`, `mka`, `mp1`, `mp2` | – |
 | bibliography | 64 MiB | `bibtex`, `csljson`, `ris` | `endnotexml`, `medline` | – |
 | calendar | 64 MiB | `ical` | – | – |
 | code | 64 MiB | – | – | `py` |
 | contacts | 64 MiB | `vcard` | – | – |
 | data | 64 MiB | `bson`, `cbor`, `env`, `ini`, `json`, `json5`, `jsonc`, `msgpack`, `ndjson`, `plist`, `properties`, `toml`, `xml`, `yaml` | `avro`, `sqlite` | – |
-| document | 32 MiB | `docx`, `pptx`, `rtf`, `txt` | `doc`, `docm`, `dotm`, `dotx`, `fodp`, `fodt`, `hwp`, `hwpx`, `ipynb`, `odp`, `odt`, `otp`, `ott`, `oxps`, `potm`, `potx`, `ppsm`, `ppsx`, `ppt`, `pptm`, `xps` | – |
-| ebook | 32 MiB | `epub`, `fb2` | `azw3`, `mobi` | – |
+| document | 32 MiB | `docx`, `odt`, `pdf`, `pptx`, `rtf`, `txt` | `doc`, `docm`, `dotm`, `dotx`, `fodp`, `fodt`, `hwp`, `hwpx`, `ipynb`, `odp`, `otp`, `ott`, `oxps`, `potm`, `potx`, `ppsm`, `ppsx`, `ppt`, `pptm`, `xps` | – |
+| ebook | 32 MiB | `cbz`, `epub`, `fb2` | `azw3`, `cbt`, `mobi` | – |
 | email | 64 MiB | – | `eml`, `emlx`, `mbox`, `msg`, `tnef` | – |
 | encoding | 64 MiB | `ascii85`, `base32`, `base64`, `bin`, `der`, `hex`, `pem`, `uue` | – | – |
 | font | 32 MiB | `otf`, `ttc`, `ttf`, `woff`, `woff2` | – | – |
 | geo | 64 MiB | `geojson`, `gpx`, `kml` | `shapezip`, `shp` | – |
 | image | 64 MiB | `avif`, `bmp`, `farbfeld`, `gif`, `hdr`, `icns`, `ico`, `jpeg`, `pam`, `pbm`, `pfm`, `pgm`, `png`, `pnm`, `ppm`, `qoi`, `ras`, `sgi`, `tga`, `tiff`, `wbmp`, `webp`, `xbm`, `xpm` | `cur`, `dds`, `exr`, `heic`, `kra`, `ora`, `psb`, `psd`, `xcf` | – |
 | localisation | 64 MiB | `androidxml`, `arb`, `po`, `resx`, `strings`, `xliff` | `mo` | – |
-| markup | 8 MiB | `html`, `markdown` | – | `asciidoc`, `bbcode`, `docbook`, `dokuwiki`, `jira`, `latex`, `man`, `mediawiki`, `org`, `rst`, `textile`, `typst` |
+| markup | 8 MiB | `asciidoc`, `html`, `markdown`, `mediawiki`, `org`, `rst`, `textile` | – | `bbcode`, `docbook`, `dokuwiki`, `jira`, `latex`, `man`, `typst` |
 | model | 64 MiB | `amf`, `glb`, `gltf`, `obj`, `off`, `ply`, `stl`, `threemf` | `dae` | – |
 | playlist | 64 MiB | `asx`, `cue`, `m3u`, `pls`, `wpl`, `xspf` | – | – |
 | subtitle | 8 MiB | `ass`, `lrc`, `microdvd`, `sami`, `sbv`, `scc`, `srt`, `subviewer`, `ttml`, `vtt`, `ytjson` | `ebustl`, `ytxml` | – |
-| table | 32 MiB | `csv`, `dbf`, `sql`, `tsv`, `xlsx` | `dta`, `fods`, `ods`, `ots`, `parquet`, `por`, `sas7bdat`, `sav`, `xls`, `xlsb`, `xlsm`, `xltm`, `xltx`, `xpt` | – |
-| video | 64 MiB | – | `avi`, `flv`, `mov`, `mp4`, `mpegps`, `mpegts`, `threegp` | – |
+| table | 32 MiB | `csv`, `dbf`, `ods`, `sql`, `tsv`, `xlsx` | `dta`, `fods`, `ots`, `parquet`, `por`, `sas7bdat`, `sav`, `xls`, `xlsb`, `xlsm`, `xltm`, `xltx`, `xpt` | – |
+| video | 64 MiB | – | `avi`, `flv`, `mkv`, `mov`, `mp4`, `mpegps`, `mpegts`, `threegp`, `webm` | – |
 
 A format's own limits (pixels, samples, cells, pages, nesting) are in its capsule's `NOTES.md`
 and can be lower. For images the family also bounds the decoded pixels; see
@@ -137,11 +137,13 @@ and can be lower. For images the family also bounds the decoded pixels; see
 
 - **Video.** No video is decoded, encoded or transcoded. From MP4, M4V, MOV, 3GP, MKV, WebM, AVI,
   FLV and MPEG-TS/PS files only an audio track is read, where that format is listed above.
-- **PDF page rendering.** There is no PDF support.
+- **PDF page rendering.** PDF support extracts text, writes new files from documents and images and selects, rotates and rewrites pages. Pages are never drawn, so
+  PDF to PNG or any other image is not available, and scanned pages are not read (no OCR).
 - **Camera RAW** files (CR2, NEF, ARW, DNG and similar).
 - **WMA, AC-3, E-AC-3 and DTS audio**, alone or inside a container; DSD.
 - **Protected files.** DRM-protected books and media and password-protected or encrypted documents,
   archives and databases are rejected; there is no way to give a password.
+  A PDF that opens with an empty user password is read.
 - **Animation.** GIF, WebP and PNG output is one still picture. An animated source gives its first
   frame, or the composited first frame, and the report says how many frames were left out.
 - **Layers, macros, scripts, formulas.** Layered images are flattened, macros are never read or run,
@@ -169,7 +171,8 @@ Each capsule's `NOTES.md` ends with its own list of known gaps.
 - Each format capsule has its own test programs: exact expected values, rejections, truncated and
   mutated input, and limits at their boundary.
 - A separate review with AddressSanitizer and UndefinedBehaviorSanitizer (GCC 13) is part of the
-  merge procedure for a capsule. Not every `NOTES.md` records that run.
+  merge procedure for a capsule. Not every `NOTES.md` records that run, and some record findings that
+  were left in place inside pinned libraries (libvorbis and libFLAC in `arken_fmt_matroska_v1`).
 - Most were compared with other software and with public files. The comparison, the file counts and the
   differences found are in the capsule's `NOTES.md`; where no independent reader existed, it says so.
 - The assembled server converts the registry's samples to every reachable format, in process and over
@@ -213,7 +216,9 @@ The typed tools below cover fewer formats than `convert_file`. The profile secti
 describe the built-in readers and writers that these tools use. `convert_file` uses the same
 ones and, where they reject a variant, a format capsule may read it: for example
 floating-point, G.711 and ADPCM WAV and AIFF-C through
-[`arken_fmt_pcm_v1`](capsule/arken_fmt_pcm_v1/NOTES.md).
+[`arken_fmt_pcm_v1`](capsule/arken_fmt_pcm_v1/NOTES.md). `convert_file` also resamples, mixes down
+or rounds where Opus, MP3, Vorbis or AMR cannot take the source's sample rate, channels or depth, and reports it
+([`arken_fmt_audioauto_v1`](capsule/arken_fmt_audioauto_v1/NOTES.md)); the typed tools never do.
 
 Images:
 
