@@ -443,8 +443,13 @@ void prepare(const fs::path& root){
  write(root/"files/inputs/long-names.ods",docx_fixture::Bytes(P::Ods(tables)));
  call("ods_to_csv",{{"source_path","inputs/long-names.ods"},{"output_path","outputs/long-names-typed.csv"}},"toolError","nothing was written. (reply_limit)");
  Json names=Json::array();for(int i=0;i<5;++i)names.push_back("n"+std::to_string(i)+std::string(1019,'y')+"...");
- converted("convert_file",{{"source_path","inputs/long-names.ods"}},"outputs/long-names.csv",docx_fixture::Bytes("k\n"),{{"lossy",true},{"report",Json{{"columns",1},{"formulas",0},{"formulas_without_value",0},
+ converted("convert_file",{{"source_path","inputs/long-names.ods"}},"outputs/long-names.csv",docx_fixture::Bytes("k\n"),{{"lossy",true},{"report",Json{{"columns",1},{"formulas",0},{"formulas_without_value",0},{"input_format_source","name"},
   {"merged_ranges",0},{"ragged_rows",0},{"rows",1},{"selected_sheet",0},{"sheet_count",5},{"sheet_names",names},{"trimmed_repeated_cells",0},{"trimmed_repeated_rows",0}}.dump()}});
+ // Text from the file keeps its type whatever it looks like.
+ tables.clear();for(const char* name:{"42","true"})tables+=std::string("<table:table table:name=\"")+name+"\"><table:table-row><table:table-cell office:value-type=\"string\"><text:p>k</text:p></table:table-cell></table:table-row></table:table>";
+ write(root/"files/inputs/number-names.ods",docx_fixture::Bytes(P::Ods(tables)));
+ converted("convert_file",{{"source_path","inputs/number-names.ods"}},"outputs/number-names.csv",docx_fixture::Bytes("k\n"),{{"report",Json{{"columns",1},{"formulas",0},{"formulas_without_value",0},{"input_format_source","name"},
+  {"merged_ranges",0},{"ragged_rows",0},{"rows",1},{"selected_sheet",0},{"sheet_count",2},{"sheet_names",{"42","true"}},{"trimmed_repeated_cells",0},{"trimmed_repeated_rows",0}}.dump()}});
  call("json_to_csv",{{"source_path","inputs/object.json"},{"output_path","outputs/object.csv"}},"toolError",std::string(T::ErrorMessage(T::Error::json_not_table)));
  call("xlsx_to_csv",{{"source_path","inputs/book.xlsx"},{"output_path","outputs/nope.csv"},{"sheet_name","Nope"}},"toolError",std::string(T::ErrorMessage(T::Error::sheet_not_found)));
  write(root/"files/inputs/macro.xlsx",docx_fixture::Bytes(P::Xlsx({{"S","","<sheetData/>"}},{},"application/vnd.ms-excel.sheet.macroEnabled.main+xml")));
