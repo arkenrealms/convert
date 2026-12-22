@@ -1,9 +1,9 @@
 #include "arken_image_codecs_v1/encode.hpp"
 #include "../test_support/tiff_fixtures.hpp"
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -166,7 +166,8 @@ tf::Bytes OverlappingDirectories(unsigned pages){
     }
     return b;
 }
-template<class F>double Seconds(F f){const auto t=std::chrono::steady_clock::now();f();return std::chrono::duration<double>(std::chrono::steady_clock::now()-t).count();}
+// CPU time: a loaded machine must not turn a fast decode into a slow one.
+template<class F>double Seconds(F f){const auto t=std::clock();f();return double(std::clock()-t)/CLOCKS_PER_SEC;}
 void Tests(){
     unsigned checked=0;
     for(bool little:{true,false})for(unsigned compression:{1u,32773u,8u,32946u})
