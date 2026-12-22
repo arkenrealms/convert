@@ -76,9 +76,9 @@ Oracles: nbformat 5.11.1, nbconvert 7.18.0, jupytext 1.19.8, IPython 9.19.1, mar
 | check | result |
 | --- | --- |
 | converted to Markdown and document | 404 of 416 |
-| rejected | 6 with no text, 2 cut off (nbformat also rejects them), 4 of nbformat's own invalid or future-version fixtures |
+| rejected | 6 with no text, 2 empty files (nbformat also rejects them), 4 of nbformat's own invalid or future-version fixtures |
 | Markdown without outputs equals nbconvert's, ignoring white space and fence lines | 393 of 398 comparable; the other 5 differ by design (raw cells are fenced; nbconvert renames attachments) |
-| every text output found in order in the Markdown | 402 of 403; the other has an output that nbconvert also fails on |
+| every text output found in order in the Markdown | 402 of 403; the other uses the undefined output type `unknown` (dropped and counted; nbconvert fails on it) |
 | Python parses, where every cell parses in IPython | 291 of 291 |
 | jupytext reads back the same cells | 283 equal, 37 differ only inside commented magic cells |
 | document blocks equal markdown-it-py's (kind, text, bold, italic, link; cells without HTML, TeX or images; through the built-in Markdown writer) | 10252 of 10263 |
@@ -91,8 +91,11 @@ The corpus led to these fixes: tabs kept in fenced code, no-break spaces and typ
 punctuation beside emphasis, and numeric character references.
 
 The test executable covers exact results per variant, every rejection, truncation at every
-prefix, 18000 seeded mutations, limits at their boundaries, 41 hostile repeated constructs at 200 KB, and the
+prefix, 18000 seeded mutations (all clean under AddressSanitizer and UBSan, as were 5082 truncations and mutations of corpus files), limits at their boundaries, 48 hostile repeated constructs at 200 KB, and the
 registry route of both samples.
+
+In the assembled server `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass with this capsule;
+`docs/FORMATS.md` must be regenerated when it is merged.
 
 ## Known gaps
 
