@@ -8,7 +8,7 @@ namespace arken::fmt::binser {
 namespace {
 using namespace detail;
 constexpr std::uint8_t breakByte = 0xff;
-constexpr std::size_t maximumBignumBytes = 1024; // decimal conversion is quadratic; longer ones stay tagged bytes
+constexpr std::size_t maximumBignumBytes = 512; // decimal conversion is quadratic; longer ones stay tagged bytes
 constexpr std::int64_t firstDay = -719528, lastDay = 2932896; // years 0000..9999
 
 Bytes WithoutLeadingZeros(Bytes bytes) {
