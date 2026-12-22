@@ -323,6 +323,10 @@ void Rejections() {
     auto cut = Build({Raw{}}, tail);
     cut.pop_back();
     Reject(cut, Error::truncated, "cut comment");
+    tail.comment = "PK\5\6" + std::string(18, '\0') + "an embedded older end record";
+    cut = Build({Raw{}}, tail);
+    cut.pop_back();
+    Reject(cut, Error::truncated, "cut comment that embeds an end record");
 
     models::Archive archive;
     const auto refuse = [&](models::ArchiveEntry entry, Error error, const std::string& what) {
