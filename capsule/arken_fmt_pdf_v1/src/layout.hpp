@@ -12,7 +12,8 @@ struct Glyph {
     float ux = 1, uy = 0;      // unit writing direction
     float size = 0;            // glyph height
     std::uint32_t textAt = 0, textSize = 0; // bytes in PageText::text
-    bool bold = false, italic = false, vertical = false, spaceAfter = false;
+    bool bold = false, italic = false, vertical = false;
+    bool spaceBefore = false, spaceAfter = false; // a visible space adjoins on that side, along the writing direction
 };
 struct Link { double x0, y0, x1, y1; std::string target; };
 struct PageText {

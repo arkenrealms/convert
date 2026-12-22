@@ -208,7 +208,7 @@ void Layout::group(const PageText& page, std::vector<std::uint32_t>& list) {
             std::size_t single = 0;
             for (std::size_t k = 0; k < own.size(); ++k) {
                 const auto& w = words[own[k]];
-                single += w.end - w.begin == 1;
+                single += w.end - w.begin == 1 && IsLetter(FirstScalar(textOf(w.begin)));
                 if (k == 0) continue;
                 const auto& p = words[own[k - 1]];
                 if (!glyphs[list[p.end - 1]].spaceAfter) gaps.push_back((w.u0 - p.u1) / std::max(w.size, p.size));
@@ -224,7 +224,7 @@ void Layout::group(const PageText& page, std::vector<std::uint32_t>& list) {
             f.u1 = std::max(f.u1, w.u1);
             const double own_ = w.size * (w.u1 - w.u0 + 0.01 * w.size);
             if (own_ > weight) { weight = own_; f.v = w.v; f.size = w.size; }
-            if (previous && (glyphs[list[previous->end - 1]].spaceAfter || w.u0 - previous->u1 > wordGap * std::max(w.size, previous->size)))
+            if (previous && (glyphs[list[previous->end - 1]].spaceAfter || glyphs[list[w.begin]].spaceBefore || w.u0 - previous->u1 > wordGap * std::max(w.size, previous->size)))
                 units.push_back({" ", previous->link == w.link ? w.link : -1, false, false});
             for (auto i = w.begin; i < w.end; ++i) {
                 const auto& g = glyphs[list[i]];
@@ -379,17 +379,19 @@ void Layout::group(const PageText& page, std::vector<std::uint32_t>& list) {
 }
 
 void Layout::emit(std::vector<std::vector<Fragment*>>& rows, double, double) {
-    struct Row { double u0, u1, v, size, first; bool multiple, rtl, bullet; std::size_t characters; };
+    struct Row { double u0, u1, v, size, first; bool multiple, rtl, bullet, leader; std::size_t characters; };
     std::vector<Row> lines;
     lines.reserve(rows.size());
     for (const auto& row : rows) {
         Row line{row[0]->u0, row[0]->u1, row[0]->v, row[0]->size, row[0]->firstWidth, row.size() > 1, row[0]->rtl,
-                 IsBullet(FirstScalar(row[0]->runs[0].text)), 0};
+                 IsBullet(FirstScalar(row[0]->runs[0].text)), false, 0};
         double widest = 0;
         for (const auto* f : row) {
             line.u0 = std::min(line.u0, f->u0);
             line.u1 = std::max(line.u1, f->u1);
             line.characters += f->characters;
+            for (const auto& run : f->runs) // a table of contents entry ends its line
+                line.leader = line.leader || run.text.find("....") != std::string::npos || run.text.find(". . . .") != std::string::npos;
             if (f->u1 - f->u0 > widest) { widest = f->u1 - f->u0; line.v = f->v; line.size = f->size; }
         }
         lines.push_back(line);
@@ -435,7 +437,7 @@ void Layout::emit(std::vector<std::vector<Fragment*>>& rows, double, double) {
                 hardBreak = brief;
             } else if (indent < -0.8 * size && !firstOfParagraph && !line.multiple && !before.multiple) start = true;
             else hardBreak = brief;
-            hardBreak = hardBreak || line.multiple || before.multiple;
+            hardBreak = hardBreak || line.multiple || before.multiple || before.leader;
         }
         if (start) {
             if (paragraphs_.size() >= limits_.maximumBlocks) Fail(Error::text_limit);
