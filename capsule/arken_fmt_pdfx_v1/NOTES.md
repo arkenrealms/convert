@@ -12,6 +12,7 @@ those headers can break this capsule.
 ## Options
 
 At least one operation is required (`operation_required` otherwise).
+Page operations are exclusive. Failed requests do not fall through to the document writer.
 
 - `pages`: `1-3,7,10-`. Pages in output order, counted from 1; spaces around items, repeats and
   descending ranges (`5-2`) are accepted. A page that does not exist is `page_range`: ranges are
@@ -134,6 +135,3 @@ no metadata in all 227 files of the sample and PDFBox sets that both sides read.
 3. Damaged files are limited by the reader: a few that poppler or qpdf open are
    `damaged_structure` here, and `issue15893_reduced` (an unusual handler dictionary) is `encrypted`.
 4. The output is not compressed into object streams, so it can be larger than the source.
-5. Registry routing: when this step fails and a document-to-PDF writer is registered, the registry
-   tries that route next. With no options, or only `pages`, such a route could return a text-only
-   PDF in place of the typed failure.

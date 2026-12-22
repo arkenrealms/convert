@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Fallback encoders for audio whose form a lossy codec cannot take: resample (for AMR also
 // downmix and requantise) with arken_fmt_audiofx_v1, then encode with the codec's owner.

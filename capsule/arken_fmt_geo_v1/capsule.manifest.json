@@ -3,7 +3,9 @@
   "name": "Arken Format: GeoJSON, KML and GPX",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only GeoJSON (RFC 7946), KML 2.x and GPX 1.0/1.1 readers and writers over the data model shaped as a GeoJSON FeatureCollection, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [],
   "test_dependencies": [],
   "external_dependencies": []

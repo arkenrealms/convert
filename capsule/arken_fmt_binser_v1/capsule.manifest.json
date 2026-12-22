@@ -3,7 +3,9 @@
   "name": "Arken Format: binary serialisation (MessagePack, CBOR, BSON)",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only MessagePack, CBOR (RFC 8949) and BSON readers and writers over the ordered data tree model, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [],
   "test_dependencies": [],
   "external_dependencies": []

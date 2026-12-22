@@ -2,7 +2,7 @@
 
 Status: native wrapper (`src/avif.cpp`: `DecodeImage(Format::avif, ...)` and
 `EncodeImage(Format::avif, ...)`) with its native qualification test
-(`tests/avif_tests.cpp`, ctest `ArkenImageCodecsV1.Avif`). AVIF is admitted
+(`tests/avif_tests.cpp`, ctest `ArkenImageCodecsV1.Avif`). AVIF is available in the optional HEIF build
 by one product surface: the universal `convert_file` tool of the standalone server, through the
 format registry (`avif`, decode and encode). It is absent from `source_formats.hpp` (where it
 stays preview-only), from `SupportsStandaloneInput`/output, from the typed tools and from the

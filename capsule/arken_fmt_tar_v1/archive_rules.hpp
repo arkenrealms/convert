@@ -1,9 +1,9 @@
 #pragma once
-#include "arken_file_conversion_v1/models/archive.hpp"
+#include "arken_format_contract_v1/models/archive.hpp"
 #include <cstdint>
 #include <string_view>
 
-// The archive model's path rules (arken_file_conversion_v1/models/archive.hpp) as code, shared
+// The archive model's path rules (arken_format_contract_v1/models/archive.hpp) as code, shared
 // by every archive capsule: link arken_fmt_tar_v1 and use these instead of re-deriving them.
 namespace arken::fmt::archive_rules {
 enum class PathError : std::uint32_t {

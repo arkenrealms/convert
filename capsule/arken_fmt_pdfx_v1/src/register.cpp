@@ -48,6 +48,7 @@ void arken_fmt_pdfx_register(registry::Registry& target) {
     registry::Transcoder transcoder;
     transcoder.from = "pdf";
     transcoder.to = "pdf";
+    transcoder.exclusive = true;
     transcoder.options = {
         {"pages", "text", "", "Pages to write, counted from 1, in this order: \"1-3,7,10-\". Repeats are allowed; \"5-2\" descends."},
         {"rotate", "choice:90|180|270", "", "Degrees clockwise added to the rotation of each written page."},

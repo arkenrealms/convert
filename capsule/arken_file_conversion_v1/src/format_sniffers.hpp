@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Signature checks for the built-in formats. Detection only: a match says the bytes are
 // plausibly this format, never that they are valid.

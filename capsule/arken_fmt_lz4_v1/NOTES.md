@@ -2,7 +2,7 @@
 
 LZ4 frame streams (`.lz4`, `.tar.lz4`, `application/x-lz4`), model kind `archive`.
 
-Third-party: lz4 1.10.0 `lib/` (BSD-2-Clause), recipe `lz4-1.10.0-v1`: `lz4.c`, `lz4hc.c`,
+Third-party: lz4 1.10.0 `lib/` (BSD-2-Clause), recipe `lz4-1.10.0-convert-v1`: `lz4.c`, `lz4hc.c`,
 `lz4frame.c`, `xxhash.c` (symbols prefixed `LZ4_`). No CLI, file or dictionary builder code. The
 capsule parses frames itself and uses the library for block decoding, XXH32 and frame encoding, so
 every rejection is typed and a declared size of zero is checked (`LZ4F_decompress` treats it as

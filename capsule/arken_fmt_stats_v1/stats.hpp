@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Statistical package data files (SPSS .sav and .por, Stata .dta, SAS .sas7bdat and .xpt)
 // decoded into the canonical table model through the pinned ReadStat readers. Memory-only:

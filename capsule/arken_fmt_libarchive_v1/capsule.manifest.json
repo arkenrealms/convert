@@ -3,7 +3,9 @@
   "name": "Arken Format: RAR, CAB, LHA, cpio, ar and ISO 9660 archives (read only)",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only reading of RAR 4/5, Microsoft Cabinet, LHA/LZH, cpio, ar and ISO 9660 archives through a pinned libarchive reader build, with structural pre-checks for volumes, encryption, truncation and dropped records, over the archive model.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [
     "arken_fmt_tar_v1"
   ],

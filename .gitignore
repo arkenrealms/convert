@@ -2,3 +2,4 @@
 /.tmp/
 /.arken/
 .DS_Store
+__pycache__/

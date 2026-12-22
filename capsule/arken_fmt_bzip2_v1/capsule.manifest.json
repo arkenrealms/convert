@@ -3,7 +3,9 @@
   "name": "Arken Format: bzip2 stream",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only bzip2 reading (multi-stream, block and stream CRCs verified, incremental expansion bound, tar payloads expanded) and deterministic writing over the archive model.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [
     "arken_fmt_tar_v1"
   ],

@@ -3,8 +3,14 @@
   "name": "Arken Format: automatic audio preparation for lossy encoders",
   "version": "1.0.0",
   "description": "Format capsule: fallback Opus, MP3, Ogg Vorbis and AMR-NB encoders that resample (and, for AMR, downmix and requantise) audio whose form the codec cannot take, registered after the format's own encoder so that they run only when it refuses.",
-  "public_dependencies": [],
-  "private_dependencies": ["arken_audio_codecs_v1", "arken_fmt_audiofx_v1", "arken_fmt_amr_v1"],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_audio_codecs_v1",
+    "arken_fmt_amr_v1",
+    "arken_fmt_audiofx_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": []
 }

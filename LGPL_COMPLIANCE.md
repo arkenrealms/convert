@@ -12,8 +12,9 @@ exact pinned identity and every modification.
 
 ## 1. What this applies to
 
-The root build (`CMakeLists.txt`, `lib.manifest.json`) produces one executable,
-`arken-convert-commands`, that **statically** links three LGPL libraries:
+The default `arken-convert-commands` binary statically links LAME. Enabling
+`ARKEN_IMAGE_CODECS_V1_HEIF` adds libheif and libde265. The following inventory covers
+both configurations.
 
 | Library | Version | Licence | Recipe | Modified | Why it is in the binary |
 | --- | --- | --- | --- | --- | --- |
@@ -28,9 +29,8 @@ file names the ones with special conditions. All of it is, in the LGPL's vocabul
 uses the Library" (LGPL-2.0). The C library, C++ standard library and libm are linked
 dynamically from the operating system.
 
-`convert_file` reads HEIC and reads and writes AVIF through libheif, so the LGPL libraries are
-a used feature of the server, not dormant code. The obligations below apply to every
-distributed copy of the binary.
+When HEIF is enabled, `convert_file` reads HEIC and reads and writes AVIF through
+libheif. Review the obligations below for each linked component before distribution.
 
 Because the libraries are statically linked, the shared-library route (LGPL-3.0 §4(d)(1))
 is not available, and LGPL-2.0 §6 applies to the whole executable. Version 2.0 of the
@@ -165,14 +165,12 @@ need for section 2 entirely (the remaining licences need only the notices).
 
 ### 5.1 Without HEIC/AVIF (libheif, libde265, and with them libaom)
 
-- Set `ARKEN_IMAGE_CODECS_V1_HEIF` OFF in the root `CMakeLists.txt` (it is the capsule's
-  default) and remove the `libheif-1.23.7-hevc-av1-v1` entry from the root
-  `lib.manifest.json`, so the package is neither linked nor built.
+- Configure with `-DARKEN_IMAGE_CODECS_V1_HEIF=OFF` (the default). The root composition
+  then omits the combined recipe.
 - Confirm that the link line of `arken-convert-commands` no longer contains `libheif.a`,
   `libde265.a` or `libaom.a`.
 - What disappears: the `heic` and `avif` formats of `convert_file` (they are then not
-  registered; no other tool or format changes, and `docs/FORMATS.md` and the HEIC/AVIF test
-  expectations must be regenerated or removed with them), the in-process
+  registered in the default catalogue), the in-process
   `DecodeImage`/`EncodeImage(Format::heif / Format::avif)` path and the native
   qualifications `ArkenImageCodecsV1.Heif`, `ArkenImageCodecsV1.HeifVersion`,
   `ArkenImageCodecsV1.Avif` and `ArkenImageCodecsV1.AvifVersion`. The separate dependency

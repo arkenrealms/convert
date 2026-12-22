@@ -1,7 +1,7 @@
 # arken_fmt_subtitle_v1
 
 Subtitle and lyrics formats over the model kind `subtitle`
-(`capsule/arken_file_conversion_v1/models/subtitle.hpp`). No third-party code.
+(`capsule/arken_format_contract_v1/models/subtitle.hpp`). No third-party code.
 
 | id | extensions | read | write |
 | --- | --- | --- | --- |

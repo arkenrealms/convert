@@ -191,7 +191,7 @@
     "version": 1
   },
   "license": {
-    "spdx": "MIT",
+    "spdx": "MIT AND CC0-1.0",
     "distribution": "redistributable",
     "files": [
       {
@@ -242,7 +242,8 @@
         "-ffp-contract=off"
       ],
       "linkLibraries": [
-        "$<$<NOT:$<PLATFORM_ID:Windows>>:m>"
+        "$<$<NOT:$<PLATFORM_ID:Windows>>:m>",
+        "$<$<PLATFORM_ID:Darwin>:iconv>"
       ]
     }
   ],

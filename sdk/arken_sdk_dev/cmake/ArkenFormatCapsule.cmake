@@ -20,9 +20,7 @@ function(arken_format_capsule)
     add_library(${target} STATIC ${ARG_SOURCES})
     add_library(arken::fmt_${ARG_ID}_v1 ALIAS ${target})
     target_compile_features(${target} PUBLIC cxx_std_20)
-    # The capsule root: "arken_fmt_<id>_v1/<header>.hpp", "arken_file_conversion_v1/registry.hpp"
-    # and the model headers of the other capsules all resolve from here.
-    target_include_directories(${target} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    target_link_libraries(${target} PUBLIC arken_format_contract_v1)
     if(ARG_LINK)
         target_link_libraries(${target} PRIVATE ${ARG_LINK})
     endif()

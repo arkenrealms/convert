@@ -3,8 +3,12 @@
   "name": "Arken Format: playlists and cue sheets",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only M3U/M3U8, PLS, XSPF, WPL, ASX and CUE readers and writers over the canonical table model, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
-  "private_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": []
 }

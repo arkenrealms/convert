@@ -35,6 +35,9 @@ CodecDelay (for Opus: the OpusHead pre-skip, which wins as in FFmpeg; a disagree
 reported) is removed at the start, and DiscardPadding at the end of its block (negative: the
 start). Timestamp gaps over 50 ms are counted, never filled with silence.
 
+Vorbis uses the first half-window for decoder priming. When the muxer records that
+priming in CodecDelay, only the remainder needs trimming from returned PCM.
+
 Frame counts equal FFmpeg's, with two deliberate differences:
 
 - FFmpeg 6.1 trims CodecDelay only for Opus. This capsule trims it for every codec, as RFC 9559

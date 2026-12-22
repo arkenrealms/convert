@@ -1,7 +1,7 @@
 # arken_fmt_zstd_v1
 
 Zstandard (`.zst`, `.tzst`, `.tar.zst`, `application/zstd`), model kind `archive`. The codec is zstd 1.5.7
-(recipe `zstd-1.5.7-v1`, GitHub release archive; upstream offers BSD-3-Clause or GPLv2 and is used under
+(recipe `zstd-1.5.7-convert-v1`, GitHub release archive; upstream offers BSD-3-Clause or GPLv2 and is used under
 **BSD-3-Clause**): selected units of `lib/common`, `lib/compress` and `lib/decompress` with
 `ZSTD_DISABLE_ASM`, `ZSTD_NO_INTRINSICS`, `DYNAMIC_BMI2=0`, `ZSTD_LEGACY_SUPPORT=0`, `ZSTD_TRACE=0`. The thread
 pool, multi-threaded compressor, dictionary builder and legacy decoders are not compiled. Tar payloads use

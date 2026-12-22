@@ -3,7 +3,9 @@
   "name": "Arken Format: Esri shapefile",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only Esri shapefile decode to a GeoJSON-shaped FeatureCollection data tree, from a bare .shp main file (geometry only) or a ZIP holding the .shp, .dbf, .shx, .prj and .cpg members (geometry joined with typed dBASE attributes), registered with the standalone converter's format registry.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [],
   "test_dependencies": [],
   "external_dependencies": [

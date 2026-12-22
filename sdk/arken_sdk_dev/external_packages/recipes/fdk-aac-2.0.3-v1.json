@@ -429,7 +429,7 @@
   },
   "license": {
     "spdx": "FDK-AAC",
-    "distribution": "redistributable",
+    "distribution": "restricted",
     "files": [
       {"path": "NOTICE", "sha256": "95ec80da40b4af12ad4c4f3158c9cfb80f2479f3246e4260cb600827cc8c7836"}
     ]

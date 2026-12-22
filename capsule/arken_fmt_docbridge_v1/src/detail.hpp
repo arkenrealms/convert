@@ -1,7 +1,7 @@
 #pragma once
 #include "arken_fmt_docbridge_v1/docbridge.hpp"
 #include "arken_markup_conversion_v1/api.hpp"
-#include "arken_markup_conversion_v1/src/html_tree.hpp"
+#include "arken_markup_conversion_v1/html_tree.hpp"
 
 namespace arken::fmt::docbridge::detail {
 namespace doc = arken::document::v1;

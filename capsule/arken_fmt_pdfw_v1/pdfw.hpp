@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 #include "arken_image_codecs_v1/api.hpp"
 
 // PDF 1.7 writer for images and structured documents. Memory-only, bounded and

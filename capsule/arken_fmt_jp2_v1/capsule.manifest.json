@@ -3,20 +3,28 @@
   "name": "Arken Format: JPEG 2000",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only JPEG 2000 (JP2, JPX, JPH containers and bare codestreams) decode to straight RGBA8 and lossless or lossy encode through pinned OpenJPEG 2.5.4, with palettes, channel definitions, sYCC and ICC conversion, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
-  "private_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_image_codecs_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": [
     {
       "recipe": "openjpeg-2.5.4-v1",
       "scope": "private",
-      "components": ["codec"],
+      "components": [
+        "codec"
+      ],
       "reason": "Pinned single-threaded scalar JPEG 2000 codestream coding (tier 1/2, wavelets, HTJ2K decoding)."
     },
     {
       "recipe": "skcms-f0bbebb-v1",
       "scope": "private",
-      "components": ["colour"],
+      "components": [
+        "colour"
+      ],
       "reason": "Conversion of RGB and gray samples with an embedded ICC profile to sRGB."
     }
   ]

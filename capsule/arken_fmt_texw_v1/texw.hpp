@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Typesetting and structured-markup writers over the common document model: LaTeX, Typst,
 // DocBook 5 and man (groff man macros). Writers only, memory-only, bounded, deterministic.

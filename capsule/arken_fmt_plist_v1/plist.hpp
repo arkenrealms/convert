@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Apple property lists over the ordered data value model: XML property lists and binary
 // property lists (bplist00). Memory-only, bounded, deterministic, no third-party code.

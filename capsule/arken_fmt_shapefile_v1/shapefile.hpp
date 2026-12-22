@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Esri shapefiles -> a "data" tree shaped as a GeoJSON FeatureCollection:
 //   {"type": "FeatureCollection", "features": [

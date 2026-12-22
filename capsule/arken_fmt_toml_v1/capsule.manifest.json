@@ -3,7 +3,9 @@
   "name": "Arken Format: TOML",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only TOML 1.0 (optionally 1.1) reader and deterministic TOML 1.0 writer over the ordered data model, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [],
   "test_dependencies": [],
   "external_dependencies": []

@@ -1,6 +1,6 @@
 #include "arken_fmt_pdfx_v1/pdfx.hpp"
 #include "arken_fmt_pdf_v1/pdf.hpp"
-#include "arken_fmt_pdf_v1/src/object.hpp" // written files are read back object by object
+#include "arken_fmt_pdf_v1/object.hpp" // written files are read back object by object
 #include <cstdio>
 #include <cstring>
 #include <fstream>

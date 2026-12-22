@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_audio_codecs_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 #include <array>
 
 // AMR speech files in the RFC 4867 section 5 single-channel storage format: a magic line

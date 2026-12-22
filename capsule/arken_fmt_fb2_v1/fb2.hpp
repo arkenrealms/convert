@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // FictionBook 2 e-books (.fb2): one XML file holding the book's description, its bodies and
 // base64 binaries. Memory-only and bounded; the XML reader is this capsule's own (no DTD, no

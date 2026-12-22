@@ -3,14 +3,20 @@
   "name": "Arken Format: comic book archives (CBZ, CBT)",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only CBZ (ZIP) and CBT (TAR) comic archives to a deterministic one-image-per-page PDF with untouched JPEG data, and image-only archives to CBZ, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
-  "private_dependencies": ["arken_image_codecs_v1"],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_image_codecs_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": [
     {
       "recipe": "stb-image-2.30-v1",
       "scope": "private",
-      "components": ["image"],
+      "components": [
+        "image"
+      ],
       "reason": "Pinned memory-only raw-deflate inflation of CBZ members into a declared-size buffer and deterministic zlib compression of PDF image streams."
     }
   ]

@@ -1,5 +1,5 @@
 #pragma once
-#include "detail.hpp"
+#include "arken_markup_conversion_v1/text_support.hpp"
 
 // Swap boundary. The HTML tokenizer and tree builder live behind this one
 // interface: bytes in, element tree out. The Markdown mapping

@@ -181,10 +181,19 @@ Error DecodeVorbis(Context& c) {
     if (vorbis_block_init(&v.dsp, &v.block) != 0) return Error::allocation_failed;
     v.blockReady = true;
     const auto* order = layouts[channels].order;
+    bool firstPacket = true;
     for (const auto& f : track.frames) {
         const auto packet = c.frame(f);
         if (packet.empty()) return Error::corrupt_stream;
         load(packet);
+        if (firstPacket && c.leading != 0) {
+            // The first half-window primes overlap/add and supplies no PCM.
+            // Only the remaining delay needs trimming from decoded samples.
+            const auto blockSize = vorbis_packet_blocksize(&v.info, &op);
+            if (blockSize <= 0) return Error::corrupt_stream;
+            c.leading -= std::min(c.leading, static_cast<std::uint64_t>(blockSize / 2));
+        }
+        firstPacket = false;
         if (vorbis_synthesis(&v.block, &op) != 0 || vorbis_synthesis_blockin(&v.dsp, &v.block) != 0) return Error::corrupt_stream;
         float** pcm = nullptr;
         for (int n = 0; (n = vorbis_synthesis_pcmout(&v.dsp, &pcm)) > 0;) {

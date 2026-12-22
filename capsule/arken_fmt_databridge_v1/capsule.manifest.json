@@ -3,8 +3,12 @@
   "name": "Arken Format: table, data and document bridges",
   "version": "1.0.0",
   "description": "Format capsule without a format: bounded memory-only model transforms (table to data, data to table, table to document, document to table, data to document) registered with the standalone converter's format registry, with typed cells kept typed and every approximation counted.",
-  "public_dependencies": [],
-  "private_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": []
 }

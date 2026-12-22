@@ -2,7 +2,7 @@
 #include <deque>
 #include <utility>
 
-// HTML element tree (arken_markup_conversion_v1/src/html_tree.hpp) -> document model.
+// HTML element tree (arken_markup_conversion_v1/html_tree.hpp) -> document model.
 // Recursion follows the element tree, whose depth ParseHtml bounds (Limits::maximumDepth).
 namespace arken::fmt::docbridge {
 namespace detail {

@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 #include "arken_image_codecs_v1/api.hpp"
 
 // JPEG 2000 (ISO/IEC 15444-1): the JP2 container, single-codestream JPX (15444-2) and JPH

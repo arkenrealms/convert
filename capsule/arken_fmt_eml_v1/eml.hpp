@@ -1,7 +1,7 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/models/archive.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/archive.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Internet email messages (RFC 5322 + MIME, .eml) and mbox mailboxes (.mbox). Memory-only,
 // bounded, deterministic. Nothing is decrypted, verified, fetched or executed.

@@ -3,7 +3,9 @@
   "name": "Arken Format: font containers (TTF, OTF, TTC, WOFF 1.0)",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only reading, validation and canonical writing of sfnt font containers (TrueType, OpenType/CFF, font collections and WOFF 1.0) over the font model, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [],
   "test_dependencies": [],
   "external_dependencies": [

@@ -108,7 +108,7 @@ void Encoded() {
     make("tiny.webm", Tone(48000, 2, 0.004), "-c:a libopus");
     const auto tiny = matroska::Decode(Load(work + "tiny.webm"));
     Check(bool(tiny) && tiny.audio.frames == 192, "one-packet Opus file");
-    // Vorbis: FFmpeg's encoder path writes no end trim; a remuxed Ogg file has one.
+    // FFmpeg can signal priming and end trim on new Vorbis encodes as well as remuxes.
     for (const unsigned channels : {1u, 2u, 6u, 8u}) {
         const auto name = "vorbis" + std::to_string(channels) + ".webm";
         const auto r = Compare({name, make(name, Tone(44100, channels, seconds), "-c:a libvorbis -q:a 6"), 60});
@@ -132,13 +132,19 @@ void Encoded() {
             const auto name = std::string(codec) + std::to_string(channels) + ".mkv";
             Compare({name, make(name, Tone(22050, channels, 0.2), std::string("-c:a ") + codec), 0, 4410});
         }
-    // MPEG audio: FFmpeg applies DiscardPadding but not CodecDelay to it; this capsule applies both.
+    // Older demuxers retain MPEG encoder delay. Newer ones emit a skip on packet one.
     struct Mpeg { const char* name; unsigned rate, channels; const char* arguments; std::uint64_t delay, expected; };
     for (const Mpeg& m : {Mpeg{"mp3-44k.mkv", 44100, 2, "-c:a libmp3lame -b:a 192k", 1105, 30870}, Mpeg{"mp3-48k-mono.mka", 48000, 1, "-c:a libmp3lame -q:a 2", 1105, 33600},
              Mpeg{"mp3-22k.mkv", 22050, 2, "-c:a libmp3lame -b:a 64k", 1105, 15435}, Mpeg{"mp3-11k.mka", 11025, 1, "-c:a libmp3lame -b:a 32k", 1105, 7718},
              Mpeg{"mp2-48k.mkv", 48000, 2, "-c:a mp2 -b:a 256k", 481, 0}, Mpeg{"mp2-44k-mono.mka", 44100, 1, "-c:a mp2 -b:a 96k", 481, 0},
              Mpeg{"mp2-24k.mka", 24000, 2, "-c:a mp2 -b:a 96k", 481, 0}}) {
-        const auto r = Compare({m.name, make(m.name, Tone(m.rate, m.channels, seconds), m.arguments), 60, m.expected, m.delay});
+        const auto file = make(m.name, Tone(m.rate, m.channels, seconds), m.arguments);
+        Need("ffprobe -v error -select_streams a:0 -read_intervals '%+#1' -show_entries packet_side_data=skip_samples "
+             "-of default=nw=1:nk=1 " + file + " > " + work + "skip.txt");
+        const auto skip = Text(work + "skip.txt");
+        Check(skip.empty() || skip == "0\n" || skip == std::to_string(m.delay) + "\n", "unexpected MPEG packet trim");
+        const auto retained = skip.empty() || skip == "0\n" ? m.delay : 0;
+        const auto r = Compare({m.name, file, 60, m.expected, retained});
         Check(r.report.trimmedLeading == m.delay && r.report.silencedFrames == 0, "MPEG delay");
     }
     // Structure variants: live output (unknown sizes), many small clusters, video and subtitles beside the audio.

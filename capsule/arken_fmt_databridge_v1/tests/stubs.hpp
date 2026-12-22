@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_fmt_databridge_v1/databridge.hpp"
-#include "arken_file_conversion_v1/number_text.hpp"
+#include "arken_format_contract_v1/number_text.hpp"
 #include <charconv>
 #include <cmath>
 #include <functional>

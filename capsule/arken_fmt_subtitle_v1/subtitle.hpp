@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/subtitle.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/subtitle.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Subtitle and lyrics formats over the timed cue model: SubRip, WebVTT, ASS/SSA, YouTube SBV,
 // TTML, LRC and MicroDVD (with SubViewer 1/2 and MPL2 as input variants). Memory-only, bounded.

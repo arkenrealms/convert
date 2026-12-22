@@ -1,7 +1,7 @@
 #pragma once
 #include "arken_fmt_pdfx_v1/pdfx.hpp"
 // Internal headers of the PDF text capsule: its public header does not expose objects.
-#include "arken_fmt_pdf_v1/src/object.hpp"
+#include "arken_fmt_pdf_v1/object.hpp"
 #include <optional>
 #include <string>
 #include <unordered_map>

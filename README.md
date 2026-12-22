@@ -30,7 +30,7 @@ cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ```
 
-By default this also builds and runs the tests of every format capsule
+By default this also builds and runs the tests of each selected format capsule
 (`capsule/arken_fmt_*_v1`). To build the server with only its own and the registry-level
 checks, switch them off:
 
@@ -78,7 +78,10 @@ Discover with `tools/list`, then call a tool with relative paths. For example:
 - `convert_file` converts between any two formats for which
   [docs/FORMATS.md](docs/FORMATS.md) lists a conversion.
   `input_format` and `output_format` are format ids; when omitted they come from the file
-  names. Without `input_format` the content is checked too: when the format the name
+  names. For shared suffixes such as `.pot`, content must distinguish the possible input
+  formats. Specify the format explicitly when the choice is ambiguous. PDF page operations
+  fail if the selection is invalid and never fall back to text extraction.
+  Without `input_format` the content is checked too: when the format the name
   suggests has a content signature that is missing and the content matches exactly one other
   format, the content decides (a PNG named `photo.jpg` is read as PNG). A name whose format
   has no signature (`csv`, `txt`, `json` and the like) is never overruled. A source without a known extension is identified by its
@@ -122,7 +125,7 @@ extension.
 | Family | Maximum source | Read and write | Read only | Write only |
 | --- | --- | --- | --- | --- |
 | archive | 256 MiB | `brotli`, `bzip2`, `gzip`, `lz4`, `lzma`, `sevenzip`, `tar`, `xz`, `zip`, `zstd` | `ar`, `cab`, `cfb`, `cpio`, `iso`, `lha`, `rar` | – |
-| audio | 64 MiB | `aac`, `aiff`, `alac`, `amr`, `au`, `caf`, `flac`, `m4a`, `mp3`, `opus`, `raw`, `rf64`, `vorbis`, `w64`, `wav`, `wavpack` | `awb`, `mka`, `mp1`, `mp2` | – |
+| audio | 64 MiB | `aiff`, `alac`, `amr`, `au`, `caf`, `flac`, `mp3`, `opus`, `raw`, `rf64`, `vorbis`, `w64`, `wav`, `wavpack` | `awb`, `m4a`, `mka`, `mp1`, `mp2` | – |
 | bibliography | 64 MiB | `bibtex`, `csljson`, `ris` | `endnotexml`, `medline` | – |
 | calendar | 64 MiB | `ical` | – | – |
 | code | 64 MiB | – | – | `py` |
@@ -134,7 +137,7 @@ extension.
 | encoding | 64 MiB | `ascii85`, `base32`, `base64`, `bin`, `der`, `hex`, `pem`, `uue` | – | – |
 | font | 32 MiB | `otf`, `ttc`, `ttf`, `woff`, `woff2` | – | – |
 | geo | 64 MiB | `geojson`, `gpx`, `kml`, `tcx`, `wkt` | `fit`, `kmz`, `shapezip`, `shp`, `topojson` | – |
-| image | 64 MiB | `avif`, `bmp`, `farbfeld`, `gif`, `hdr`, `icns`, `ico`, `j2k`, `jp2`, `jpeg`, `pam`, `pbm`, `pfm`, `pgm`, `png`, `pnm`, `ppm`, `qoi`, `ras`, `sgi`, `tga`, `tiff`, `wbmp`, `webp`, `xbm`, `xpm` | `cur`, `dds`, `exr`, `heic`, `jpx`, `kra`, `ora`, `psb`, `psd`, `svg`, `svgz`, `xcf` | – |
+| image | 64 MiB | `bmp`, `farbfeld`, `gif`, `hdr`, `icns`, `ico`, `j2k`, `jp2`, `jpeg`, `pam`, `pbm`, `pfm`, `pgm`, `png`, `pnm`, `ppm`, `qoi`, `ras`, `sgi`, `tga`, `tiff`, `wbmp`, `webp`, `xbm`, `xpm` | `cur`, `dds`, `exr`, `jpx`, `kra`, `ora`, `psb`, `psd`, `svg`, `svgz`, `xcf` | – |
 | localisation | 64 MiB | `androidxml`, `arb`, `po`, `resx`, `strings`, `xliff` | `mo` | – |
 | markup | 8 MiB | `asciidoc`, `html`, `markdown`, `mediawiki`, `org`, `rst`, `textile` | – | `bbcode`, `docbook`, `dokuwiki`, `jira`, `latex`, `man`, `typst` |
 | model | 64 MiB | `amf`, `glb`, `gltf`, `obj`, `off`, `ply`, `stl`, `threemf` | `dae` | – |
@@ -169,13 +172,13 @@ and can be lower. For images the family also bounds the decoded pixels; see
 - **Old binary formats**: Word 95 and earlier, PowerPoint 95 and earlier, HWP 3.
 - **Legacy East Asian text encodings** in many formats (e-mail, DBF, TNEF, SAMI, playlists); `txt` to
   `txt` converts them first where the source is plain text.
-- **Split archives**, sparse tar members, and archive paths that are absolute, contain `..` or start
-  with `./`. Paths are rejected, never rewritten.
+- **Split archives**, sparse TAR members, absolute paths, parent references and internal dot
+  segments. TAR input accepts leading `./` and checks normalized paths for duplicates.
 - **JPEG XL**.
 - **Some JPEG 2000 files**: CMYK, CIELab and multi-image JPX files, and JPEG 2000 pictures inside ICNS.
 - **SVG text and filters.** SVG is drawn to a bitmap without any font, so text elements are left out, and filters
   are ignored; both are counted in the report. SVG cannot be written.
-- **AAC outside `.aac` and MP4-family files**: AAC in AVI, FLV, MPEG-TS and Matroska is rejected by name, as are
+- **In the optional FDK build, AAC outside `.aac` and MP4-family files**: AAC in AVI, FLV, MPEG-TS and Matroska is rejected by name, as are
   LATM, ADIF and xHE-AAC. HE-AAC and multichannel AAC are read, not written. The AAC codec's licence grants no
   patent licence; see the audit in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **Some RAR, CAB, LHA and ISO files**: solid RAR 4 archives, RAR 1.5 and 2.x compression, Quantum cabinets,
@@ -192,8 +195,8 @@ Each capsule's `NOTES.md` ends with its own list of known gaps.
   were left in place inside pinned libraries (libvorbis and libFLAC in `arken_fmt_matroska_v1`).
 - Most were compared with other software and with public files. The comparison, the file counts and the
   differences found are in the capsule's `NOTES.md`; where no independent reader existed, it says so.
-- The assembled server converts the registry's samples to every reachable format, in process and over
-  stdio, and requires identical bytes (`ConvertFormats.Stdio`).
+- The registry suite attempts sample conversions and verifies each successful result through
+  the stdio server. Some listed pairs require different inputs or specific options.
 
 These were run on Linux. No claim is made about files outside the stated profiles, about other
 platforms beyond [Build](#build), or about performance on large files.
@@ -206,7 +209,7 @@ capsules set their own, sometimes smaller, bounds: farbfeld, Sun raster, SGI, WB
 stop at 8,388,608 pixels. An uncompressed BMP or
 TIFF of a full 64 megapixels exceeds the output limit by its header.
 
-HEIC/HEIF (`heic`, read only) and AVIF (`avif`, read and written) are available through
+With the optional HEIF build, HEIC/HEIF (`heic`, read only) and AVIF (`avif`, read and written) are available through
 `convert_file` only. The primary still image is converted, 8 bits per channel, SDR;
 `top_level_images` in the report counts the images of a file that holds several. 10-bit and
 HDR images and image sequences are rejected. AVIF output is lossless by default;
@@ -222,9 +225,8 @@ build/bin/arken-convert-commands --formats-markdown > docs/FORMATS.md
 
 ### Adding a format
 
-Add one directory, `capsule/arken_fmt_<id>_v1`; nothing else is edited except the generated
-catalogue. The root build discovers it, runs its tests, links it into the server and proves
-its samples through `convert_file`. See
+Create `capsule/arken_fmt_<id>_v1`, declare its dependencies, review its licence and
+add its key to the root manifest's private dependencies. Regenerate the default catalogue. See
 [FORMAT_CAPSULES.md](capsule/arken_file_conversion_v1/FORMAT_CAPSULES.md).
 
 ## Tools
@@ -644,11 +646,14 @@ notices remain with their owners; this package grants no new first-party licence
 
 ## HEIC and AVIF build and qualification
 
-HEIC/HEIF and AVIF are admitted by `convert_file` in this standalone server only; no typed
-tool or hosted profile accepts them. Every distributed binary contains libheif and libde265,
-so the obligations in [LGPL_COMPLIANCE.md](LGPL_COMPLIANCE.md) apply to it.
+The default build excludes HEIC/AVIF and FDK AAC. The experimental HEIC/AVIF build
+requires `-DARKEN_IMAGE_CODECS_V1_HEIF=ON`. Review the outstanding decoder sanitizer
+report, memory budget and [distribution checklist](LGPL_COMPLIANCE.md) before using it.
+FDK AAC requires a separate rights review, `-DARKEN_CONVERT_FDK_AAC=ON` and
+`-DARKEN_EXTERNAL_PACKAGES_ALLOW_RESTRICTED=ON`.
+Use `list_formats` for the capabilities of a specific binary.
 
-The root build compiles the memory-only HEIC decoder wrapper and the still-AVIF
+The optional HEIF build compiles the memory-only HEIC decoder wrapper and the still-AVIF
 decode/encode wrapper (`ARKEN_IMAGE_CODECS_V1_HEIF`) against one combined libheif
 1.23.7 instance with libde265 1.1.3 (HEVC) and libaom 3.15.3 (AV1), and runs their
 native qualifications (`ArkenImageCodecsV1.Heif`, `ArkenImageCodecsV1.Avif`). The single-codec
@@ -681,8 +686,8 @@ declared licence files (nlohmann/json by `ArkenPinnedNlohmannJson.cmake`). Their
 apply to their code; this package grants no new first-party licence.
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) begins with a licence audit of everything
 that is not plainly permissive, then lists every component with its version, digests,
-modifications and licence texts. libheif, libde265 (LGPL-3.0-or-later) and LAME
-(LGPL-2.0-or-later) are statically linked;
+modifications and licence texts. The default build links LAME statically.
+The optional HEIF build also links libheif and libde265 statically.
 [`LGPL_COMPLIANCE.md`](LGPL_COMPLIANCE.md) is the checklist of what
 distributing the binary requires, what this repository already provides, and how to
 build without them. It is not legal advice and the obligations are not yet settled.

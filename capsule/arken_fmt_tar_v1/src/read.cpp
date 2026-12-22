@@ -12,6 +12,13 @@ using arken::file_conversion::v1::models::ArchiveEntryKind;
 using Bytes = std::span<const std::byte>;
 constexpr std::size_t block = 512;
 constexpr std::size_t skippedEntry = std::numeric_limits<std::size_t>::max();
+// TAR writers commonly root member names at the current directory. Hard
+// links use the same namespace. Symlink text must remain byte-preserving.
+void StripCurrentDirectory(std::string& path) {
+    std::size_t offset = 0;
+    while (std::string_view(path).substr(offset).starts_with("./")) offset += 2;
+    if (offset) path.erase(0, offset);
+}
 
 std::string_view Text(Bytes header, std::size_t at, std::size_t size) {
     return {reinterpret_cast<const char*>(header.data()) + at, size};
@@ -269,6 +276,12 @@ private:
             default: return Error::unsupported_entry_type;
         }
         if (slash && made.kind == ArchiveEntryKind::directory) path.pop_back();
+        if (path.size() > archive_rules::maximumPathBytes) return Error::path_limit;
+        StripCurrentDirectory(path);
+        if (made.kind == ArchiveEntryKind::directory && path == ".") {
+            ++statistics.metadataEntriesSkipped;
+            return Error::none;
+        }
         const auto pathError = FromPathError(archive_rules::CheckPath(path));
         if (pathError != Error::none) return pathError;
         if (index_.find(path) != index_.end()) return Error::duplicate_path;
@@ -299,6 +312,8 @@ private:
                 if (!charge(link.size())) return Error::model_limit;
                 made.linkTarget = std::move(link);
             } else {
+                if (link.size() > archive_rules::maximumPathBytes) return Error::path_limit;
+                StripCurrentDirectory(link);
                 const auto target = index_.find(link);
                 if (target == index_.end()) return Error::broken_hard_link;
                 if (target->second == skippedEntry) {

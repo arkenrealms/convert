@@ -30,7 +30,7 @@ void arken_fmt_tar_register(registry::Registry& target) {
     decoder.format = "tar"; decoder.model = std::string(registry::kind::archive);
     decoder.notes = "v7, ustar, star, GNU (long names, base-256 numbers) and pax tar. Hard links become copies; devices and FIFOs "
         "are skipped and counted; owners, extended attributes and sub-second times are dropped and counted. Sparse files, "
-        "multi-volume archives, unsafe paths ('..', absolute, './' prefix, backslash) and duplicate paths are rejected.";
+        "multi-volume archives, unsafe paths (parent traversal, absolute paths, internal dot segments, backslash) and duplicate paths are rejected.";
     decoder.run = [](registry::Bytes source, const registry::Options&, const registry::Limits& limits) {
         auto read = tar::TarRead(source, tar::LimitsFrom(limits));
         registry::Decoded result;

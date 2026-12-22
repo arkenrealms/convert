@@ -2,13 +2,13 @@
 
 Status: native wrapper (`src/heif.cpp`, `DecodeImage(Format::heif, ...)`) with its native
 qualification test (`tests/heif_tests.cpp`, ctest `ArkenImageCodecsV1.Heif`). HEIC/HEIF is
-admitted by one product surface: the universal `convert_file` tool of the standalone server,
+available through the optional HEIF build on one surface, the universal `convert_file` tool of the standalone server,
 through the format registry (`heic`, decode only). It is absent from `source_formats.hpp`, from
 `SupportsStandaloneInput`, from the typed tools and from the hosted and browser profiles. The dependency milestone it builds on is convert/r6364 (libheif 1.23.7 + libde265 1.1.3,
 HEVC decoding only, no dynamic plugins, `-ffp-contract=off`).
 
 The decoder is compiled into `arken_image_codecs_v1` only when `ARKEN_IMAGE_CODECS_V1_HEIF` is ON
-(the root `CMakeLists.txt` of this repository sets it ON). The root `lib.manifest.json` resolves
+(OFF by default). The enabled composition resolves
 one combined libheif instance privately, `libheif-1.23.7-hevc-av1-v1` (target
 `arken::external_heif_v1`): the same archive and patches as the HEVC milestone, the AV1
 milestone's root `CMakeLists.txt` replacement (the HEVC replacement plus a pinned-libaom block

@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -33,25 +34,39 @@ using Bytes = std::span<const std::byte>;
 //   "audio"     arken::audio::v1::Audio (interleaved int32 PCM)     arken_audio_codecs_v1/api.hpp
 //   "document"  arken::document::v1::Document (block model)         arken_document_extraction_v1/api.hpp
 //   "table"     the Table type of                                   arken_document_extraction_v1/tabular.hpp
-//   "data"      models::Value (ordered JSON-superset tree)          arken_file_conversion_v1/models/data.hpp
-//   "archive"   models::Archive (entries with bytes)                arken_file_conversion_v1/models/archive.hpp
-//   "font"      models::FontCollection (sfnt faces)                 arken_file_conversion_v1/models/font.hpp
-//   "subtitle"  models::SubtitleTrack (timed cues)                  arken_file_conversion_v1/models/subtitle.hpp
+//   "data"      models::Value (ordered JSON-superset tree)          arken_format_contract_v1/models/data.hpp
+//   "archive"   models::Archive (entries with bytes)                arken_format_contract_v1/models/archive.hpp
+//   "font"      models::FontCollection (sfnt faces)                 arken_format_contract_v1/models/font.hpp
+//   "subtitle"  models::SubtitleTrack (timed cues)                  arken_format_contract_v1/models/subtitle.hpp
 namespace kind {
 inline constexpr std::string_view image = "image", audio = "audio", document = "document",
     table = "table", data = "data", archive = "archive", font = "font", subtitle = "subtitle";
 }
 
+// Keep shared, immutable payloads cheap to copy. The route name alone cannot
+// prove that an independent provider returned the expected C++ object.
+class Payload {
+    std::shared_ptr<const void> object_;
+    const std::type_info* type_ = nullptr;
+public:
+    Payload(std::nullptr_t = nullptr) noexcept {}
+    template<class T> explicit Payload(std::shared_ptr<const T> object)
+        : object_(std::move(object)), type_(&typeid(T)) {}
+    explicit operator bool() const noexcept { return bool(object_); }
+    template<class T> const T& get() const {
+        if (!object_ || !type_ || *type_ != typeid(T)) throw std::bad_cast();
+        return *static_cast<const T*>(object_.get());
+    }
+};
 struct Model {
     std::string kind;
-    std::shared_ptr<const void> value;
+    Payload value;
 };
 template <class T> [[nodiscard]] Model MakeModel(std::string_view kind, T value) {
-    return Model{std::string(kind), std::make_shared<const T>(std::move(value))};
+    return Model{std::string(kind), Payload(std::make_shared<const T>(std::move(value)))};
 }
-// The caller must have checked Model::kind against the documented type.
-template <class T> [[nodiscard]] const T& ModelAs(const Model& model) noexcept {
-    return *static_cast<const T*>(model.value.get());
+template <class T> [[nodiscard]] const T& ModelAs(const Model& model) {
+    return model.value.get<T>();
 }
 
 // code: stable snake_case identifier ("truncated", "unsupported_variant", "limit_exceeded", ...).
@@ -190,6 +205,8 @@ struct Transcoder {
     std::function<Encoded(Bytes, const Options&, const Limits&)> run;
     std::string notes;
     bool lossy = false;
+    // An explicit operation must not silently degrade to another conversion.
+    bool exclusive = false;
 };
 // Same-model processing step selected by options (audio: sample_rate, channels, bit_depth;
 // image: width, height, rotate; ...). A filter runs after decoding (and any transform) when
@@ -243,20 +260,35 @@ public:
     }
     // Longest registered extension that the lowercased file name ends with after a dot
     // ("photo.tar.gz" prefers "tar.gz" over "gz"). nullptr when nothing matches.
-    [[nodiscard]] const FormatInfo* formatForFileName(std::string_view fileName) const {
+    [[nodiscard]] std::vector<const FormatInfo*> formatsForFileName(std::string_view fileName) const {
         std::string lowered(fileName);
         for (auto& c : lowered)
             if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-        const FormatInfo* best = nullptr;
+        std::vector<const FormatInfo*> best;
         std::size_t bestLength = 0;
         for (const auto& info : formats_)
             for (const auto& extension : info.extensions) {
                 if (extension.empty() || lowered.size() <= extension.size()) continue;
                 const auto at = lowered.size() - extension.size();
                 if (lowered[at - 1] != '.' || lowered.compare(at, extension.size(), extension) != 0) continue;
-                if (extension.size() > bestLength) { best = &info; bestLength = extension.size(); }
+                if (extension.size() > bestLength) { best.clear(); bestLength = extension.size(); }
+                if (extension.size() == bestLength && (best.empty() || best.back() != &info)) best.push_back(&info);
             }
         return best;
+    }
+    [[nodiscard]] const FormatInfo* formatForFileName(std::string_view name) const {
+        const auto matches = formatsForFileName(name);
+        return matches.size() == 1 ? matches.front() : nullptr;
+    }
+    [[nodiscard]] const FormatInfo* resolveSharedExtension(std::string_view name, const std::vector<std::string>& signatures) const {
+        const FormatInfo* result = nullptr;
+        for (auto* candidate : formatsForFileName(name)) {
+            for (const auto& id : signatures) if (candidate->id == id) {
+                if (result && result != candidate) return nullptr;
+                result = candidate;
+            }
+        }
+        return result;
     }
     [[nodiscard]] bool canConvert(std::string_view from, std::string_view to) const {
         return !plan(from, to).empty();
@@ -308,8 +340,12 @@ private:
     };
     [[nodiscard]] std::vector<Route> plan(std::string_view from, std::string_view to) const {
         std::vector<Route> routes;
-        for (const auto& transcoder : transcoders_)
-            if (transcoder.from == from && transcoder.to == to) routes.push_back(Route{&transcoder, nullptr, nullptr, nullptr});
+        for (const auto& transcoder : transcoders_) {
+            if (transcoder.from != from || transcoder.to != to) continue;
+            Route direct{&transcoder, nullptr, nullptr, nullptr};
+            if (transcoder.exclusive) return {direct};
+            routes.push_back(direct);
+        }
         for (const auto& decoder : decoders_) {
             if (decoder.format != from) continue;
             for (const auto& encoder : encoders_)

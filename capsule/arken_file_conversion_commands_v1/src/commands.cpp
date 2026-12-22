@@ -217,7 +217,7 @@ const std::string& commandCatalog() {
 }
 const mcp::Server& server() {
  static const auto value=[] {
-  mcp::ServerDescription d{"Arken Convert","r6262",
+  mcp::ServerDescription d{"Arken Convert","r8538",
    "Convert images, audio (WAV, FLAC and AIFF losslessly; Ogg Vorbis, Ogg Opus and MP3 as labelled lossy formats), documents (DOCX, RTF, PPTX, ODT, ODP, EPUB to text or Markdown), tables (CSV, TSV, JSON, XLSX, ODS to CSV, TSV or JSON) "
    "and markup (HTML and Markdown, SRT and WebVTT) inside the launch-selected folder. "
    "convert_file reaches every registered format, including ones without a dedicated tool; list_formats enumerates them and identify_file recognises a file. Paths are relative; parents must exist. "
@@ -416,6 +416,8 @@ struct Session::Impl {
   const auto* input=v.input_format?registry.format(v.input_format->value):named;
   if(v.input_format&&!input)return rejected(id,{"unknown_input_format","The input format is not registered; list_formats names the available ids."});
   const auto* output=v.output_format?registry.format(v.output_format->value):registry.formatForFileName(fileName(outputPath));
+  if(!v.output_format&&!output&&registry.formatsForFileName(fileName(outputPath)).size()>1)
+   return rejected(id,{"ambiguous_output_format","This extension belongs to several formats. Set output_format."});
   if(!output)return rejected(id,{"unknown_output_format",v.output_format?"The output format is not registered; list_formats names the available ids."
    :"The output file name does not end with a registered extension; set output_format."});
   const auto unavailable=[&](const std::string& why={}){return rejected(id,{"conversion_unavailable","No conversion is registered from "+input->id+" to "+output->id+"."+why});};
@@ -429,7 +431,11 @@ struct Session::Impl {
   if(!v.input_format) {
    // One content signature beats a name whose own signature is missing; none or several leave the name in charge,
    // and so does a format without a signature (csv, txt), which the content cannot contradict.
-   if(matches.size()==1&&(!named||(named->sniff&&matches.front()!=named->id))){input=registry.format(matches.front());inputSource="content";}
+   if(!named&&registry.formatsForFileName(fileName(sourcePath)).size()>1) {
+    input=registry.resolveSharedExtension(fileName(sourcePath),matches);
+    if(!input)return rejected(id,{"ambiguous_input_format","This extension belongs to several formats. Set input_format."});
+    inputSource="content";
+   } else if(matches.size()==1&&(!named||(named->sniff&&matches.front()!=named->id))){input=registry.format(matches.front());inputSource="content";}
    if(!input)return matches.empty()
     ?rejected(id,{"unknown_input_format","Neither the file name nor the content identifies the source format; set input_format."})
     :rejected(id,{"ambiguous_input_format","The content matches several formats ("+joined(matches)+"); set input_format."});
@@ -471,9 +477,14 @@ struct Session::Impl {
   S::identify_file_result result;result.source_path=v.source_path;
   const auto text=[](const std::string& value){S::text item;item.value=value;return item;};
   for(const auto& match:matches)result.content_formats.push_back(text(match));
-  if(const auto* named=registry.formatForFileName(fileName(v.source_path.value))){
+  const auto name=fileName(v.source_path.value);
+  const auto* named=registry.formatForFileName(name);
+  if(!named)named=registry.resolveSharedExtension(name,matches);
+  if(named){
    result.name_format=text(named->id);
    if(std::ranges::find(matches,named->id)==matches.end())matches.push_back(named->id);}
+  else for(const auto* candidate:registry.formatsForFileName(name))
+   if(std::ranges::find(matches,candidate->id)==matches.end())matches.push_back(candidate->id);
   for(const auto& match:matches)result.formats.push_back(text(match));
   result.source_bytes.value=count(source.bytes.size());result.sha256.value=digest(source.bytes);
   return mcp::toolReply(id,J::write(result),false);

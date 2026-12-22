@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Playlists and cue sheets over the table model: M3U/M3U8, PLS, XSPF, WPL, ASX and CUE.
 // Memory-only and bounded. Locations are data: they are never opened, resolved, decoded

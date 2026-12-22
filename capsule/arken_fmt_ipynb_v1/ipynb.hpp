@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Jupyter notebooks (.ipynb, nbformat 2, 3 and 4): JSON text holding Markdown, code and raw
 // cells with saved outputs. Memory-only and bounded; nothing in a notebook is ever executed,

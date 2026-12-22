@@ -1,18 +1,18 @@
 # Third-party notices
 
-This file lists the third-party software compiled into the standalone MCP server binary
+This file covers the default and optional third-party software for the standalone MCP server binary
 `arken-convert-commands` built by the root `CMakeLists.txt` of this repository, with the
 exact pinned identity of each component, every modification applied to it, and the licence
 texts copied verbatim from the pinned sources. The LGPL distribution obligations that follow
 from statically linking libheif, libde265 and LAME are worked through in
 [`LGPL_COMPLIANCE.md`](LGPL_COMPLIANCE.md).
 
-How the set was determined: the root `CMakeLists.txt` builds the server from the root
-`lib.manifest.json` and from every `capsule/arken_fmt_*_v1` directory it discovers. Each capsule's
-`capsule.manifest.json` names the external package recipes it links, and the root manifest adds the
-combined libheif recipe (`ARKEN_IMAGE_CODECS_V1_HEIF` ON links `arken::external_heif_v1` into
-`arken_image_codecs_v1`). So the binary contains every recipe named below; none of the format
-capsules is optional in a root build. [`docs/CAPSULES.md`](docs/CAPSULES.md) lists the recipes per capsule.
+The root manifest selects the default format set. Each capsule declares its external packages.
+FDK AAC requires `ARKEN_CONVERT_FDK_AAC`. The combined libheif, libde265 and libaom
+profile requires `ARKEN_IMAGE_CODECS_V1_HEIF`. Both switches default to OFF.
+The notices below include these optional profiles to preserve the terms for the source
+distribution. Check the actual dependencies of the binary you distribute.
+[`docs/CAPSULES.md`](docs/CAPSULES.md) lists the recipes per capsule.
 
 Digests: every licence file, patch file and vendored file digest below was recomputed with
 SHA-256 against the files themselves (the pinned sources in the SDK package cache and the
@@ -49,11 +49,11 @@ extended or if the archives themselves are redistributed, for example as LGPL so
 
 | Component | Licence | Where | Obligation |
 | --- | --- | --- | --- |
-| **Fraunhofer FDK AAC 2.0.3** | FDK-AAC, **not OSI-approved, no patent licence** | in the binary (`arken_fmt_aac_v1`) | Use only for purposes covered by AAC patent licences, which the distributor must obtain. Ship the full licence text; offer the complete source free of charge; charge no copyright licence fee for it; rename a modified version. Removing `capsule/arken_fmt_aac_v1` removes it. |
-| libheif 1.23.7 | LGPL-3.0-or-later | in the binary, static | Relinkable materials, source of the exact modified version, LGPL-3.0 and GPL-3.0 texts and a prominent notice with every copy; see `LGPL_COMPLIANCE.md`. HEVC and AV1 patents are a separate question. |
-| libde265 1.1.3 | LGPL-3.0-or-later | in the binary, static (through libheif) | As libheif. |
+| **Fraunhofer FDK AAC 2.0.3** | FDK-AAC, **not OSI-approved, no patent licence** | optional FDK build (`arken_fmt_aac_v1`) | Use only for purposes covered by AAC patent licences, which the distributor must obtain. Ship the full licence text; offer the complete source free of charge; charge no copyright licence fee for it; rename a modified version. Removing `capsule/arken_fmt_aac_v1` removes it. |
+| libheif 1.23.7 | LGPL-3.0-or-later | optional HEIF build, static | Relinkable materials, source of the exact modified version, LGPL-3.0 and GPL-3.0 texts and a prominent notice with every copy; see `LGPL_COMPLIANCE.md`. HEVC and AV1 patents are a separate question. |
+| libde265 1.1.3 | LGPL-3.0-or-later | optional HEIF build, static (through libheif) | As libheif. |
 | LAME 3.100 | LGPL-2.0-or-later; `gain_analysis.*` LGPL-2.1-or-later | in the binary, static (`arken_audio_codecs_v1`) | Relinkable materials, source, licence text and a prominent notice with every copy; no build switch removes it. |
-| libaom 3.15.3 | BSD-2-Clause and AOM Patent License 1.0 | in the binary (through libheif) | Reproduce both texts. The patent licence ends for anyone who starts patent litigation over AV1 implementations. |
+| libaom 3.15.3 | BSD-2-Clause and AOM Patent License 1.0 | optional HEIF build (through libheif) | Reproduce both texts. The patent licence ends for anyone who starts patent litigation over AV1 implementations. |
 | OpenJPEG 2.5.4 | BSD-2-Clause with an explicit "no patent rights" statement | in the binary | Reproduce the notice. |
 | DejaVu fonts 2.37 | Bitstream Vera and Arev font terms | three faces in the binary, subsets in written PDF files | Reproduce both notices; do not sell a font by itself; rename modified fonts. |
 | FreeType-derived code in plutovg 1.3.3 | FTL (FreeType Project License), beside MIT | in the binary (`arken_fmt_svg_v1`) | State in the product documentation that the software is based in part on the work of the FreeType Team; keep `FTL.TXT`; do not use the authors' names for promotion. |
@@ -107,7 +107,7 @@ licences do not apply to the binary.
 | Apple Lossless codec (ALAC) | commit `c38887c5` | Apache-2.0 | alac | yes |
 | WavPack (libwavpack) | 5.9.0 | BSD-3-Clause | wavpack | yes |
 | tinyexr | 1.0.13 | BSD-3-Clause | exr | yes |
-| Fraunhofer FDK AAC | 2.0.3 | FDK-AAC (not OSI-approved) | aac | yes |
+| Fraunhofer FDK AAC | 2.0.3 | FDK-AAC (not OSI-approved) | aac | optional |
 | OpenJPEG | 2.5.4 | BSD-2-Clause | jp2 | yes |
 | libarchive (reader) | 3.8.8 | BSD-2-Clause, with CC0 and public-domain files | libarchive | yes |
 | DejaVu fonts | 2.37 | Bitstream-Vera, with Arev terms | pdfw | yes |
@@ -116,9 +116,9 @@ licences do not apply to the binary.
 | WOFF2 | 1.0.2 | MIT | woff2 | yes |
 | Generated data tables | see section | Unicode, X11, PSF-2.0 sources | several capsules | yes |
 | nlohmann/json | 3.12.0 (commit `f8eee1bb`) | MIT | MCP protocol, schema runtime | yes |
-| libheif | 1.23.7 | LGPL-3.0-or-later | image codecs (HEIC/AVIF, `convert_file`) | yes (static) |
-| libde265 | 1.1.3 | LGPL-3.0-or-later | via libheif (HEVC) | yes (static) |
-| libaom | 3.15.3 | BSD-2-Clause AND LicenseRef-AOM-Patent-License-1.0 | via libheif (AV1) | yes (static) |
+| libheif | 1.23.7 | LGPL-3.0-or-later | image codecs (HEIC/AVIF, `convert_file`) | optional (static) |
+| libde265 | 1.1.3 | LGPL-3.0-or-later | via libheif (HEVC) | optional (static) |
+| libaom | 3.15.3 | BSD-2-Clause AND LicenseRef-AOM-Patent-License-1.0 | via libheif (AV1) | optional (static) |
 | libheif HEVC-only / AV1-only instances (recipes `libheif-1.23.7-hevc-v1`, `libheif-1.23.7-av1-v1`), libde265 recipe v1 | same versions | as above | `tests/heif_dependencies`, `tests/avif_dependencies` | no (test-only) |
 | Apple `patch` 2.0-12u11 (recipe `apple-patch-2.0-12u11-macos-v1`) | system tool | NOASSERTION (system) | build tool profile, macOS | no (not compiled or linked) |
 
@@ -846,7 +846,7 @@ For more information, please see
   LAME's own `LICENSE` file (an FAQ note, not licence terms) is reproduced there too.
 - Two compiled files, `libmp3lame/gain_analysis.c` and `gain_analysis.h`, name the GNU Lesser
   General Public License "version 2.1 of the License, or (at your option) any later version", so the
-  recipe's `LGPL-2.0-or-later` is not exact for them. LAME ships no copy of version 2.1; version 3,
+  recipe includes both notices. LAME ships no copy of version 2.1; version 3,
   which "any later version" permits, is reproduced below.
 - `libmp3lame/fft.c` contains an author's remark about a GPL origin; see the
   [licence audit](#licence-audit).
@@ -1264,7 +1264,7 @@ bzip2/libbzip2 version 1.0.8 of 13 July 2019
 - Version: 1.10.0.
 - Pinned archive: `https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz`,
   sha256 `537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b`
-  (recipe `lz4-1.10.0-v1`, selected-sources adapter).
+  (recipe `lz4-1.10.0-convert-v1`, selected-sources adapter).
 - Licence: BSD-2-Clause (recipe: `BSD-2-Clause`).
 - Note: The same archive holds GPL-2.0 programs and tests (`programs/`, `tests/`); none of them is compiled.
 - Used by: `arken_fmt_lz4_v1` (LZ4 block decoding, XXH32 and frame encoding).
@@ -1307,7 +1307,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - Version: 1.5.7.
 - Pinned archive: `https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz`,
   sha256 `eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3`
-  (recipe `zstd-1.5.7-v1`, selected-sources adapter).
+  (recipe `zstd-1.5.7-convert-v1`, selected-sources adapter).
 - Licence: BSD-3-Clause (recipe: `BSD-3-Clause`).
 - Note: Upstream offers the library under BSD-3-Clause **or** GPL-2.0 (source headers: "You may select, at your option, one of the above-listed licenses"). This project uses it under BSD-3-Clause only; the GPL text (`COPYING`) does not apply.
 - Used by: `arken_fmt_zstd_v1` (Zstandard frames).
@@ -1587,8 +1587,8 @@ SOFTWARE.
 - Version: 1.1.9 (commit `104ba03a8da116eb8c094abc18bc2530b733eda9`).
 - Pinned source: vendored in `sdk/arken_sdk_dev/third_party/readstat` (recipe `readstat-1.1.9-v1`, tracked source).
   Source-tree identity `c9b0a65355c32508a2129778423a04e397feadab4988b081a1dd13b061a2763b`.
-- Licence: MIT (recipe: `MIT`).
-- Note: `LICENSE` says "except where otherwise noted". One file is noted otherwise: `src/CKHashTable.c` contains the SipHash reference implementation, "Copyright (c) 2012 Jean-Philippe Aumasson, Copyright (c) 2012 Daniel J. Bernstein", dedicated to the public domain under CC0-1.0 (that text is reproduced under [minimp3](#minimp3)). The recipe's single `MIT` identifier omits it.
+- Licence: MIT (recipe includes CC0-1.0).
+- Note: `LICENSE` says "except where otherwise noted". One file is noted otherwise: `src/CKHashTable.c` contains the SipHash reference implementation, "Copyright (c) 2012 Jean-Philippe Aumasson, Copyright (c) 2012 Daniel J. Bernstein", dedicated to the public domain under CC0-1.0 (that text is reproduced under [minimp3](#minimp3)).
 - Used by: `arken_fmt_stats_v1` (SPSS, Stata and SAS data files).
 - Compiled: the reader sources; no writers, command line, zlib (`.zsav`) or file-system access.
 - Modified: yes. The files are upstream `master` at commit `dec82a9da87598ac05a3a137b1dfc7155fad82df`, not the tagged release, plus local changes; `sdk/arken_sdk_dev/third_party/readstat/ARKEN_CHANGES.md` lists the origin and every change.
@@ -2238,8 +2238,8 @@ amm-info@iis.fraunhofer.de
 - Pinned archive: `https://github.com/libarchive/libarchive/releases/download/v3.8.8/libarchive-3.8.8.tar.gz`,
   sha256 `038918ea315cdd446cc63acfe880d6011832bbe1711c887de5de5441b306c190`
   (recipe `libarchive-3.8.8-v1`, cmake-source adapter).
-- Licence: BSD-2-Clause, with CC0 and public-domain files (recipe: `BSD-2-Clause`).
-- Note: The recipe says `BSD-2-Clause`. Compiled files under other terms: `archive_blake2*` ("Copyright 2012, Samuel Neves", CC0-1.0 or OpenSSL or Apache-2.0 at the user's option; used here under CC0-1.0, whose text is under [minimp3](#minimp3)) and `archive_ppmd7*` ("Igor Pavlov : Public domain", based on PPMd var.H by Dmitry Shkarin, public domain). RAR support is libarchive's own BSD-licensed code; no unRAR source is included.
+- Licence: BSD-2-Clause, with CC0 and public-domain files.
+- Note: Compiled files under other terms: `archive_blake2*` ("Copyright 2012, Samuel Neves", CC0-1.0 or OpenSSL or Apache-2.0 at the user's option; used here under CC0-1.0, whose text is under [minimp3](#minimp3)) and `archive_ppmd7*` ("Igor Pavlov : Public domain", based on PPMd var.H by Dmitry Shkarin, public domain). RAR support is libarchive's own BSD-licensed code; no unRAR source is included.
 - Used by: `arken_fmt_libarchive_v1` (RAR, CAB, LHA, cpio, ar and ISO 9660 archives).
 - Compiled: 24 units: the core and the readers; no filters, writers, disk access or optional libraries.
 - Modified: yes, eight exact-file replacements, every change marked `ARKEN`; see `capsule/arken_fmt_libarchive_v1/NOTES.md`.
@@ -2331,8 +2331,8 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - Pinned archive: `https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2`,
   sha256 `fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7`
   (recipe `dejavu-fonts-2.37-v1`, header-only adapter).
-- Licence: Bitstream-Vera, with Arev terms (recipe: `Bitstream-Vera`).
-- Note: The recipe says `Bitstream-Vera`. `LICENSE` holds two sets of terms, Bitstream Vera (Copyright (c) 2003 Bitstream, Inc.) and Arev (Copyright (c) 2006 Tavmjong Bah), and puts the DejaVu changes in the public domain. Modified fonts must not use the names "Bitstream", "Vera", "Tavmjong Bah" or "Arev", and a font may not be sold by itself.
+- Licence: Bitstream-Vera, with Arev terms.
+- Note: `LICENSE` holds two sets of terms, Bitstream Vera (Copyright (c) 2003 Bitstream, Inc.) and Arev (Copyright (c) 2006 Tavmjong Bah), and puts the DejaVu changes in the public domain. Modified fonts must not use the names "Bitstream", "Vera", "Tavmjong Bah" or "Arev", and a font may not be sold by itself.
 - Used by: `arken_fmt_pdfw_v1` (glyphs embedded in written PDF files).
 - Compiled: three faces (DejaVu Sans, Sans Bold, Sans Mono) compiled in as data.
 - Modified: no; written PDF files embed subsets.

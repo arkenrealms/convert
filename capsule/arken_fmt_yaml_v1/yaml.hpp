@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // YAML 1.2 (.yaml, .yml) <-> the ordered data model. Reading builds the tree from the event
 // stream of the pinned libyaml parser; writing is a first-party deterministic block-style

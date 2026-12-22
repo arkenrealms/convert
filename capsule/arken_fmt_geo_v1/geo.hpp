@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // GeoJSON (RFC 7946), KML 2.x and GPX 1.0/1.1. The shared model is a models::Value tree shaped
 // as a GeoJSON FeatureCollection: positions are [longitude, latitude, elevation?] in WGS 84.

@@ -31,7 +31,7 @@ function(arken_add_file_conversion_standalone_media)
     # validated assembly of built-ins plus format capsules (formats.hpp).
     add_library(arken_file_conversion_formats_v1 STATIC "${owner}/src/formats.cpp" "${owner}/src/format_sniffers.cpp"
         "${owner}/src/format_samples.cpp")
-    target_link_libraries(arken_file_conversion_formats_v1 PUBLIC arken_file_conversion_audio_v1
+    target_link_libraries(arken_file_conversion_formats_v1 PUBLIC arken_format_contract_v1 arken_file_conversion_audio_v1
         arken_file_conversion_documents_v1 arken_file_conversion_markup_v1)
     if(ARKEN_IMAGE_CODECS_V1_HEIF) # Without the decoder the heic and avif formats are not registered.
         target_compile_definitions(arken_file_conversion_formats_v1 PRIVATE ARKEN_IMAGE_HEIF_DECODER=1)

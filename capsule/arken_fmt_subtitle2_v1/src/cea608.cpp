@@ -308,12 +308,12 @@ struct Code { std::uint8_t lead = 0, value = 0; char fallback = 0; }; // lead 0:
 bool Find(char32_t c, Code& out) {
     if (c == U'\'') { out = {0, 0x27, 0}; return true; }
     for (std::size_t i = 0; i < basic.size(); ++i)
-        if (basic[i] == c) { out = {0, static_cast<std::uint8_t>(0x20 + i), 0}; return true; }
+        if (static_cast<char32_t>(basic[i]) == c) { out = {0, static_cast<std::uint8_t>(0x20 + i), 0}; return true; }
     for (std::size_t i = 0; i < std::size(special); ++i)
-        if (special[i] == c) { out = {0x11, static_cast<std::uint8_t>(0x30 + i), 0}; return true; }
+        if (static_cast<char32_t>(special[i]) == c) { out = {0x11, static_cast<std::uint8_t>(0x30 + i), 0}; return true; }
     for (std::size_t set = 0; set < 2; ++set)
         for (std::size_t i = 0; i < 32; ++i)
-            if (extended[set][i].code == c) {
+            if (static_cast<char32_t>(extended[set][i].code) == c) {
                 out = {static_cast<std::uint8_t>(0x12 + set), static_cast<std::uint8_t>(0x20 + i), extended[set][i].fallback};
                 return true;
             }

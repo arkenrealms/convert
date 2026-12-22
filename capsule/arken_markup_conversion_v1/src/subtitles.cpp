@@ -1,4 +1,4 @@
-#include "detail.hpp"
+#include "arken_markup_conversion_v1/text_support.hpp"
 
 // SRT <-> WebVTT through one cue model: start/end in milliseconds and a token
 // list (text, b/i/u open/close, colour open/close). Everything the target

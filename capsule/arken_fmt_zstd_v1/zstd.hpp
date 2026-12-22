@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Zstandard (RFC 8878) byte streams. Memory-only, bounded, never throws. The archive model side
 // (tar payload detection) is arken_fmt_tar_v1/tar.hpp StreamToArchive / ArchiveToStream.

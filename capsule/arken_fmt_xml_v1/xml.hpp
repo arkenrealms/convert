@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Generic XML 1.0: a bounded reader, a deterministic writer and a documented mapping to the
 // "data" model. Memory-only. No DTD processing: an internal subset is rejected and an external

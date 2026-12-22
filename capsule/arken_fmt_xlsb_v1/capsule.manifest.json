@@ -3,8 +3,12 @@
   "name": "Arken Format: Excel binary workbook",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only reader of Excel binary workbooks (.xlsb, BIFF12 parts in an OOXML package) into the rectangular table model: cached cell values, ISO 8601 dates, sheet selection and an explicit report of what is not carried.",
-  "public_dependencies": [],
-  "private_dependencies": ["arken_document_extraction_v1"],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": []
 }

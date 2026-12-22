@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Bridges between text markup and the document model (arken::document::v1::Document):
 // HTML, Markdown and plain text become blocks and runs; a document becomes a complete

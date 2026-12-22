@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Indexed triangle meshes and the STL, Wavefront OBJ, PLY and OFF codecs over them.
 // Memory-only and bounded. Functions report failures as values; only std::bad_alloc can escape.

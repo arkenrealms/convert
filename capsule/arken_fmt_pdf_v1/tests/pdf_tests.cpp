@@ -1,5 +1,5 @@
 #include "arken_fmt_pdf_v1/pdf.hpp"
-#include "arken_fmt_pdf_v1/src/object.hpp" // the trailer of a rebuilt file
+#include "arken_fmt_pdf_v1/object.hpp" // the trailer of a rebuilt file
 #include <cstdio>
 #include <cstring>
 #include <fstream>

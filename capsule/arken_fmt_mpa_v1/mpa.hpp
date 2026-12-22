@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_audio_codecs_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // MPEG-1 and MPEG-2 (low sampling frequency) Audio Layer I and Layer II elementary streams
 // (.mp1, .mp2, .mpa) to 16-bit PCM. Decode only: there is no encoder. Memory-only, bounded.

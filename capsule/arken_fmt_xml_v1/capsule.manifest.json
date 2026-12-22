@@ -3,7 +3,9 @@
   "name": "Arken Format: generic XML",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only XML 1.0 reader and deterministic writer, a documented reversible mapping between XML and the ordered data model, and a direct pretty-print/minify transcoder, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [],
   "test_dependencies": [],
   "external_dependencies": []
