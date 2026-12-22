@@ -56,7 +56,8 @@ holds objects: `[users.0]`); deeper levels are flattened. Values are quoted only
 tab-indented lines when that reads back exactly, else as `"...\n..."` (`indented_lines=false`: always).
 Keys that hold `=`, `:` or start like a comment or header are double-quoted (`quoted_names`):
 configparser does not read those. `quote_all`, `compact`. A section name that is empty, has a
-control character or would close early is `unsupported_name`.
+control character or would close early is `unsupported_name`. A first key that starts with U+FEFF is quoted
+(escaped in properties), so it is not read back as a byte order mark.
 
 ## Java properties
 

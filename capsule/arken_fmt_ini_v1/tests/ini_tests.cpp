@@ -316,6 +316,50 @@ struct Random {
     }
 };
 // Arbitrary text survives writing and reading, in every quoting mode.
+// A name starting with U+FEFF at the start of the file must not turn into a byte order mark.
+void LeadingMark() {
+    const auto root = Object({{"\xEF\xBB\xBFk", Value::Text("v")}, {"\xEF\xBB\xBFl", Value::Text("w")}});
+    for (const auto format : {Format::ini, Format::properties, Format::env})
+        for (const bool option : {false, true}) {
+            ini::WriteOptions options;
+            options.ascii = option;
+            options.exported = option;
+            const auto written = Encode(format, root, options);
+            Check(bool(written), "a name starting with U+FEFF was refused");
+            Reads(Decode(format, written.text), Json(root));
+        }
+    ini::WriteOptions bare;
+    bare.nulls = ini::Nulls::bare;
+    const auto null = Object({{"\xEF\xBB\xBFk", Value::Null()}});
+    Reads(Decode(Format::ini, Encode(Format::ini, null, bare).text), Json(null));
+}
+// 30000 empty elements under a 4 MiB name: 120 GB of copies when each element copies the name.
+void LongArrayName() {
+    auto items = Value::Array();
+    items.array.resize(30000, Value::Array());
+    items.array[0] = Value::Object();
+    const std::string name(4u << 20, 'n');
+    auto root = Value::Object();
+    root.object.push_back({name, std::move(items)});
+    const auto result = Encode(Format::ini, root);
+    Check(bool(result) && result.text == "[" + name + ".0]\n", "a long array name was written wrongly");
+    Check(Entry(result.report, "empty_containers_dropped") == "29999", "empty array elements were not counted");
+}
+// Sections, keys and nested arrays of one top-level array keep their own names.
+void MixedRootArray() {
+    const auto inner = Array({Object({{"b", Value::Text("2")}}), Value::Text("3")});
+    Writes(Encode(Format::ini, Object({{"r", Array({Object({{"a", Value::Text("1")}}), inner, Value::Text("4")})}})),
+           "r.1.1 = 3\nr.2 = 4\n\n[r.0]\na = 1\n\n[r.1.0]\nb = 2\n");
+}
+void BracketReplacement() {
+    ini::IniReadOptions options;
+    options.bracketArrays = true;
+    options.duplicates = ini::Duplicates::last;
+    const auto result = ini::DecodeIni(Raw("a[] = 1\na[] = 2\na = 3\n"), options);
+    Reads(result, R"({"a":"3"})");
+    Check(Entry(result.report, "duplicate_values_dropped") == "2", "replaced array items were not all counted");
+}
+
 void RoundTrips() {
     Random random{2463534242u};
     const std::string_view pieces[] = {"a", "B7", " ", "\t", "\n", "\r", "\f", "\v", "\"", "'", "\\", "\\n", ";", "#", "=", ":", "[", "]", "!", "$", "${X}", "\xC3\xA9", "\xF0\x9F\x98\x80", "\x01", "\x7F", "export ", "%", "."};
@@ -544,6 +588,10 @@ int main(int argc, char** argv) {
         Properties();
         Env();
         Writers();
+        LeadingMark();
+        LongArrayName();
+        MixedRootArray();
+        BracketReplacement();
         RoundTrips();
         Damage();
         LimitsAtBoundaries();

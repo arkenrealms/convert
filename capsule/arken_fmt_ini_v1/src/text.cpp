@@ -167,7 +167,7 @@ void Builder::add(Value& object, Scope& scope, std::string name, Value value, bo
     }
     if (duplicates_ == Duplicates::error) throw Rejected{Error::duplicate_key, line};
     if (duplicates_ == Duplicates::last) {
-        ++replaced;
+        replaced += existing.kind == ValueKind::array ? existing.array.size() : 1; // key[] items go together
         existing = std::move(value);
         return;
     }
