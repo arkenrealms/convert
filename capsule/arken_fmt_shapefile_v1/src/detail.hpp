@@ -64,9 +64,12 @@ struct GeometryStats {
     std::uint64_t ringsClosed = 0, degenerateRings = 0;        // rings with a repeated first point, rings below four positions
     std::uint64_t holes = 0, orphanHoles = 0;                  // interior rings; those outside every outer ring
     std::uint64_t withoutOuterRing = 0;                        // polygons whose rings all wind counterclockwise
+    std::uint64_t reversedWinding = 0;                         // polygons stored with every ring wound the wrong way
     std::uint64_t ringsReversed = 0;                           // by Winding::rfc7946
     std::uint64_t paddedRecords = 0, otherTypes = 0;           // records with unused bytes, records not of the file's type
-    std::uint64_t trailingBytes = 0;                           // after the declared end of the main file
+    std::uint64_t trailingBytes = 0;                           // after the last record of the main file
+    std::uint64_t gapBytes = 0, misnumbered = 0;               // stale bytes between records; records numbered out of order
+    std::uint64_t strayPoints = 0;                             // points of a line or polygon that belong to no part, dropped
     bool hasZ = false;
 };
 struct RecordSpan {
@@ -92,7 +95,7 @@ struct CodePage {
     std::string name;
 };
 [[nodiscard]] bool ValidUtf8(std::string_view) noexcept;
-// .cpg contents; empty name when it names nothing recognisable.
+// .cpg contents; empty name when they are not the name of a code page.
 [[nodiscard]] CodePage CodePageFromCpg(std::string_view);
 // dBASE language driver id; empty name for 0 and unknown ids.
 [[nodiscard]] CodePage CodePageFromDriver(std::uint8_t);

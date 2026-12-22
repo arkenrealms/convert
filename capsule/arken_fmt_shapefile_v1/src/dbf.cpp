@@ -77,10 +77,10 @@ bool ValidDate(std::string_view text) {
 Dbf::Dbf(Bytes bytes, const std::optional<CodePage>& cpg, Encoding chosen) : bytes_(bytes) {
     if (bytes.size() < 33) Fail("truncated", "The attribute table (.dbf) ends inside its header.");
     const auto version = U8(bytes, 0);
-    switch (version) {
-    case 0x03: case 0x83: case 0x8b: case 0x43: case 0x63: case 0xcb: case 0xf5: case 0x30: case 0x31: case 0x32: break;
-    default: Fail("unsupported_dbf_version", "The attribute table (.dbf) is not in the dBASE III or IV layout.");
-    }
+    // The low three bits: 3 for dBASE III to IV and FoxBASE, 5 for dBASE V; dBASE II (2) and
+    // dBASE 7 (4) lay their headers out differently. 0x30 to 0x32 are Visual FoxPro.
+    if ((version & 7) != 3 && (version & 7) != 5 && !(version >= 0x30 && version <= 0x32))
+        Fail("unsupported_dbf_version", "The attribute table (.dbf) is not in the dBASE III or IV layout.");
     rows_ = Le32(bytes, 4);
     first_ = Le16(bytes, 8);
     recordLength_ = Le16(bytes, 10);
@@ -91,8 +91,8 @@ Dbf::Dbf(Bytes bytes, const std::optional<CodePage>& cpg, Encoding chosen) : byt
     std::uint64_t plain = 1, extended = 1;
     for (std::uint64_t at = 32; at + 1 <= first_ && U8(bytes, at) != 0x0d; at += 32) {
         if (at + 32 > first_) {
-            // Zero padding instead of a terminator is harmless, anything else is a damaged descriptor.
-            for (auto rest = at; rest < first_; ++rest)
+            // Another byte in the terminator's place, or zero padding, is harmless.
+            for (auto rest = at; rest < first_ && first_ - at > 1; ++rest)
                 if (U8(bytes, rest) != 0) Fail("invalid_dbf_header", "The attribute table (.dbf) field list is damaged.");
             break;
         }

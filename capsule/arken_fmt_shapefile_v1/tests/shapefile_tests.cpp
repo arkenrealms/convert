@@ -38,6 +38,7 @@ void Quote(std::string& out, std::string_view text) {
     }
     out += '"';
 }
+bool markReals = false; // write whole real numbers as 2.0, so that the oracle can compare types
 void Json(std::string& out, const models::Value& value) {
     using K = models::ValueKind;
     char buffer[40];
@@ -46,7 +47,9 @@ void Json(std::string& out, const models::Value& value) {
     case K::boolean: out += value.boolean ? "true" : "false"; break;
     case K::integer: out += std::to_string(value.integer); break;
     case K::unsignedInteger: out += std::to_string(value.unsignedInteger); break;
-    case K::real: out.append(buffer, std::to_chars(buffer, buffer + sizeof buffer, value.real).ptr); break;
+    case K::real: out.append(buffer, std::to_chars(buffer, buffer + sizeof buffer, value.real).ptr);
+        if (markReals && std::trunc(value.real) == value.real && std::string_view(buffer, 40).substr(0, static_cast<std::size_t>(std::to_chars(buffer, buffer + sizeof buffer, value.real).ptr - buffer)).find('e') == std::string_view::npos) out += ".0";
+        break;
     case K::text: case K::timestamp: Quote(out, value.text); break;
     case K::bytes: throw std::runtime_error("unexpected bytes value");
     case K::array:
@@ -280,6 +283,30 @@ void Shapes() {
     const auto noHeight = Shp(11, {Out{}.le32(11).real(1).real(2).real(nan).bytes, Out{}.le32(11).real(1).real(2).real(3).bytes});
     Equal(Geometry(noHeight), R"({"type":"Point","coordinates":[1,2]} {"type":"Point","coordinates":[1,2,3]})", "NaN height");
     Check(Reported(shapefile::DecodeShp(noHeight).report, "z_dropped_not_finite") == "1", "NaN height count");
+    // Points without a part belong to nothing.
+    auto stray = Shp(5, {Multi(5, {outer})});
+    SetLe32(stray, 108 + 36, 0);
+    Equal(Geometry(stray), R"({"type":"Polygon","coordinates":[]})", "points without a part");
+    Check(Reported(shapefile::DecodeShp(stray).report, "points_outside_parts_dropped") == "5", "stray point count");
+    // Stale bytes between records, even whole stale records, are skipped to the next number.
+    const auto three = Shp(1, {Point(1, 2), Point(3, 4), Point(5, 6)});
+    for (const auto& stale : {File(6, std::byte{0}), File(200, std::byte{0x40}), File(three.begin() + 100, three.begin() + 128)}) {
+        Out gapped;
+        gapped.add(File(three.begin(), three.begin() + 128)).add(stale).add(File(three.begin() + 128, three.end()));
+        SetBe32(gapped.bytes, 24, static_cast<std::uint32_t>(gapped.bytes.size() / 2));
+        Equal(Geometry(gapped.bytes), R"({"type":"Point","coordinates":[1,2]} {"type":"Point","coordinates":[3,4]} {"type":"Point","coordinates":[5,6]})", "stale bytes");
+        Check(Reported(shapefile::DecodeShp(gapped.bytes).report, "unused_bytes_between_records") == std::to_string(stale.size()), "stale byte count");
+    }
+    Out tail;
+    tail.add(three).pad(500);
+    SetBe32(tail.bytes, 24, static_cast<std::uint32_t>(tail.bytes.size() / 2));
+    Check(Reported(shapefile::DecodeShp(tail.bytes).report, "features") == "3" && Reported(shapefile::DecodeShp(tail.bytes).report, "unused_bytes_between_records") == "500", "zeros after the records");
+    tail.bytes[tail.bytes.size() - 1] = std::byte{1};
+    Equal(Geometry(tail.bytes), "error:invalid_record", "damaged record header");
+    auto numbers = three;
+    SetBe32(numbers, 128, 9);
+    Equal(Geometry(numbers), R"({"type":"Point","coordinates":[1,2]} {"type":"Point","coordinates":[3,4]} {"type":"Point","coordinates":[5,6]})", "record numbers out of order");
+    Check(Reported(shapefile::DecodeShp(numbers).report, "records_numbered_out_of_order") == "2", "misnumbered count");
     // Tolerated and counted: unclosed rings, empty parts, unused record bytes, mixed types, bytes after the end.
     auto open = outer;
     open.pop_back();
@@ -336,6 +363,9 @@ void Assembly() {
     Equal(Rings({O(1, 0, 0), H(1, 50, 0)}, &orphans), "(0)(1)", "hole outside its only outer ring");
     Check(orphans == "1", "orphan count");
     Equal(Rings({H(1, 0, 0), H(1, 20, 0)}), "(0)(1)", "counterclockwise only");
+    // Every ring wound the wrong way: the counterclockwise square holds the clockwise one.
+    Equal(Rings({O(0.2, 3, 3), H(1, 0, 0), H(1, 20, 0)}, &orphans), "(10)(2)", "reversed winding");
+    Check(orphans.empty(), "reversed winding left orphans");
     // Orientation of a small ring far from the origin, where the plain shoelace sum cancels.
     Equal(Rings({O(1e-3, 5e8, 5e8), O(1e-3, 6e8, 5e8), H(1e-4, 5e8 + 0.003, 5e8 + 0.003)}), "(02)(1)", "far from the origin");
 
@@ -396,7 +426,7 @@ void ShpRejections() {
     Equal(CodeOf(bad), "truncated", "huge record");
     for (const std::uint32_t parts : {0u, 0xffffffffu, 0x40000000u}) {
         bad = good; SetLe32(bad, 108 + 36, parts);
-        Equal(CodeOf(bad), parts ? "invalid_record" : "invalid_part_index", "part count");
+        Equal(CodeOf(bad), parts ? "invalid_record" : "ok", "part count");
     }
     bad = good; SetLe32(bad, 108 + 40, 0xffffffffu);
     Equal(CodeOf(bad), "invalid_record", "point count");
@@ -492,6 +522,7 @@ void Attributes() {
         {"", 0, "\xc3\xa9  ", "\xc3\xa9", "utf-8", "assumed"},
         {"", 0, "\xe9   ", "\xc3\xa9", "windows-1252", "assumed"},
         {"", 0, "caf\xe9", "caf\xc3\xa9", "windows-1252", "assumed"},
+        {"<!DOCTYPE html>\n<html><body>Not found</body></html>", 0x57, "\xe9   ", "\xc3\xa9", "windows-1252", "language_driver"},
         {"", 0x4d, "abcd", "abcd", "cp936", "language_driver"},
     };
     for (const auto& c : cases) {
@@ -533,12 +564,15 @@ void Attributes() {
     };
     for (std::size_t cut = 0; cut + 1 < table.size(); ++cut) Check(code(File(table.begin(), table.begin() + std::ptrdiff_t(cut))) != "ok", "truncated table accepted");
     Equal(code(File(table.begin(), table.end() - 1)), "ok", "missing end marker");
-    for (const unsigned version : {0u, 2u, 4u, 0x8cu, 0xfbu}) {
+    for (const unsigned version : {0u, 1u, 2u, 4u, 0x8cu, 0xffu}) {
         auto bad = table;
         bad[0] = std::byte(version);
         Equal(code(bad), "unsupported_dbf_version", "table version");
     }
-    auto bad = table; SetLe32(bad, 4, 0xffffffffu);
+    auto bad = table;
+    bad[32 + 64] = std::byte{0x0a}; // the terminator after a line-ending conversion
+    Equal(code(bad), "ok", "other terminator");
+    bad = table; SetLe32(bad, 4, 0xffffffffu);
     Equal(code(bad), "truncated", "row count");
     bad = table; bad[10] = std::byte{0};
     Equal(code(bad), "invalid_dbf_header", "record length");
@@ -757,6 +791,7 @@ void Adversarial() {
     shapefile::Limits limits;
     limits.maximumNodes = 10'000'000;
     limits.maximumModelBytes = 1ull << 31;
+    limits.maximumAssemblySteps = 200'000'000; // a fifth of the default, for sanitizer builds
     const auto started = std::chrono::steady_clock::now();
     const auto decoded = shapefile::DecodeShp(file, {}, limits);
     const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
@@ -823,6 +858,7 @@ void Registry() {
 }
 
 int Dump(int argc, char** argv) {
+    markReals = true;
     std::ifstream in(argv[3], std::ios::binary);
     std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     const auto bytes = std::as_bytes(std::span(data));

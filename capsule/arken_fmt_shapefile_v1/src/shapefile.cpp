@@ -166,12 +166,16 @@ void Assemble(DecodeResult& result, Bytes shp, const MainFile& file, const Dbf* 
     Count(report, "holes", geometry.holes);
     Count(report, "holes_outside_outer_rings", geometry.orphanHoles);
     Count(report, "polygons_without_outer_ring", geometry.withoutOuterRing);
+    Count(report, "polygons_wound_backwards", geometry.reversedWinding);
     Count(report, "rings_closed", geometry.ringsClosed);
     Count(report, "degenerate_rings", geometry.degenerateRings);
     Count(report, "rings_reversed", geometry.ringsReversed);
     Count(report, "records_of_other_type", geometry.otherTypes);
     Count(report, "records_with_unused_bytes", geometry.paddedRecords);
     Count(report, "trailing_bytes_ignored", geometry.trailingBytes);
+    Count(report, "unused_bytes_between_records", geometry.gapBytes);
+    Count(report, "records_numbered_out_of_order", geometry.misnumbered);
+    Count(report, "points_outside_parts_dropped", geometry.strayPoints);
     Count(report, "records_outside_index", file.recordsOutsideIndex);
     if (!file.indexProblem.empty()) report.push_back({"index_ignored", std::string(file.indexProblem)});
     if (!table) return;
@@ -243,7 +247,9 @@ DecodeResult DecodeZip(std::span<const std::byte> source, const Options& options
         GeometryStats geometry;
         const auto file = OpenMainFile(*shp, shx ? std::optional<Bytes>(*shx) : std::nullopt, budget, geometry);
         std::optional<Dbf> table;
-        if (dbf) table.emplace(*dbf, cpg ? std::optional(CodePageFromCpg(Text(*cpg))) : std::nullopt, options.encoding);
+        const auto page = cpg ? std::optional(CodePageFromCpg(Text(*cpg))) : std::nullopt;
+        if (page && page->name.empty()) result.report.push_back({"cpg_ignored", "true"});
+        if (dbf) table.emplace(*dbf, page, options.encoding);
         Assemble(result, *shp, file, table ? &*table : nullptr, options, budget, geometry);
         if (!shx) result.report.push_back({"index_missing", "true"});
         if (!dbf) {

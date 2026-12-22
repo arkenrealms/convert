@@ -188,31 +188,28 @@ Value Polygon(const Points& points, std::vector<Ring>& rings, Winding winding, B
         if (ring.count + (ring.close ? 1 : 0) < 4) ++stats.degenerateRings;
         (ring.area2 < 0 ? outers : holes).push_back(r);
     }
-    stats.holes += holes.size();
-    // Each polygon: its outer ring, then its holes in file order.
-    std::vector<std::vector<std::size_t>> polygons;
-    if (outers.empty()) {
-        // Every ring winds counterclockwise: read them as separate outer rings.
-        stats.holes -= holes.size();
-        ++stats.withoutOuterRing;
-        for (const auto r : holes) polygons.push_back({r});
-    } else {
-        for (const auto r : outers) polygons.push_back({r});
-        std::vector<std::unique_ptr<RingIndex>> index(outers.size());
+    // Each polygon: its outer ring, then its holes in file order. Returns the holes that no
+    // outer ring contains.
+    using Members = std::vector<std::vector<std::size_t>>;
+    const auto assign = [&](const std::vector<std::size_t>& shells, const std::vector<std::size_t>& inner, Members& polygons) {
+        for (const auto r : shells) polygons.push_back({r});
+        const auto size = [&](std::size_t o) {
+            const double area = std::fabs(rings[shells[o]].area2);
+            return std::isnan(area) ? std::numeric_limits<double>::infinity() : area;
+        };
+        std::vector<std::unique_ptr<RingIndex>> index(shells.size());
         std::vector<std::size_t> candidates, orphans;
-        for (const auto h : holes) {
-            budget.steps(outers.size());
+        for (const auto h : inner) {
+            budget.steps(shells.size());
             candidates.clear();
-            for (std::size_t o = 0; o < outers.size(); ++o)
-                if (rings[outers[o]].box.holds(rings[h].box)) candidates.push_back(o);
+            for (std::size_t o = 0; o < shells.size(); ++o)
+                if (rings[shells[o]].box.holds(rings[h].box)) candidates.push_back(o);
             // The smallest containing outer ring is the hole's own (islands inside holes nest).
             budget.steps(candidates.size() * 8);
-            std::stable_sort(candidates.begin(), candidates.end(), [&](std::size_t a, std::size_t b) {
-                return rings[outers[a]].area2 > rings[outers[b]].area2; // both negative
-            });
+            std::stable_sort(candidates.begin(), candidates.end(), [&](std::size_t x, std::size_t y) { return size(x) < size(y); });
             bool placed = false;
             for (const auto o : candidates) {
-                if (!index[o]) index[o] = std::make_unique<RingIndex>(points, rings[outers[o]], budget);
+                if (!index[o]) index[o] = std::make_unique<RingIndex>(points, rings[shells[o]], budget);
                 if (!Contains(*index[o], points, rings[h], budget)) continue;
                 polygons[o].push_back(h);
                 placed = true;
@@ -220,9 +217,29 @@ Value Polygon(const Points& points, std::vector<Ring>& rings, Winding winding, B
             }
             if (!placed) orphans.push_back(h);
         }
+        return orphans;
+    };
+    Members polygons;
+    if (outers.empty()) {
+        // Every ring winds counterclockwise: read them as separate outer rings.
+        ++stats.withoutOuterRing;
+        for (const auto r : holes) polygons.push_back({r});
+    } else {
+        auto orphans = assign(outers, holes, polygons);
+        // Some writers wind every ring the other way round. That reading applies when no hole
+        // has an outer ring but every "outer" ring lies in a "hole".
+        if (!holes.empty() && orphans.size() == holes.size()) {
+            Members swapped;
+            if (assign(holes, outers, swapped).empty()) {
+                polygons = std::move(swapped);
+                orphans.clear();
+                holes.swap(outers);
+                ++stats.reversedWinding;
+            }
+        }
         for (const auto h : orphans) polygons.push_back({h});
         stats.orphanHoles += orphans.size();
-        stats.holes -= orphans.size();
+        stats.holes += holes.size() - orphans.size();
     }
     const auto build = [&](const std::vector<std::size_t>& members) {
         budget.nodes(1);
@@ -254,18 +271,41 @@ Value Polygon(const Points& points, std::vector<Ring>& rings, Winding winding, B
     return TypeAndCoordinates("MultiPolygon", std::move(all));
 }
 
-// Records one after another, as the main file stores them.
-std::vector<RecordSpan> Scan(Bytes shp, std::uint64_t end, const Budget& budget) {
+// Records one after another, as the main file stores them. Software that edits a shapefile in
+// place leaves stale bytes between records, which only the index can tell apart; without one,
+// the next record is found by its number, its shape type and a length that fits, as other
+// stream readers do. No record can be lost that way: the number looked for is the next one.
+std::vector<RecordSpan> Scan(Bytes shp, std::uint64_t end, std::uint32_t fileType, const Budget& budget, GeometryStats& stats) {
     std::vector<RecordSpan> records;
-    for (std::uint64_t at = headerBytes; at < end;) {
-        if (end - at < 12) Fail("truncated", "The shapefile ends inside a record header.");
-        const std::uint64_t length = std::uint64_t(Be32(shp, at + 4)) * 2;
-        if (length < 4) Fail("invalid_record", "A shapefile record is too short to hold a shape type.");
-        if (length > end - at - 8) Fail("truncated", "A shapefile record runs past the end of the file.");
+    bool numbered = true; // record numbers ascend by one so far
+    std::uint32_t expected = end - headerBytes >= 12 ? Be32(shp, headerBytes) : 0;
+    const auto length = [&](std::uint64_t at) { return std::uint64_t(Be32(shp, at + 4)) * 2; };
+    const auto fits = [&](std::uint64_t at) { return length(at) >= 4 && length(at) <= end - at - 8; };
+    std::uint64_t at = headerBytes;
+    for (; end - at >= 12; ++expected) {
+        if (!fits(at) || (numbered && Be32(shp, at) != expected)) {
+            auto next = at + 2;
+            if (!numbered || records.empty()) next = end;
+            for (; next < end && end - next >= 12; next += 2) {
+                if (Be32(shp, next) != expected || !fits(next)) continue;
+                if (const auto type = Le32(shp, next + 8); type == fileType || type == 0) break;
+            }
+            if (next < end && end - next >= 12) {
+                stats.gapBytes += next - at;
+                at = next;
+            } else if (std::all_of(shp.begin() + static_cast<std::ptrdiff_t>(at), shp.begin() + static_cast<std::ptrdiff_t>(end), [](std::byte b) { return b == std::byte{0}; })) {
+                stats.gapBytes += end - at; // zeros to the end hold no record
+                return records;
+            } else if (fits(at)) numbered = false; // searched once, never again
+            else if (length(at) < 4) Fail("invalid_record", "A shapefile record is too short to hold a shape type.");
+            else Fail("truncated", "A shapefile record runs past the end of the file.");
+        }
+        if (!numbered) ++stats.misnumbered;
         if (records.size() >= budget.remainingNodes() / 4) Fail("item_limit", "The shapefile holds more records than this conversion admits.");
-        records.push_back({at + 8, length});
-        at += 8 + length;
+        records.push_back({at + 8, length(at)});
+        at += 8 + length(at);
     }
+    stats.trailingBytes += end - at; // too short for any record
     return records;
 }
 // Record positions from the index file, or the reason it cannot be used.
@@ -333,6 +373,9 @@ MainFile OpenMainFile(Bytes shp, std::optional<Bytes> shx, const Budget& budget,
         if (file.indexProblem.empty()) {
             file.usedIndex = true;
             // The index is authoritative; say when the main file holds more than it lists.
+            std::uint64_t used = headerBytes;
+            for (const auto& record : file.records) used += record.length ? record.length + 8 : 0;
+            if (used < declared) stats.gapBytes = declared - used;
             std::uint64_t scanned = 0, listed = 0;
             for (std::uint64_t at = headerBytes; declared - at >= 12; ++scanned) {
                 const std::uint64_t length = std::uint64_t(Be32(shp, at + 4)) * 2;
@@ -346,7 +389,7 @@ MainFile OpenMainFile(Bytes shp, std::optional<Bytes> shx, const Budget& budget,
         }
         file.records.clear();
     }
-    file.records = Scan(shp, declared, budget);
+    file.records = Scan(shp, declared, file.shapeType, budget, stats);
     return file;
 }
 
@@ -405,7 +448,10 @@ Value ReadGeometry(Bytes shp, const RecordSpan& record, std::uint32_t fileType, 
             for (std::uint64_t i = 0; i < count; ++i) measure(LeDouble(content, used + 16 + 8 * i));
             used += 16 + 8 * count;
         }
-        if (hasParts && parts == 0 && count != 0) Fail("invalid_part_index", "A shapefile record has points that belong to no part.");
+        if (hasParts && parts == 0 && count != 0) { // an empty shape in the eyes of other readers
+            stats.strayPoints += count;
+            count = 0;
+        }
     }
     if (content.size() > used) ++stats.paddedRecords;
 
