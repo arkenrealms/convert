@@ -1180,3 +1180,108 @@ not edit:
    mapping test in `capsule/arken_file_conversion_v1/tests/media_tests.cpp`.
 6. **README.** List the eight tools with this profile, the limitations above,
    and the 32 MiB source / 16 MiB member / 32 MiB output limits they inherit.
+
+## Document kit (`kit.hpp`, namespace `arken::document::v1::kit`)
+
+Public access to this capsule's package machinery for format capsules that read
+or write ZIP/XML containers (OOXML, OpenDocument, EPUB), plus a deterministic
+ZIP writer. Sources: `src/kit.cpp`, `src/kit_deflate.cpp`. The readers are thin
+wrappers over `src/zip.cpp` and `src/xml.cpp`; those files are unchanged.
+
+A capsule that uses it links `arken_document_extraction_v1`, names that capsule
+in `private_dependencies` and includes `arken_document_extraction_v1/kit.hpp`.
+
+```cpp
+namespace kit=arken::document::v1::kit;
+
+// Read.
+kit::ZipReader zip;                                  // Borrows `source`.
+if(auto e=zip.Open(source,kit::ZipLimitsFor(limits.maximumSourceBytes,limits.maximumModelBytes));e!=Error::none)
+    return registry::DecodeFailure(std::string(ErrorCode(e)),std::string(kit::Describe(e)));
+const auto* part=zip.Find("content.xml");            // Null when absent.
+auto text=zip.ReadText(*part);                       // Size and CRC-32 verified.
+kit::XmlTree tree;                                   // Owns its text.
+auto e=tree.Parse(text.text,xmlLimits);
+for(auto p:tree.Root().Child("body",officeNs).Children("p",textNs))use(p.DeepText());
+
+// Write. The first failure is sticky, so checking Finish is enough.
+kit::ZipWriter out;
+out.AddMimetype("application/epub+zip");             // First, stored, at byte 38.
+std::string xml="<t a=\"";
+replaced+=kit::AppendXmlAttribute(xml,value);xml+="\">";
+replaced+=kit::AppendXmlText(xml,body);xml+="</t>";  // Report `replaced`.
+out.Add("content.xml",xml);
+auto archive=out.Finish();                           // {error, bytes}
+```
+
+| area | API |
+| --- | --- |
+| checksums, deflate | `Crc32` (running), `Inflate(input, maximumOutput, admitTrailing)` with `consumed`, `Deflate(input, maximumOutput)`; raw RFC 1951, no zlib/gzip framing |
+| ZIP reading | `ZipReader::Open`, `Members`, `Find` (exact), `FindIgnoringCase` (OPC), `Read`, `ReadText`; `ZipLimitsFor` |
+| ZIP writing | `ZipWriter::Add`, `AddDirectory`, `AddMimetype`, `Status`, `Finish`; `ZipStorage::stored` per member; `ZipWriteOptions` |
+| XML reading | `XmlTree::Parse`, `Root`; `XmlElement` handles: name, namespace, attributes, nodes, `Child`, `Children`, `Text`, `DeepText`, `Parent` |
+| XML writing | strict `EscapeXmlText`/`EscapeXmlAttribute`; replacing and counting `AppendXmlText`/`AppendXmlAttribute` |
+| failures | `Error` values; `ErrorCode` identifiers; `kit::Describe` gives format-neutral sentences |
+
+### Profile
+
+- **ZIP reading**: as for DOCX. Stored and deflate members, data descriptors
+  and extra fields are read. ZIP64 (including a ZIP64 extra field on a small
+  archive), spanning, encryption, other methods, prefixed or trailing data,
+  unsafe names, non-UTF-8 names, overlaps and case-insensitive duplicates are
+  typed failures. Every `Read` charges the total expansion budget again.
+  A deflate member that declares more than 1032 times its compressed size is
+  `zip_corrupt_data`, refused before that size is allocated. Info-ZIP Unicode
+  Path extra fields (0x7075) are ignored: the header name is the member name.
+- **ZIP writing**: members in call order, stored or deflate, timestamp
+  1980-01-01 00:00:00, no extra fields, comments or data descriptors, UTF-8 name
+  flag (bit 11) exactly for non-ASCII names, made-by 2.0/FAT. Names the reader
+  rejects are rejected. Limits: 65535 entries (`zip_entry_limit`), members below
+  4 GiB (`zip_size_limit`), the archive below 4 GiB and `maximumOutputBytes`
+  (64 MiB default, `output_limit`). An archive of exactly 65535 entries is valid
+  without ZIP64 but this reader refuses it, because 65535 is also the ZIP64
+  marker. Members above 512 MiB are stored, not deflated.
+- **Deflate** uses `stb_image_write`'s zlib compressor (pinned
+  `stb-image-2.30-v1`, public domain/MIT), stripped of its zlib header and
+  Adler-32: one fixed-Huffman block, 32 KiB window. On 1.7 MB of OOXML parts it
+  gave 137 KB (`gzip -1` 151 KB, `gzip -6` 98 KB). stb writes no block for empty
+  input, so the empty stream is produced here. stb does not check allocations;
+  its blocks are owned by a scope that frees them when an allocation throws.
+  That scope is reached through a thread-local pointer set only during a call.
+- **Inflate** uses a private `stb_image` inflater with a fixed buffer, retried
+  with four times the room only when the output really ran out. Bounds above
+  `maximumInflateBytes` (2^31 - 65537) act as that value.
+- **XML**: UTF-8 only, no DOCTYPE, predefined entities only. XHTML files that
+  carry a DOCTYPE need the preparation `src/epub.cpp` applies. Prefixes are
+  resolved and not kept, so a QName inside an attribute value cannot be resolved
+  through the tree. Prefix lookup is linear in the declarations in scope, so a
+  hostile part can cost up to `maximumDepth` x `maximumAttributes` comparisons
+  per element; lower those limits where a format allows it.
+
+### Verification
+
+`DocumentKit.*` in `tests/` covers exact header bytes, a pinned archive digest,
+round trips at block and window edges, every limit at its boundary, truncation
+at every prefix (archives and XML; about 1500 cuts for deflate), and a seeded
+mutation sweep (6000 rounds each for ZIP, deflate and XML).
+`DocumentKit.Oracle` (`tests/kit_oracle.py`) checks against other software:
+
+- writer output passes `zipfile.testzip`, `unzip -t`, `7z t` and `zip -T`;
+- archives by Python zipfile (stored, levels 1/6/9, streamed with data
+  descriptors), Info-ZIP (`-0 -1 -9`) and 7z (`-mx0 -mx1 -mx9`) read back equal;
+- zlib expands every `Deflate` stream; `Inflate` expands zlib streams for four
+  levels and four strategies.
+
+The same script takes a corpus. Shallow clones of python-docx, python-pptx,
+w3c/epubcheck and pandoc (docx, pptx, xlsx, odt, epub, zip; not committed) gave
+489 archives and 10323 members. 485 archives were read with every member equal
+to zipfile's, rewritten, accepted by all four tools and read back equal; 9634 XML
+trees equalled expat's and 68 XML parts were refused for a DOCTYPE. The four
+refused archives are epubcheck's deliberate error cases (two duplicate names,
+two non-UTF-8 names). Rewritten archives total 16.6 MB against 16.5 MB.
+
+The unit groups and the oracle script also pass under AddressSanitizer and
+UBSan, with 60000 mutation rounds. A one-off check that failed the n-th
+allocation inside stb (572 positions) gave `allocation_failed` or a complete
+stream each time, without leaks. Not covered by a test: the 4 GiB archive bound,
+which needs 4 GiB of data; `maximumOutputBytes` uses the same check.

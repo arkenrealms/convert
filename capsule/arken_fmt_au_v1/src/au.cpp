@@ -1,4 +1,5 @@
 #include "arken_fmt_au_v1/au.hpp"
+#include "arken_fmt_pcm_v1/samples.hpp" // header-only G.711 and float policy
 #include <limits>
 #include <new>
 
@@ -25,13 +26,18 @@ DecodeResult Decode(Bytes source, const Limits& limits) noexcept {
         const std::uint32_t rate = Be32(source, 16), channels = Be32(source, 20);
         if (offset < 24 || offset > source.size()) return Fail(offset < 24 ? Error::invalid_header : Error::truncated);
         if (offset - 24 > limits.maximumAnnotationBytes) return Fail(Error::invalid_header);
-        if (encoding < 2 || encoding > 5) return Fail(Error::unsupported_encoding);
+        const bool mulaw = encoding == 1, alaw = encoding == 27, real = encoding == 6 || encoding == 7;
+        if (!mulaw && !alaw && (encoding < 2 || encoding > 7)) return Fail(Error::unsupported_encoding);
+        if (limits.floatBitDepth != 16 && limits.floatBitDepth != 24 && limits.floatBitDepth != 32) return Fail(Error::invalid_option);
         if (channels == 0 || channels > limits.maximumChannels) return Fail(Error::channel_limit);
         if (rate == 0) return Fail(Error::sample_rate_limit);
-        const std::uint32_t width = encoding - 1; // bytes per sample
-        std::uint64_t dataBytes = source.size() - offset;
+        const std::uint32_t width = mulaw || alaw ? 1 : real ? (encoding == 6 ? 4 : 8) : encoding - 1; // bytes per sample
+        std::uint64_t dataBytes = source.size() - offset, trailing = 0;
         if (declared != 0xffffffffu) {
             if (declared > dataBytes) return Fail(Error::truncated);
+            // A recorder that never patched its header: an empty success would lose the audio.
+            if (declared == 0 && dataBytes != 0) return Fail(Error::unfinalized_header);
+            trailing = dataBytes - declared;
             dataBytes = declared;
         }
         const std::uint64_t frameBytes = std::uint64_t(width) * channels;
@@ -40,10 +46,29 @@ DecodeResult Decode(Bytes source, const Limits& limits) noexcept {
         if (frames * channels > limits.maximumTotalSamples) return Fail(Error::sample_limit);
         DecodeResult result;
         result.annotationBytes = static_cast<std::uint32_t>(offset - 24);
+        result.encoding = encoding; result.floatSource = real;
+        result.trailingBytes = trailing; result.unknownLength = declared == 0xffffffffu;
         auto& audio = result.audio;
-        audio.sampleRate = rate; audio.channels = channels; audio.bitsPerSample = width * 8; audio.frames = frames;
+        audio.sampleRate = rate; audio.channels = channels; audio.frames = frames;
+        audio.bitsPerSample = mulaw || alaw ? 16 : real ? limits.floatBitDepth : width * 8;
         audio.samples.resize(static_cast<std::size_t>(frames * channels));
         std::size_t at = static_cast<std::size_t>(offset);
+        if (mulaw || alaw) {
+            for (auto& sample : audio.samples) {
+                const auto code = std::to_integer<std::uint8_t>(source[at++]);
+                sample = mulaw ? pcm::MulawToLinear(code) : pcm::AlawToLinear(code);
+            }
+            return result;
+        }
+        if (real) {
+            pcm::FloatCounts counts;
+            for (auto& sample : audio.samples) {
+                sample = pcm::FloatToInteger(pcm::ReadFloat(source, at, width, true), limits.floatBitDepth, counts);
+                at += width;
+            }
+            result.clippedSamples = counts.clipped; result.nanSamples = counts.nan;
+            return result;
+        }
         for (auto& sample : audio.samples) {
             std::uint32_t value = 0;
             for (std::uint32_t i = 0; i < width; ++i) value = (value << 8) | std::to_integer<std::uint8_t>(source[at++]);
@@ -92,6 +117,7 @@ std::string_view ErrorCode(Error error) noexcept {
         case Error::channel_limit: return "channel_limit"; case Error::sample_rate_limit: return "sample_rate_limit";
         case Error::sample_limit: return "sample_limit"; case Error::unsupported_bit_depth: return "unsupported_bit_depth";
         case Error::invalid_audio: return "invalid_audio"; case Error::output_limit: return "output_limit";
+        case Error::invalid_option: return "invalid_options"; case Error::unfinalized_header: return "unfinalized_header";
     }
     return "unknown";
 }
@@ -102,13 +128,15 @@ std::string_view ErrorMessage(Error error) noexcept {
         case Error::truncated: return "The AU file is truncated.";
         case Error::wrong_magic: return "The file is not Sun/NeXT AU audio.";
         case Error::invalid_header: return "The AU header is inconsistent.";
-        case Error::unsupported_encoding: return "Only linear PCM AU audio (8, 16, 24 or 32-bit) is supported.";
+        case Error::unsupported_encoding: return "This AU encoding is not supported: only linear PCM, IEEE float, mu-law and A-law are.";
         case Error::channel_limit: return "The channel count is zero or above the limit.";
         case Error::sample_rate_limit: return "The sample rate is invalid.";
         case Error::sample_limit: return "The audio is longer than this conversion admits.";
         case Error::unsupported_bit_depth: return "AU output needs 8, 16, 24 or 32-bit audio.";
         case Error::invalid_audio: return "The audio samples are inconsistent with their declared format.";
         case Error::output_limit: return "The AU output is larger than this conversion admits.";
+        case Error::invalid_option: return "float_bit_depth must be 16, 24 or 32.";
+        case Error::unfinalized_header: return "The recording was never finalised: its data size is zero.";
     }
     return "AU conversion failed.";
 }

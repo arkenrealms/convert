@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_textenc_v1",
+  "name": "Arken Format: Text encodings",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only detection, decoding and encoding of Unicode, single-byte and CJK text encodings, registered as the txt to txt conversion.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

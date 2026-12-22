@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "wavpack-5.9.0-v1",
+  "packageId": "wavpack",
+  "upstreamVersion": "5.9.0",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "archive",
+    "urls": [
+      "https://github.com/dbry/WavPack/releases/download/5.9.0/wavpack-5.9.0.tar.xz"
+    ],
+    "sha256": "b5291bc4e6d69ebbd3da3800c5bf4a70f19bb92679b23e09b3b612c1e648d1ff",
+    "subdirectory": "wavpack-5.9.0",
+    "files": [
+      {
+        "path": "COPYING",
+        "sha256": "1703dd391c9b422910287add8483a27d9bead0b0b5ccd6d5017e995a7192b3e2"
+      },
+      {
+        "path": "AUTHORS",
+        "sha256": "37f2b9d7e6afd1578ab94cc205092f37b2e470c4929ada71a8e988cdd768905d"
+      },
+      {
+        "path": "include/wavpack.h",
+        "sha256": "3c61d65511e258c5dc120a6daaee626d6a1051f3254ca9b67ac654a8f6212a97"
+      },
+      {
+        "path": "src/decorr_tables.h",
+        "sha256": "70ece1cdaa2873763f88fb9d9d9671f37705afe2fa49af33af34648a7664e84a"
+      },
+      {
+        "path": "src/wavpack_local.h",
+        "sha256": "51e187bb5ddb91723808a37c570e661b258e99947dd986481163a27d8f12fd01"
+      },
+      {
+        "path": "src/wavpack_version.h",
+        "sha256": "bfc6435383f32d4ce39d28dd82f17e823e4df63d392b0e7c2b069b3ddfbd5874"
+      },
+      {
+        "path": "src/common_utils.c",
+        "sha256": "cebbeaddba2982100d4cbc8bba53fa623189dac90f7342196bff9e74c5631a38"
+      },
+      {
+        "path": "src/decorr_utils.c",
+        "sha256": "3dc93ee065ed9459dfc534614112dcf420c0aa59d222b743157128f4df166110"
+      },
+      {
+        "path": "src/entropy_utils.c",
+        "sha256": "3d750a714829230d09a09701943c40ac10d8d3a8e4145fe9ca353205a18320d1"
+      },
+      {
+        "path": "src/extra1.c",
+        "sha256": "37dc7b599f08a04e7c29488dadd825b95520dc689cf295df79ec1b2f43138fed"
+      },
+      {
+        "path": "src/extra2.c",
+        "sha256": "37ffa156128773736b2702e5ed3aaee65a362ce0cf1ad6ed0b9d422f32f75c2f"
+      },
+      {
+        "path": "src/open_utils.c",
+        "sha256": "d1d198ba6d0b6efd11745856dd8a988bf770bccf659ca6aaea557a110c6acaee"
+      },
+      {
+        "path": "src/pack.c",
+        "sha256": "4a3793bd93a23db67ac2e0407e7f86d30633470dc7962b1a8ef568b0369f536b"
+      },
+      {
+        "path": "src/pack_dns.c",
+        "sha256": "653bf024ef462136f9f4218728f24b36e0630bc08b9e551445e647952379518a"
+      },
+      {
+        "path": "src/pack_floats.c",
+        "sha256": "626cf1aef8fa7f4e1440400fc08336c834443b7d53f9cbb0c072a5c5747d12a9"
+      },
+      {
+        "path": "src/pack_utils.c",
+        "sha256": "b8540ef73bb39bed9a32e5065b4b4a985a236102293d6f43cd59df1b06bac987"
+      },
+      {
+        "path": "src/read_words.c",
+        "sha256": "f35764aebeb8f0a304b453b4a86b4193093551f629f9c5cc8dcb4f444ff6cc1b"
+      },
+      {
+        "path": "src/unpack.c",
+        "sha256": "bba495a5c33f432d8acd82a36a52d79d0d2ff7d05a1a5bc6e110ab7a92a9391c"
+      },
+      {
+        "path": "src/unpack_floats.c",
+        "sha256": "d4b7c9664d43bc284909835cf38e0a70c3a518f7eb10dc4f92e78d559505b3d1"
+      },
+      {
+        "path": "src/unpack_utils.c",
+        "sha256": "5e5487d7d97f33334f5b3e5ce719ce06dcec01ee9a08e08e3b7adacd2730190f"
+      },
+      {
+        "path": "src/write_words.c",
+        "sha256": "31423f8fbd9fea313172f35865235dd624f2f97f778925e25c6cefb457228b0c"
+      }
+    ],
+    "maxArchiveBytes": 2097152,
+    "maxEntries": 1024,
+    "maxExtractedBytes": 16777216,
+    "allowSafeSymlinks": false
+  },
+  "patches": [
+    {
+      "path": "patches/generated/wavpack-5.9.0/src/pack.c",
+      "sha256": "0b9ce71c4a7c78127c18872d499a71ce9fa7ff98e4ce73b96594c60749ad779c",
+      "replacementPath": "src/pack.c",
+      "expectedSourceSha256": "4a3793bd93a23db67ac2e0407e7f86d30633470dc7962b1a8ef568b0369f536b"
+    }
+  ],
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "BSD-3-Clause",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "COPYING",
+        "sha256": "1703dd391c9b422910287add8483a27d9bead0b0b5ccd6d5017e995a7192b3e2"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "codec",
+      "target": "arken::external_wavpack_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "include"
+      ],
+      "sources": [
+        "src/common_utils.c",
+        "src/decorr_utils.c",
+        "src/entropy_utils.c",
+        "src/extra1.c",
+        "src/extra2.c",
+        "src/open_utils.c",
+        "src/pack.c",
+        "src/pack_dns.c",
+        "src/pack_floats.c",
+        "src/pack_utils.c",
+        "src/read_words.c",
+        "src/unpack.c",
+        "src/unpack_floats.c",
+        "src/unpack_utils.c",
+        "src/write_words.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileDefinitions": [
+        "_DEFAULT_SOURCE=1",
+        "NO_TAGS=1"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off",
+        "-fwrapv",
+        "-fno-strict-aliasing"
+      ],
+      "linkLibraries": [
+        "$<$<NOT:$<PLATFORM_ID:Windows>>:m>"
+      ]
+    }
+  ],
+  "dependencies": []
+}

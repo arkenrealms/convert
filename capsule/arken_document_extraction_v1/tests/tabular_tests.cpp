@@ -700,7 +700,16 @@ void OdsTests() {
     ExpectError(ReadError(TableFormat::ods,row("<table:table-cell table:number-columns-repeated=\"0\"/>")),Error::ods_malformed,"repeat 0");
     ExpectError(ReadError(TableFormat::ods,row("<table:table-cell table:number-columns-repeated=\"x\"/>")),Error::ods_malformed,"repeat not a number");
     ExpectError(ReadError(TableFormat::ods,row("<table:table-cell office:value-type=\"float\"><text:p>1</text:p></table:table-cell>")),Error::ods_malformed,"float without value");
-    ExpectError(ReadError(TableFormat::ods,row("<table:table-cell office:value-type=\"boolean\" office:boolean-value=\"yes\"/>")),Error::ods_malformed,"bad boolean");
+    const auto boolean=[&](std::string_view value,std::string_view display) {
+        return row("<table:table-cell office:value-type=\"boolean\" office:boolean-value=\""+std::string(value)+"\"><text:p>"+std::string(display)+"</text:p></table:table-cell>");
+    };
+    for(const auto* value:{"true","8","-1","1"})
+        ExpectCell(Read(TableFormat::ods,boolean(value,"TRUE")),0,0,CellKind::boolean,"TRUE","",value);
+    for(const auto* value:{"false","0","0.0"})
+        ExpectCell(Read(TableFormat::ods,boolean(value,"FALSE")),0,0,CellKind::boolean,"FALSE","",value);
+    ExpectCell(Read(TableFormat::ods,boolean("8","8")),0,0,CellKind::boolean,"TRUE","8","numeric boolean keeps its display text");
+    for(const auto* value:{"","yes","1x","NaN"})
+        ExpectError(ReadError(TableFormat::ods,boolean(value,"TRUE")),Error::ods_malformed,"bad boolean");
     ExpectError(ReadError(TableFormat::ods,row("<table:table-cell office:value-type=\"time\" office:time-value=\"12:30\"/>")),Error::ods_malformed,"bad duration");
     ExpectError(ReadError(TableFormat::ods,row("<table:table-cell office:value-type=\"string\" table:number-columns-repeated=\"20000\"><text:p>x</text:p></table:table-cell>")),
         Error::column_limit,"repeated data columns beyond the limit");

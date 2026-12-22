@@ -1,0 +1,19 @@
+{
+  "key": "arken_fmt_shapefile_v1",
+  "name": "Arken Format: Esri shapefile",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only Esri shapefile decode to a GeoJSON-shaped FeatureCollection data tree, from a bare .shp main file (geometry only) or a ZIP holding the .shp, .dbf, .shx, .prj and .cpg members (geometry joined with typed dBASE attributes), registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "stb-image-2.30-v1",
+      "scope": "private",
+      "components": [
+        "image"
+      ],
+      "reason": "Pinned memory-only raw-deflate inflation of shapefile ZIP members into a fixed, declared-size output buffer."
+    }
+  ]
+}

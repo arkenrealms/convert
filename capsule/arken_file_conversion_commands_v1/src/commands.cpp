@@ -163,7 +163,7 @@ constexpr const char* convertFileDescription=
  "Convert a file between any two registered formats; list_formats says which pairs exist and which options each accepts. "
  "input_format and output_format are format ids; when omitted they come from the file names, and a source name without a known extension is identified by its content (rejected when no format or several match). "
  "options is text holding one JSON object whose values are strings, numbers or booleans, for example {\"jpeg_quality\":80}; an option that no step of the conversion declares is rejected. "
- "The result names the route, whether the output is lossy (it may not carry everything the source held) and report, text holding a JSON object of what was read, selected, dropped or approximated. "
+ "The result names the route, whether writing was lossy (the output format cannot reproduce everything that was read) and report, text holding a JSON object of what was read, selected, dropped or approximated; reading may already select or round, for example one frame of several (source_frames). "
  "Limits depend on the source format's family (maximum_source_bytes in list_formats). Uses relative source_path and a new output_path. Existing files are never overwritten.";
 constexpr const char* listFormatsDescription=
  "List every format convert_file supports as JSON text: id, name, family, extensions, media type, whether it can be read and written, the formats each converts to, and the options and profile notes of every reader, writer, direct conversion and processing step. "
@@ -333,6 +333,11 @@ std::string conversionMessage(const C::MarkupResult& converted) {
  if(converted.line)message.append(" (line ").append(std::to_string(converted.line)).append(")");
  return message;
 }
+// The stdio transport ends the session on a larger reply, and names taken from a source file
+// decide the size of some results, so every variable reply is measured before it is sent.
+bool deliverable(const Json& reply) {
+ return reply.at("body").get_ref<const std::string&>().size()<=mcp::maximumConfiguredCatalogBytes;
+}
 std::string digest(std::span<const std::byte> bytes) {
  const auto value=arken::digest::v1::sha256(bytes);std::array<char,71> hash{};
  J::require(value&&arken::digest::v1::format_sha256(*value,hash),"output digest");
@@ -366,6 +371,10 @@ struct Session::Impl {
    "so nothing was written.");
   result.output_path.value=output;result.output_bytes.value=static_cast<std::uint32_t>(bytes.size());
   result.sha256.value=digest(bytes);
+  // Measured with the longer durable=false, before anything is written.
+  result.durable.value=false;
+  if(!deliverable(mcp::toolReply(id,J::write(result),false)))return error(id,"conversionFailed",
+   "The description of this conversion, such as the sheet names of the source, is too large for one reply; nothing was written. (reply_limit)");
   const auto written=files->create(output,bytes);published=written.published;result.durable.value=written.durable;
   if(!written) {
    if(written.published){auto detail=J::write(result);detail["code"]="outputPublished";
@@ -376,7 +385,7 @@ struct Session::Impl {
   return mcp::toolReply(id,J::write(result),false);
  }
  static Json rejected(const Json& id,const R::Failure& failure) {
-  return error(id,failure.code=="empty_output"?"emptyOutput":"conversionFailed",failure.message+" ("+failure.code+")");
+  return error(id,failure.code=="empty_output"?"emptyOutput":"conversionFailed",boundedText(failure.message,2048)+" ("+boundedText(failure.code,128)+")");
  }
  static Json unreadable(const Json& id,std::string_view code,std::uint64_t maximum) {
   return error(id,code,"Input must be a nonempty regular file inside the selected folder, no larger than "+std::to_string(maximum/(1024*1024))+" MiB.");
@@ -414,8 +423,8 @@ struct Session::Impl {
   S::convert_file_result result;result.media_type.value=converted.mediaType;
   result.input_format.value=input->id;result.output_format.value=output->id;
   result.route.value=converted.route;result.lossy.value=lossy(converted);
-  // Serialized before anything is written; report text that is not UTF-8 cannot break the reply.
-  result.report.value=reportJson(converted.report).dump(-1,' ',false,Json::error_handler_t::replace);
+  // Serialized before anything is written; bounded and valid UTF-8 whatever the source holds.
+  result.report.value=reportJson(converted.report).dump();
   return publish(id,outputPath,converted.bytes,std::move(result),published);
  }
  Json listFormats(const Json& id,const Json& arguments) {
@@ -424,7 +433,8 @@ struct Session::Impl {
   if(!arguments.empty()&&std::ranges::none_of(assembly.registry.formats(),[&](const auto& f){return f.family==family;}))
    return rejected(id,{"unknown_family","No registered format belongs to this family; omit family to list everything."});
   S::list_formats_result result;result.revision.value=std::string(R::revision);result.formats.value=formatListing(assembly,family).dump();
-  return mcp::toolReply(id,J::write(result),false);
+  auto reply=mcp::toolReply(id,J::write(result),false);
+  return deliverable(reply)?reply:rejected(id,{"reply_limit","The list is too large for one reply; set family."});
  }
  Json identifyFile(const Json& id,const Json& arguments) {
   const auto v=J::read<S::identify_file_request>(arguments);

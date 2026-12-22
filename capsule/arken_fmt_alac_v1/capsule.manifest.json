@@ -1,0 +1,17 @@
+{
+  "key": "arken_fmt_alac_v1",
+  "name": "Arken Format: Apple Lossless audio",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only Apple Lossless (ALAC) decode from M4A, MP4 and QuickTime containers and deterministic encode to M4A over the canonical integer PCM audio model, registered with the standalone converter's format registry.",
+  "public_dependencies": ["arken_fmt_mp4_v1"],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "alac-c38887c-v1",
+      "scope": "private",
+      "components": ["codec"],
+      "reason": "Pinned Apache-2.0 Apple Lossless codec (vendored, bounds-checked; see ARKEN_CHANGES.md beside the sources) for ALAC decoding and encoding."
+    }
+  ]
+}
