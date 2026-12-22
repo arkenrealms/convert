@@ -116,7 +116,7 @@ for w, h in ((1, 1), (7, 5), (8, 3), (33, 9), (129, 40)):
             same("Pillow pfm -> read", own(open(path("back.pam"), "rb").read())[0], rgba(np.floor(np.clip(v.astype(np.float64), 0, 1) * 255 + .5).astype(np.uint8)))
         if netpbm:
             for m in (1, 3, 31, 100, 1000, 4095):
-                v = rng.integers(0, m + 1, (h, w, 3)); text = f"P3\n{w} {h}\n{m}\n" + "\n".join(map(str, v.reshape(-1)))
+                v = rng.integers(0, m + 1, (h, w, 3)); text = f"P3\n{w} {h}\n{m}\n" + "\n".join(map(str, v.reshape(-1))) + "\n"
                 src = write("n.ppm", text.encode())
                 for plain in ([], ["-plain"]):
                     data = subprocess.run(["pamtopnm", *plain, src], capture_output=True, check=True).stdout
