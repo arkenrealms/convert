@@ -32,13 +32,18 @@ The audiofx filter runs before any encoder when its options are present, so `sam
 `channels` or `bit_depth` given by the caller has already been applied. If the codec cannot take that
 value it is **not** overridden: the conversion fails with the own encoder's error. What the caller
 left open is still filled in (`channels=1` alone converts 44.1 kHz stereo to 48 kHz mono Opus).
-`dither` applies to the rounding done here. The output is byte-identical to a conversion with the
-same values passed explicitly.
+`dither` applies to the rounding done here. When none of `sample_rate`, `channels` and `bit_depth` is
+given, the output is byte-identical to a conversion with the same values passed explicitly. When only
+some are, the filter and this step each round (and dither) once, so the bytes can differ from a
+request that names all of them.
 
 ## Report
 
 `resampled_from`, `resampled_to`, `resampler_passband_hz`, `channels_from/to`, `bit_depth_from/to` (each
-only when changed), `clipped_samples`, the AMR encoder's own entries, `lossy_output: true`.
+only when changed), `source_channel_mask_replaced`, `dither` (when requested), `clipped_samples`,
+`audio_processing_exact`, the AMR encoder's own entries, `lossy_output: true`. When the
+audiofx filter ran as well, the entries for its step come first, so `clipped_samples`, `dither` and
+`audio_processing_exact` appear twice.
 
 ## Failures
 
@@ -46,7 +51,7 @@ A fallback's error is normally not seen, because the registry reports the first 
 
 | code | when |
 | --- | --- |
-| `audio_preparation_not_needed` | the own encoder takes this form, or no rate would help (channel count, a bitrate no rate defines or too low for the MP3 gapless tag) |
+| `audio_preparation_not_needed` | the own encoder takes this form, or no rate in the table above would help (channel count, a bitrate those rates do not define or too low for the MP3 gapless tag) |
 | `explicit_option_kept` | the caller chose the value that the codec cannot take |
 | `invalid_options`, `sample_limit`, `output_limit`, `encode_failed`, and the codes of audiofx and amr | as named |
 
@@ -54,12 +59,15 @@ A fallback's error is normally not seen, because the registry reports the first 
 
 Source and result samples: `maximumModelBytes / 4`, at most 64 Mi, checked before resampling; output
 bytes: `maximumOutputBytes`, at most 512 MiB. This is above the 32 Mi samples the built-in formats admit
-from a decoder, so that a source at that limit still fits once resampled.
+from a decoder, so that a source at that limit still fits once resampled; the same request with an
+explicit `sample_rate` meets the own encoder's 32 Mi limit. The AMR frame and output limits are
+checked by the AMR encoder, after the (bounded) resampling and before any encoding.
 
 ## Known gaps
 
 1. 5.1 and 7.1 are refused, as by the own encoders; pass `channels=2` first (AMR also needs mono, which
    audiofx does not make from 5.1 or 7.1).
-2. When the preparation fails for a reason of its own (length, or an MP3 bitrate below 64 kbps from a
-   source above 48 kHz), the caller sees the own encoder's `resampling_required`.
+2. When the preparation fails for a reason of its own (length, or an MP3 bitrate that only rates lower
+   than the ones considered take, such as 24 to 56 or 144 kbps from 96 kHz), the caller sees the own
+   encoder's `resampling_required`.
 3. A fallback decodes the source a second time, because the registry runs each route from the start.

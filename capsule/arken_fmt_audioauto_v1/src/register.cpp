@@ -55,8 +55,12 @@ Prepared Prepare(const audio::Audio& source, fx::Settings settings, const regist
         result.report.emplace_back("resampler_passband_hz", std::to_string(static_cast<std::uint32_t>(
             std::floor(fx::passbandEdge * std::min(source.sampleRate, processed.audio.sampleRate)))));
     change("channels_from", "channels_to", source.channels, processed.audio.channels);
+    if (source.channels != processed.audio.channels && source.channelMask) result.report.emplace_back("source_channel_mask_replaced", "true");
     change("bit_depth_from", "bit_depth_to", source.bitsPerSample, processed.audio.bitsPerSample);
+    // The audiofx filter, which `dither` also selects, ran before this and reported on its own step only.
+    if (settings.dither == fx::Dither::tpdf) result.report.emplace_back("dither", processed.outcome.dithered ? "tpdf" : "not_needed");
     result.report.emplace_back("clipped_samples", std::to_string(processed.outcome.clippedSamples));
+    result.report.emplace_back("audio_processing_exact", processed.outcome.exact ? "true" : "false");
     result.audio = std::move(processed.audio);
     return result;
 }
@@ -164,6 +168,10 @@ void AddAmr(registry::Registry& target) {
             if (settings.sampleRate && options.has("sample_rate")) return Explicit("sample_rate");
             if (settings.channels && options.has("channels")) return Explicit("channels");
             if (settings.bitDepth && options.has("bit_depth")) return Explicit("bit_depth");
+            audio::Audio frame; // the codec's own options are checked, on one silent sample, before the resampling
+            frame.sampleRate = 8000; frame.channels = 1; frame.bitsPerSample = 16; frame.frames = 1;
+            frame.samples.assign(1, 0);
+            if (auto refusal = inner(registry::MakeModel(registry::kind::audio, std::move(frame)), options, {}); !refusal) return refusal;
             auto prepared = Prepare(source, settings, options, limits);
             if (prepared.failure) return registry::EncodeFailure(prepared.failure->code, prepared.failure->message);
             auto result = inner(registry::MakeModel(registry::kind::audio, std::move(prepared.audio)), options, limits);
