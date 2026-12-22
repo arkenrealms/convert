@@ -58,7 +58,7 @@ public:
         table_ = body;
         body_ = body.subspan(static_cast<std::size_t>(rows * entryBytes_));
         // The shortest encoding of a row: runs of 128 bytes in two bytes each. Checking it here
-        // bounds the result to 64 times the source before anything is allocated.
+        // bounds the result by the size of the source before anything is allocated.
         const std::uint64_t shortest = 2 * ((std::uint64_t(rowBytes_) + 127) / 128);
         std::uint64_t offset = 0;
         for (std::uint32_t channel = 0; channel < document.channels; ++channel) {

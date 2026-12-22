@@ -55,7 +55,7 @@ class Writer {
 public:
     std::vector<std::byte> bytes;
     Writer& be(std::uint64_t value, unsigned width) {
-        while (width--) bytes.push_back(std::byte((value >> (8 * width)) & 0xff));
+        while (width--) bytes.push_back(width < 8 ? std::byte((value >> (8 * width)) & 0xff) : std::byte{0});
         return *this;
     }
     Writer& list(std::initializer_list<unsigned> values) {

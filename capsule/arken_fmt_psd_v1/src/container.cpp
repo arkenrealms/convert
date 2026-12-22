@@ -135,7 +135,7 @@ Error ReadDocument(Bytes source, const Limits& limits, Document& out) {
     out.width = Be32(source, 18);
     out.depth = Be16(source, 22);
     const auto mode = Be16(source, 24);
-    if (!AllZero(source.subspan(6, 6))) return Error::invalid_header;
+    // Bytes 6..11 are reserved. Old writers fill them with spaces, so they are not checked.
     if (out.channels < 1 || out.channels > 56 || !out.width || !out.height) return Error::invalid_header;
     if (out.depth != 1 && out.depth != 8 && out.depth != 16 && out.depth != 32) return Error::invalid_header;
     out.mode = static_cast<Mode>(mode);
