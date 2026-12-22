@@ -1,4 +1,5 @@
 #include "arken_fmt_xls_v1/xls.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "arken_fmt_cfb_v1/cfb.hpp"
 #include "code_pages.hpp"
 #include <algorithm>
@@ -213,7 +214,7 @@ std::string NumberText(double value) {
     std::array<char, 512> buffer{};
     const auto magnitude = std::fabs(value);
     const auto form = magnitude >= 1e-5 && magnitude < 1e21 ? std::chars_format::fixed : std::chars_format::scientific;
-    const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, form);
+    const auto result = arken::number_text::ToChars(buffer.data(), buffer.data() + buffer.size(), value, form);
     return std::string(buffer.data(), result.ptr);
 }
 double RkValue(std::uint32_t raw) {
