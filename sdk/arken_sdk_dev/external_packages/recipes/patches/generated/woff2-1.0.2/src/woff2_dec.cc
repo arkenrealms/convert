@@ -1173,6 +1173,17 @@ bool ReconstructFont(uint8_t* transformed_buf,
 
   // Update 'head' checkSumAdjustment. We already set it to 0 and summed font.
   Table* head_table = FindTable(&tables, kHeadTableTag);
+  // Arken: the rebuilt loca follows the indexFormat of the glyf transform. When head
+  // says otherwise the offsets would be misread and glyphs silently lost.
+  if (glyf_table != NULL && (glyf_table->flags & kWoff2FlagsTransform) != 0 &&
+      head_table != NULL) {
+    Buffer head(transformed_buf + head_table->src_offset, head_table->src_length);
+    uint16_t index_format;
+    if (PREDICT_FALSE(!head.Skip(50) || !head.ReadU16(&index_format) ||
+                      index_format != info->index_format)) {
+      return FONT_COMPRESSION_FAILURE();
+    }
+  }
   if (head_table) {
     if (PREDICT_FALSE(head_table->dst_length < 12)) {
       return FONT_COMPRESSION_FAILURE();

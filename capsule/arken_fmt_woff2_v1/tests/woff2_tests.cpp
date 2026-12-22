@@ -198,6 +198,55 @@ void Glyphs() {
     }
 }
 
+// Glyphs whose x deltas alternate between long and short, all stored as words under one repeated flag:
+// valid, but a quarter larger once every delta takes its shortest form.
+Sfnt Repeated(std::uint32_t glyphs, std::uint32_t points, bool wide) {
+    auto font = Triangles(glyphs, wide, false);
+    Data glyf, loca;
+    const auto offset = [&] {
+        if (wide) Add32(loca, static_cast<std::uint32_t>(glyf.size()));
+        else Add16(loca, static_cast<std::uint32_t>(glyf.size() / 2));
+    };
+    std::vector<std::uint32_t> noise(points / 4 + 1); // keeps the file under the plausible expansion
+    for (std::uint32_t i = 0, state = 1; i < glyphs; ++i) {
+        for (auto& n : noise) n = (state = state * 1103515245u + 12345u) >> 25;
+        offset();
+        for (const std::uint32_t v : {1u, 0u, 0u, 559u, 0u}) Add16(glyf, v);
+        Add16(glyf, points - 1);
+        Add16(glyf, 0);
+        for (std::uint32_t left = points; left;) {
+            const auto run = std::min(left, 256u);
+            Add8(glyf, 0x29); Add8(glyf, run - 1);
+            left -= run;
+        }
+        for (std::uint32_t p = 0; p < points; ++p) {
+            const auto size = p % 2 ? 5 + noise[p / 4] : 300 + noise[p / 4];
+            Add16(glyf, p % 4 < 2 ? size : 0x10000u - size);
+        }
+        if (glyf.size() % 2) Add8(glyf, 0);
+    }
+    offset();
+    font.tables["glyf"] = glyf;
+    font.tables["loca"] = loca;
+    return font;
+}
+void GrowingGlyphs() {
+    const auto small = Repeated(3, 4000, true), edge = Repeated(14, 4000, false);
+    Check(edge.tables.at("glyf").size() < 0x1c000, "edge font has the wrong size");
+    for (const auto& font : {Faces({small}), Faces({edge}), Faces({edge, edge})}) {
+        const auto encoded = woff2::Encode(font, {1});
+        Expect(encoded.error, Error::none, "glyphs that grow");
+        const auto decoded = woff2::Decode(encoded.bytes);
+        Expect(decoded.error, Error::none, "glyphs that grew");
+        Check(decoded.font.faces.size() == font.faces.size(), "faces lost");
+        for (const auto& face : decoded.font.faces) {
+            const auto after = Read(face.sfnt);
+            const auto& glyf = after.tables.at("glyf");
+            Check(U16(glyf, 10) == 3999 && glyf.size() > Read(font.faces[0].sfnt).tables.at("glyf").size() * 6 / 5, "grown glyph changed");
+        }
+    }
+}
+
 void Collections() {
     auto bold = SampleFont(0);
     bold.tables["name"].push_back(std::byte{0});
@@ -225,6 +274,24 @@ void Collections() {
     Expect(woff2::Encode(font, {}, limits).error, Error::face_limit, "face limit (encode)");
     for (std::size_t cut = 0; cut < encoded.bytes.size(); ++cut)
         Check(!woff2::Decode(std::span(encoded.bytes).first(cut)), "truncated collection accepted");
+}
+
+void StoredTableLimit() {
+    // Faces within the per-face limit whose distinct tables exceed what one file may hold.
+    woff2::Limits limits;
+    auto bold = SampleFont(0);
+    for (auto& [tag, data] : bold.tables)
+        if (tag == "name" || tag == "post" || tag == "OS/2") data.resize(data.size() + 4);
+    const auto font = Faces({SampleFont(0), bold});
+    const auto whole = woff2::Encode(font);
+    Expect(whole.error, Error::none, "two faces");
+    const auto stored = 2 * static_cast<std::uint32_t>(SampleFont(0).tables.size()) - whole.sharedTables;
+    limits.maximumTables = stored;
+    Expect(woff2::Encode(font, {}, limits).error, Error::none, "stored table boundary");
+    Expect(woff2::Decode(whole.bytes, limits).error, Error::none, "stored table boundary (decode)");
+    --limits.maximumTables;
+    Expect(woff2::Encode(font, {}, limits).error, Error::table_limit, "stored table limit");
+    Expect(woff2::Decode(whole.bytes, limits).error, Error::table_limit, "stored table limit (decode)");
 }
 
 void Rejections() {
@@ -507,11 +574,20 @@ void Transforms() {
             Check(metrics.size() == 6 && U16(metrics, 0) == 600 && U16(metrics, 2) == (shape.plainGlyf ? 7u : 0u) && U16(metrics, 4) == 0, "crafted hmtx wrong");
         }
     }
+    // A long loca under a head that declares a short one would read as empty glyphs.
+    auto mismatched = glyf;
+    Set16(mismatched, 6, 1);
+    auto longer = font;
+    longer.tables["loca"].resize(12);
+    for (const bool pair : {false, true})
+        Expect(woff2::Decode(TransformedFile(longer, mismatched, hmtx, {false, false, pair})).error, Error::corrupt_data, "loca format mismatch");
+    Set16(longer.tables["head"], 50, 1);
+    Expect(woff2::Decode(TransformedFile(longer, mismatched, hmtx)).error, Error::none, "long loca");
     // Surplus bytes in the original hmtx leave no trace but the declared length.
     for (const std::size_t surplus : {1u, 2u, 6u}) {
-        auto longer = font;
-        longer.tables["hmtx"].resize(6 + surplus);
-        const auto other = woff2::Decode(TransformedFile(longer, glyf, hmtx));
+        auto padded = font;
+        padded.tables["hmtx"].resize(6 + surplus);
+        const auto other = woff2::Decode(TransformedFile(padded, glyf, hmtx));
         Expect(other.error, Error::none, "surplus hmtx bytes");
         same("hmtx", Read(other.font.faces.at(0).sfnt).tables.at("hmtx"));
     }
@@ -640,7 +716,7 @@ int main(int argc, char** argv) {
         }
     if (argc == 5 && !std::strcmp(argv[1], "--batch")) return Batch(argv[2], argv[3], static_cast<std::uint32_t>(std::stoul(argv[4])));
     try {
-        SampleProfile(); RoundTrips(); Glyphs(); Collections(); Rejections(); Boundaries(); Transforms(); Mutations(); Registry();
+        SampleProfile(); RoundTrips(); Glyphs(); GrowingGlyphs(); Collections(); StoredTableLimit(); Rejections(); Boundaries(); Transforms(); Mutations(); Registry();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "FAILED: %s\n", error.what());
         return 1;

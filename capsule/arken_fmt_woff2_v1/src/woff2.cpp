@@ -197,7 +197,7 @@ Error ReadDirectory(Bytes source, const Limits& limits, Directory& out) {
     out.metadata = metaLength;
     out.privateData = privateLength;
     // The library refuses ratios above 100 as implausible; say so before any work is done.
-    if (out.uncompressed / 100 > source.size()) return Error::implausible_compression;
+    if (out.uncompressed > 100 * std::uint64_t(source.size())) return Error::implausible_compression;
     return Error::none;
 }
 
@@ -398,10 +398,10 @@ EncodeResult EncodeChecked(const Font& font, const EncodeOptions& options, const
             const std::size_t glyphs = Be16(face.find(sfnt::maxpTag)->data, 4), width = wide ? 4 : 2;
             result.locaEntriesTrimmed += loca->data.size() / width - (glyphs + 1);
             loca->data = loca->data.first((glyphs + 1) * width);
-            // Four-byte glyph alignment can push a short loca past its reach. The library then
+            // Canonical flags and four-byte glyph alignment can push a short loca past its reach. The library then
             // widens it, but only for the first of several faces sharing it: widen it here.
             const std::uint64_t glyf = face.find(sfnt::glyfTag)->data.size();
-            if (!wide && faces.size() > 1 && glyf + glyf / 8 + 4 * std::uint64_t(glyphs) >= 0x20000) {
+            if (!wide && faces.size() > 1 && 2 * glyf + 4 * std::uint64_t(glyphs) >= 0x20000) {
                 std::vector<std::byte> longer((glyphs + 1) * 4);
                 for (std::size_t i = 0; i <= glyphs; ++i) sfnt::Put32(longer, 4 * i, Be16(loca->data, 2 * i) * 2);
                 std::vector<std::byte> format(head->data.begin(), head->data.end());
@@ -420,6 +420,8 @@ EncodeResult EncodeChecked(const Font& font, const EncodeOptions& options, const
 
     const bool collection = faces.size() > 1;
     const auto image = collection ? WriteCollection(faces, result.sharedTables) : sfnt::Write(faces.front());
+    // A file has one directory entry per stored table; readers here refuse more than the limit.
+    if (entries - result.sharedTables > limits.maximumTables) return EncodeFail(Error::table_limit);
     ::woff2::WOFF2Params params;
     params.brotli_quality = static_cast<int>(options.quality);
     params.allow_transforms = true;
