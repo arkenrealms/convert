@@ -15,7 +15,7 @@ enum class Error : std::uint32_t {
     invalid_text,     // Text that is not well-formed UTF-8.
     invalid_document, // A block kind the model does not define.
     empty_document,   // Nothing to write: no block holds text.
-    item_limit,       // Blocks, runs or (padded) table cells exceed maximumItems.
+    item_limit,       // Blocks, runs, line breaks or (padded) table cells exceed maximumItems.
     text_limit,       // Model text exceeds maximumTextBytes.
     output_limit,
     allocation_failed
@@ -30,7 +30,7 @@ struct Settings {
 struct Limits {
     std::uint64_t maximumTextBytes = 64ull * 1024 * 1024;
     std::uint64_t maximumOutputBytes = 64ull * 1024 * 1024;
-    std::uint64_t maximumItems = 1'000'000; // checked separately for blocks, runs and padded table cells
+    std::uint64_t maximumItems = 1'000'000; // checked separately for blocks, runs, line breaks and padded table cells
 };
 // Everything written or not representable. Nothing is dropped without being counted here.
 struct Counts {

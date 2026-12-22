@@ -20,10 +20,20 @@ WriterPointer Make(Syntax syntax, Out& out, Counts& counts, const Settings& sett
     throw Abort{Error::invalid_document};
 }
 
-// Counts blocks, runs, padded cells and text before any of them is copied.
+// Line separators of the text, as the writers will split it: every line costs far more memory than its bytes.
+std::uint64_t LineBreaks(std::string_view s) {
+    std::uint64_t count = 0;
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        const char c = s[i];
+        count += (c >= '\n' && c <= '\f') || (c == '\r' && s.substr(i + 1, 1) != "\n") || (c == '\xC2' && s.substr(i + 1, 1) == "\x85")
+            || (c == '\xE2' && (s.substr(i + 1, 2) == "\x80\xA8" || s.substr(i + 1, 2) == "\x80\xA9"));
+    }
+    return count;
+}
+// Counts blocks, runs, line breaks, padded cells and text before any of them is copied.
 void Admit(const doc::Document& document, const Limits& limits) {
     if (document.blocks.size() > limits.maximumItems) throw Abort{Error::item_limit};
-    std::uint64_t runs = 0, cells = 0, text = 0;
+    std::uint64_t runs = 0, cells = 0, text = 0, breaks = 0;
     const auto add = [](std::uint64_t& total, std::uint64_t amount, std::uint64_t limit, Error error) {
         if (amount > limit - total) throw Abort{error};
         total += amount;
@@ -33,6 +43,7 @@ void Admit(const doc::Document& document, const Limits& limits) {
         for (const auto& run : list) {
             add(text, run.text.size(), limits.maximumTextBytes, Error::text_limit);
             add(text, run.link.size(), limits.maximumTextBytes, Error::text_limit);
+            add(breaks, LineBreaks(run.text), limits.maximumItems, Error::item_limit);
         }
     };
     for (const auto& block : document.blocks) {
@@ -222,7 +233,7 @@ std::string_view ErrorMessage(Error error) noexcept {
         case Error::invalid_text: return "The document holds text that is not valid UTF-8.";
         case Error::invalid_document: return "The document holds a block of an unknown kind.";
         case Error::empty_document: return "The document holds no text to write.";
-        case Error::item_limit: return "The document holds more blocks, text runs or table cells than this conversion admits.";
+        case Error::item_limit: return "The document holds more blocks, text runs, lines or table cells than this conversion admits.";
         case Error::text_limit: return "The document holds more text than this conversion admits.";
         case Error::output_limit: return "The converted file is larger than this conversion admits.";
         case Error::allocation_failed: return "The conversion ran out of memory.";

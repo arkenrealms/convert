@@ -96,7 +96,8 @@ protected:
         for (std::size_t i = 0; i < t.size(); ++i) {
             const int c = at(i), p = i ? at(i - 1) : previous, n = at(i + 1);
             const bool start = !i && previous == kEdge;
-            bool encode = (!i && signature) || (start && In(c, "#*-;:|="));
+            bool encode = (!i && signature) || (start && In(c, "#*-;:|="))
+                || (!i && previous == kInner && In(c, "#*-;:.=(")); // list marks and attributes after an opening mark
             switch (c) {
                 case '<': out.put("&lt;"); continue;
                 case '>': out.put("&gt;"); continue;
@@ -105,16 +106,18 @@ protected:
                     continue;
                 case '@': case '"': encode = true; break;
                 case '*': case '_': case '+': case '^': case '~': case '-':
-                    encode = encode || (!Alnum(p) && !Blank(n)) || p == c || (marked && In(c, "*_")); break;
+                    encode = encode || (!Alnum(p) && !Blank(n)) || p == c || (marked && In(c, "*_"))
+                        || (c == '-' && Blank(p)); break; // " - " becomes a dash
                 case '!': encode = !Blank(n); break; // a later '!' would close an image
                 case '%': encode = !Digit(p) || !Blank(n); break;
                 case '?': case '=': case '.': encode = encode || p == c; break;
                 case '(':
-                    encode = inLink || Digit(p) || (p >= 'A' && p <= 'Z') || symbol(t.substr(i + 1)); break;
-                case '[': encode = !Alpha(n) || inLink; break;
-                case ']': encode = inLink; break;
+                    encode = encode || inLink || Digit(p) || (p >= 'A' && p <= 'Z') || symbol(t.substr(i + 1)); break;
+                case '[': encode = true; break; // attribute, footnote, link alias or bracketed span
+                case ']': encode = inLink || parent != NodeKind::text || p < kEdge || n < kEdge; break; // would end a bracketed span
                 case '{': encode = p < 0; break;
                 case '|': encode = encode || inCell; break;
+                case '/': encode = p == kMarkup; break; // "[_x_]/y" would define a link alias
                 case ':': encode = encode || SchemeColon(t, i, n); break;
                 case 'x': case 'X': encode = encode || dimension(t, i) || (p == '.' && n == '.'); break;
                 default: break;
@@ -138,7 +141,8 @@ protected:
         const char mark = node.kind == NodeKind::bold ? '*' : '_';
         const bool plain = Open(previous) && (Open(next) || In(next, ".,;:!?"));
         auto& bracketed = bracketed_[node.kind == NodeKind::bold ? 0 : 1];
-        if (bracketed) { // RedCloth looks for a bracketed span's end as far away as it can, so later ones are HTML
+        // Inside another element "[" could open its language attribute.
+        if (bracketed || (!plain && (inLink || parent != NodeKind::text))) { // RedCloth looks for a bracketed span's end as far away as it can, so later ones are HTML
             out.put(node.kind == NodeKind::bold ? "<strong>" : "<em>");
             children(node);
             out.put(node.kind == NodeKind::bold ? "</strong>" : "</em>");

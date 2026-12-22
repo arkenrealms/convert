@@ -178,6 +178,7 @@ Inline BuildInline(const std::vector<doc::Run>& runs, Counts& counts) {
             if (target.empty()) ++counts.linksDropped;
         }
         bool visible = false;
+        const auto firstLine = split.size() - 1, firstSpan = split.back().size(); // where this link starts
         for (std::size_t k = i; k < j; ++k) {
             std::string text;
             Clean(runs[k].text, false, text, counts);
@@ -191,8 +192,8 @@ Inline BuildInline(const std::vector<doc::Run>& runs, Counts& counts) {
             }
         }
         if (!visible && !target.empty()) { // a link without text shows its target
-            for (auto& line : split)
-                std::erase_if(line, [&](const Span& span) { return span.link == target && LeadingSpace(span.text) == span.text.size(); });
+            split.resize(firstLine + 1); // only white space was added since then
+            split.back().resize(firstSpan);
             split.back().push_back(Span{target.starts_with("mailto:") ? target.substr(7) : target, target, false, false});
         }
         i = j;
@@ -219,11 +220,15 @@ void BuildCode(const doc::Block& block, Counts& counts, Code& code) {
         text.erase(0, text.rfind('\n', content) + 1);
         ++counts.codeLayoutAdjusted;
     }
+    bool trimmed = false, adjusted = false;
     while (!text.empty()) {
         const auto start = text.rfind('\n');
         if (start == std::string::npos || !LineBlank(std::string_view(text).substr(start + 1))) break;
+        if (trimmed || start + 1 != text.size()) adjusted = true; // more than the line end of the last line
+        trimmed = true;
         text.resize(start);
     }
+    if (adjusted) ++counts.codeLayoutAdjusted;
     for (std::size_t at = 0; !text.empty() && at <= text.size();) {
         const auto end = std::min(text.find('\n', at), text.size());
         code.lines.push_back(std::string_view(text).substr(at, end - at));

@@ -136,6 +136,46 @@ void Hazards() {
         Check(One(syntax, table) != One(syntax, table, settings), "table_header has no effect");
     }
 }
+// Defects found in review, each confirmed with a reader of the syntax or by measurement.
+void Review() {
+    using K = Kind;
+    const std::string zero = "\xE2\x80\x8B";
+    // A blank level-1 heading is dropped, so it must not turn a later one into a document title.
+    const auto late = mw::Encode(Syntax::asciidoc, D({B(K::heading, {R(" ")}, 1), P("x"), B(K::heading, {R("h")}, 2)}));
+    Equal(late.text, "x\n\n== h\n", "asciidoc blank title");
+    const auto early = mw::Encode(Syntax::asciidoc, D({P(" "), B(K::heading, {R("t")}, 1), B(K::heading, {R("")}, 1), B(K::heading, {R("h")}, 2)}));
+    Equal(early.text, "= t\n\n== h\n", "asciidoc title after blank paragraph");
+    // List marks right after an opening mark.
+    Equal(One(Syntax::jira, B(K::paragraph, {R("# x", true)})), "*\\# x*\n", "jira bold list mark");
+    Equal(One(Syntax::jira, B(K::paragraph, {R("x^2", false, false, "http://a.b")})), "[x&#94;2|http://a.b]\n", "jira caret in link");
+    Equal(One(Syntax::textile, B(K::paragraph, {R("# x", true)})), "*&#35; x*\n", "textile bold list mark");
+    Equal(One(Syntax::textile, B(K::paragraph, {R("(a) b", true)})), "*&#40;a) b*\n", "textile class attribute");
+    Equal(One(Syntax::textile, B(K::paragraph, {R("a]", true), R("b [c] - d")})), "[*a&#93;*]b &#91;c] &#45; d\n", "textile brackets and dash");
+    Equal(One(Syntax::textile, B(K::paragraph, {R("a", true, false, "http://a.b"), R("b", false, false, "http://a.b")})),
+        "\"<strong>a</strong>b\":http://a.b\n", "textile language attribute in link");
+    Equal(One(Syntax::textile, B(K::paragraph, {R("a", true), R("/b")})), "[*a*]&#47;b\n", "textile alias");
+    // Org: a zero width space after an opening mark disables it, and "** " at a line start is a headline.
+    Equal(One(Syntax::org, B(K::paragraph, {R("a_b "), R("/", false, true), R("a_b"), R("$x", true)})),
+        "#+OPTIONS: ^:{}\n\na_b ///" + zero + "a_b" + zero + "*\\dollar{}x*\n", "org entity after mark");
+    Equal(One(Syntax::org, B(K::paragraph, {R("* x", true)})), zero + "** x*\n", "org bold headline");
+    // A link without text removes only its own white space.
+    Equal(One(Syntax::bbcode, B(K::paragraph, {R("x", false, false, "http://a.b"), R(" ", false, false, "http://a.b"), R("y"), R(" ", false, false, "http://a.b")})),
+        "[url=http://a.b]x[/url] y[url=http://a.b]http://a.b[/url]\n", "white space of an earlier link");
+    std::vector<doc::Run> links;
+    for (int i = 0; i < 200'000; ++i) links.push_back(R(" ", false, false, i % 2 ? "http://a.b" : "http://c.d"));
+    Check(mw::Encode(Syntax::bbcode, D({B(K::paragraph, std::move(links))})).counts.links == 200'000, "links without text"); // quadratic before
+    // Blank last lines of code are reported; the line end of the last line is not a loss.
+    Check(mw::Encode(Syntax::rst, D({B(K::code_block, {R("x\n")})})).counts.codeLayoutAdjusted == 0, "code line end counted");
+    Check(mw::Encode(Syntax::rst, D({B(K::code_block, {R("x\n\n")})})).counts.codeLayoutAdjusted == 1, "blank last code line not counted");
+    // Lines are bounded like items: a line needs far more memory than its bytes.
+    mw::Limits limits;
+    limits.maximumItems = 5;
+    const std::string five = "a\nb\r\nc\xE2\x80\xA8" "d\xC2\x85" "e\vf";
+    for (const auto kind : {K::paragraph, K::code_block}) {
+        Check(bool(mw::Encode(Syntax::rst, D({B(kind, {R(five)})}), {}, limits)), "line limit too tight");
+        Check(mw::Encode(Syntax::rst, D({B(kind, {R(five + "\n")})}), {}, limits).error == mw::Error::item_limit, "line limit ignored");
+    }
+}
 void Reports() {
     const auto broken = D({B(Kind::thematic_break, {}), P(" \t\n"), T({}), T({{{R(" ")}}}),
         B(Kind::heading, {R("H2")}, 2), B(Kind::heading, {R("H6\nx")}, 6), B(Kind::list_item, {R("deep")}, 7), B(Kind::list_item, {R("next")}, 200),
@@ -323,7 +363,7 @@ int main(int argc, char** argv) {
             return 0;
         }
     }
-    try { Exact(); Hazards(); Reports(); Rejections(); Sweep(); Registry(); }
+    try { Exact(); Hazards(); Review(); Reports(); Rejections(); Sweep(); Registry(); }
     catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("Markup writer checks passed: %u\n", checks);
     return 0;

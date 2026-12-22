@@ -70,7 +70,8 @@ protected:
             signature = 2;
         for (std::size_t i = 0; i < t.size(); ++i) {
             const int c = at(i), p = i ? at(i - 1) : previous, n = at(i + 1);
-            bool encode = i == signature || (!i && previous == kEdge && In(c, "*-#|"));
+            bool encode = i == signature || (!i && previous == kEdge && In(c, "*-#|"))
+                || (!i && previous == kInner && In(c, "*-#")); // "*# x*" at a line start would be a list item
             switch (c) {
                 case '\\': out.put("&#92;"); continue;
                 case '&':
@@ -79,7 +80,7 @@ protected:
                 case '{': case '[': encode = true; break;
                 case '}': case ']': encode = inLink || n < kEdge || p < kEdge; break;
                 case '*': case '_': case '+': case '^': case '~': case '-':
-                    encode = encode || (!Alnum(p) && !Blank(n)) || p == c || (c == '-' && n == c) || (marked && In(c, "*_")); break;
+                    encode = encode || (c == '^' && inLink) || (!Alnum(p) && !Blank(n)) || p == c || (c == '-' && n == c) || (marked && In(c, "*_")); break;
                 case '!': encode = !Blank(n); break; // a later '!' would close an image
                 case '?': encode = p == c || n == c; break;
                 case '|': encode = encode || inCell || inLink; break;
