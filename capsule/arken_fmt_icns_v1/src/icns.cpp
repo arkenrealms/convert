@@ -270,7 +270,8 @@ std::optional<std::vector<std::byte>> ReplaceCicp(Bytes png) {
             continue;
         }
         out.insert(out.end(), chunk.begin(), chunk.end());
-        if (kind != Tag("IHDR") || primaries != 12) continue;
+        // Only behind the leading IHDR: repeated ones (the decoder rejects them) must not grow the copy.
+        if (chunk.data() != png.data() + 8 || kind != Tag("IHDR") || primaries != 12) continue;
         PutBe32(out, 32);
         const auto start = out.size();
         PutBe32(out, Tag("cHRM"));
