@@ -1,4 +1,5 @@
 #include "arken_fmt_xlsxw_v1/xlsxw.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "arken_document_extraction_v1/kit.hpp"
 #include <algorithm>
 #include <array>
@@ -191,7 +192,7 @@ bool ToDouble(const Number& number, double& out) {
 }
 std::string Shortest(double value) {
     std::array<char, 64> buffer{};
-    const auto end = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
+    const auto end = arken::number_text::ToChars(buffer.data(), buffer.data() + buffer.size(), value);
     return std::string(buffer.data(), end.ptr);
 }
 // True when the double, printed with as many significant digits as the text has, prints those
@@ -201,7 +202,7 @@ bool Preserved(const Number& number, double value) {
     if (count == 0) return true;
     if (count > 800) return false; // no binary64 has more significant digits than 767
     std::array<char, 900> buffer{};
-    const auto end = std::to_chars(buffer.data(), buffer.data() + buffer.size(), std::abs(value), std::chars_format::scientific, static_cast<int>(count - 1));
+    const auto end = arken::number_text::ToChars(buffer.data(), buffer.data() + buffer.size(), std::abs(value), std::chars_format::scientific, static_cast<int>(count - 1));
     if (end.ec != std::errc{}) return false;
     std::string digits;
     for (const char* p = buffer.data(); p != end.ptr && *p != 'e'; ++p)

@@ -156,7 +156,7 @@ void Strings() {
     AddRecord(records, 0x204, Cell(8, 0) + Wide(u"label \u4e2d"));
     AddRecord(records, 0xd6, Cell(9, 0) + Latin("runs") + Fields({1, 0, 5}));
     const auto result = One(globals, records);
-    const char* expected[] = {"plain", "\xe2\x82\xac\xf0\x9f\x98\x80", "caf\xc3\xa9", "rich", "", "abcd\xd0\x96" "f", "\xef\xbf\xbdx", "last"};
+    const char* expected[] = {"plain", "\xe2\x82\xac\xf0\x9f\x98\x80", "caf\xc3\xa9", "rich", "", "abcd\xd0\x96\x66", "\xef\xbf\xbdx", "last"};
     for (std::size_t i = 0; i < 8; ++i) Expect(result, i, 1, *expected[i] ? CellKind::text : CellKind::empty, expected[i]);
     Expect(result, 8, 0, CellKind::text, "label \xe4\xb8\xad");
     Expect(result, 9, 0, CellKind::text, "runs");
