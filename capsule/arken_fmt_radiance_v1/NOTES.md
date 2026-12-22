@@ -82,5 +82,7 @@ In the assembled server `ConvertFormats.Registry` and `ConvertFormats.Stdio` pas
 1. Header `PRIMARIES`, `GAMMA` and `PIXASPECT` are not applied; Radiance's own equal-energy white is
    shown as sRGB white for RGBE, and XYZE is taken as D65, which tints neutral greys in XYZE files
    whose white is equal-energy.
+   ImageMagick 6 writes sRGB-encoded samples with `GAMMA=0.454545`; such files look too bright here, as in
+   OpenCV and FFmpeg, which ignore the header too (`header_gamma_not_applied` reports it).
 2. The standalone server admits 1 Mi pixels per image, so 2048x1024 panoramas are rejected there.
 3. No local or white-point tone mapping, and no floating-point model: `hdr` to `hdr` is a re-render.

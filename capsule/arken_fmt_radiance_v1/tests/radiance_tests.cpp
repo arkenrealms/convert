@@ -76,8 +76,10 @@ void Values() {
         options.exposureMilliStops = stops;
         Check(bool(hdr::Decode(File(rgbe + "-Y 1 +X 2\n", {255, 255, 255, 255, 1, 0, 0, 1}), options)), "extreme exposure");
     }
-    options.exposureMilliStops = 32001;
-    Check(hdr::Decode(File(rgbe + "-Y 1 +X 1\n", {0, 0, 0, 0}), options).error == hdr::Error::invalid_options, "exposure bound");
+    for (const auto stops : {32001, -32001, INT32_MIN, INT32_MAX}) {
+        options.exposureMilliStops = stops;
+        Check(hdr::Decode(File(rgbe + "-Y 1 +X 1\n", {0, 0, 0, 0}), options).error == hdr::Error::invalid_options, "exposure bound");
+    }
     // XYZE: D65 white at half luminance is neutral; a pure X stimulus is out of gamut.
     decoded = hdr::Decode(File("#?RADIANCE\nFORMAT=32-bit_rle_xyze\n\n-Y 1 +X 2\n", {122, 128, 139, 128, 128, 0, 0, 128}));
     const auto xyz = Rgb(decoded.image);
@@ -132,6 +134,8 @@ void Headers() {
     const auto& d = decoded.details;
     Check(bool(decoded) && *d.exposure == 3 && *d.gamma == 2.2 && *d.pixelAspect == 0.5 && (*d.primaries)[2] == .29 && d.malformedLines == 1
         && d.otherVariables == 1 && d.comments == 3 && !d.signatureMissing && !d.formatAssumed && Rgb(decoded.image)[0] == 255, "header notes");
+    decoded = hdr::Decode(File("#?RADIANCE\n \t\n \r\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n", white));
+    Check(bool(decoded) && decoded.details.comments == 2 && !decoded.details.formatAssumed, "a line of spaces does not end the header");
     decoded = hdr::Decode(File("#?RADIANCE\n\n-Y 1 +X 1\n", white));
     Check(bool(decoded) && decoded.details.formatAssumed, "absent FORMAT");
     decoded = hdr::Decode(File("ximage tool\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n", white));
