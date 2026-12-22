@@ -152,7 +152,7 @@ std::vector<std::byte> WriteZip(std::span<const Member> members, std::uint64_t m
         put(directory, centralMagic, 4);
         put(directory, 20, 2);
         directory += shared;
-        put(directory, 0, 10); // comment length, disk, attributes
+        directory.append(10, '\0'); // comment length, disk, attributes
         put(directory, out.size(), 4);
         directory += member.name;
         put(out, localMagic, 4);
