@@ -367,39 +367,44 @@ private:
         stack.push_back({node, doc_.at(node).firstChild, own,
                          own == system ? parent * matrix : parent * Between(systems_[own], systems_[system]) * matrix});
     }
-    const Controller& controller(std::uint32_t e) {
-        const auto [entry, added] = resolved_.try_emplace(e);
-        if (!added) return entry->second;
+    // Resolved once per element, so that work does not grow with the number of visits.
+    std::uint32_t target(const Ids& ids, std::uint32_t e) {
+        if (const auto known = targets_.find(e); known != targets_.end()) return known->second;
+        const auto found = resolve(ids, doc_.attribute(e, "url"));
+        targets_.emplace(e, found);
+        return found;
+    }
+    // Follows skin and morph sources to a geometry. At most 16 levels of recursion.
+    const Controller& controller(std::uint32_t e, int depth = 0) {
+        if (const auto known = resolved_.find(e); known != resolved_.end()) return known->second;
+        if (depth == 16) Reject("cyclic_reference", "The controllers of the document are chained too deeply or in a circle.");
         Controller result;
         std::string storage;
-        for (int links = 0;; ++links) {
-            if (links == 16) Reject("cyclic_reference", "The controllers of the document are chained too deeply or in a circle.");
-            auto skin = doc_.child(e, "skin");
-            if (skin != none) {
-                ++counts_.skins;
-                if (const auto bind = doc_.child(skin, "bind_shape_matrix"); bind != none)
-                    result.matrix = result.matrix * matrix(doc_.text(bind, storage));
-            } else if (skin = doc_.child(e, "morph"); skin != none) {
-                ++counts_.morphs;
-            } else {
-                Reject("unsupported_variant", "A controller is neither a skin nor a morph.");
-            }
-            auto url = doc_.attribute(skin, "source");
-            const Text id = url ? xml::Trim(*url) : Text{};
-            if (const auto next = controllers_.find(id.starts_with('#') ? id.substr(1) : id); next != controllers_.end()) {
-                e = next->second;
-                continue;
-            }
-            result.geometry = resolve(geometries_, url);
-            return entry->second = result;
+        auto body = doc_.child(e, "skin");
+        if (body != none) {
+            ++counts_.skins;
+            if (const auto bind = doc_.child(body, "bind_shape_matrix"); bind != none) result.matrix = matrix(doc_.text(bind, storage));
+        } else if (body = doc_.child(e, "morph"); body != none) {
+            ++counts_.morphs;
+        } else {
+            Reject("unsupported_variant", "A controller is neither a skin nor a morph.");
         }
+        const auto url = doc_.attribute(body, "source");
+        const Text id = url ? xml::Trim(*url) : Text{};
+        if (const auto next = controllers_.find(id.starts_with('#') ? id.substr(1) : id); next != controllers_.end()) {
+            const auto& inner = controller(next->second, depth + 1);
+            result = {inner.geometry, result.matrix * inner.matrix};
+        } else {
+            result.geometry = resolve(geometries_, url);
+        }
+        return resolved_.emplace(e, result).first->second;
     }
     void collect() {
         // The coordinate system of the result: the document's, turned to Y up unless told otherwise.
-        System target = systems_[systemOf_[0]];
-        if (options_.convertUpAxis) target.up = Axis::y;
+        System result = systems_[systemOf_[0]];
+        if (options_.convertUpAxis) result.up = Axis::y;
         const auto root = systemOf_[0];
-        const auto turn = Between(systems_[root], target);
+        const auto turn = Between(systems_[root], result);
 
         auto scene = firstScene_;
         const auto selector = doc_.child(0, "scene");
@@ -427,7 +432,7 @@ private:
                 if (name == "node") {
                     enter(stack, e, system, matrix);
                 } else if (name == "instance_node") {
-                    const auto node = resolve(nodes_, doc_.attribute(e, "url"));
+                    const auto node = target(nodes_, e);
                     if (node == none) {
                         ++counts_.external;
                         continue;
@@ -436,16 +441,16 @@ private:
                         if (frame.node == node) Reject("cyclic_reference", "A scene node contains itself.");
                     enter(stack, node, system, matrix);
                 } else if (name == "instance_geometry") {
-                    const auto geometry = resolve(geometries_, doc_.attribute(e, "url"));
+                    const auto geometry = target(geometries_, e);
                     if (geometry == none) ++counts_.external;
                     else place(geometry, matrix, system);
                 } else if (name == "instance_controller") {
-                    const auto target_ = resolve(controllers_, doc_.attribute(e, "url"));
-                    if (target_ == none) {
+                    const auto source = target(controllers_, e);
+                    if (source == none) {
                         ++counts_.external;
                         continue;
                     }
-                    const auto& found = controller(target_);
+                    const auto& found = controller(source);
                     ++counts_.controllers;
                     if (found.geometry == none) ++counts_.external;
                     else place(found.geometry, matrix * found.matrix, system);
@@ -600,7 +605,7 @@ private:
         return source;
     }
     // Which source feeds each role: set 0, otherwise the lowest set; the primitive before the vertices.
-    Inputs inputs(Geometry& geometry, std::uint32_t parent, std::uint32_t primitive, const Ids& siblings) {
+    Inputs inputs(Geometry& geometry, std::uint32_t primitive, const Ids& siblings) {
         struct Choice {
             std::uint32_t input = none, offset = 0;
             std::uint64_t set = 0;
@@ -624,12 +629,11 @@ private:
             if (semantic == "VERTEX") {
                 const auto url = doc_.attribute(e, "source").value_or("");
                 const Text id = xml::Trim(url);
-                for (auto v = doc_.child(parent, "vertices"); v != none && vertices == none; v = doc_.sibling(v, "vertices"))
-                    if (const auto own = doc_.attribute(v, "id"); own && Text(*own) == (id.starts_with('#') ? id.substr(1) : id)) vertices = v;
-                // A mesh has exactly one vertices element, so a wrong name for it is harmless.
-                if (vertices == none && (vertices = doc_.child(parent, "vertices")) != none) {
-                    if (doc_.sibling(vertices, "vertices") != none) vertices = none;
-                    else ++counts_.repairedVertices;
+                if (const auto found = vertices_.find(id.starts_with('#') ? id.substr(1) : id); found != vertices_.end()) {
+                    vertices = found->second;
+                } else if (vertices_.size() == 1) { // a mesh has exactly one, so a wrong name for it is harmless
+                    vertices = vertices_.begin()->second;
+                    ++counts_.repairedVertices;
                 }
                 if (vertices == none) Reject("broken_reference", "A mesh primitive refers to vertices that its mesh does not contain.");
                 vertexOffset = offset;
@@ -644,7 +648,7 @@ private:
             for (std::size_t r = 0; r < roles; ++r) direct[r] = choices[r].input != none;
             seen = 0;
             for (auto e = doc_.child(vertices, "input"); e != none; e = doc_.sibling(e, "input")) {
-                if (++seen > 256) Reject("limit_exceeded", "The mesh vertices have more inputs than this conversion admits.");
+                if (++seen > 32) Reject("limit_exceeded", "The mesh vertices have more inputs than this conversion admits.");
                 const auto role = roleOf(doc_.attribute(e, "semantic").value_or(""));
                 if (!role) ++counts_.unusedInputs;
                 else if (direct[*role]) ++counts_.extraSets;
@@ -701,7 +705,7 @@ private:
         for (std::size_t i = 1; i + 1 < count; ++i) triangle(triangles, first, first + i, first + i + 1);
     }
 
-    void primitive(Geometry& geometry, std::uint32_t parent, std::uint32_t e, Text kind, const Ids& siblings,
+    void primitive(Geometry& geometry, std::uint32_t e, Text kind, const Ids& siblings,
                    std::vector<Corner>& corners, std::vector<std::uint32_t>& triangles) {
         const auto firstList = doc_.child(e, "p");
         if (kind == "polygons" && doc_.child(e, "ph") != none) Reject("unsupported_variant", "Polygons with holes are not read.");
@@ -713,7 +717,7 @@ private:
             mismatch(e, 0);
             return;
         }
-        const auto in = inputs(geometry, parent, e, siblings);
+        const auto in = inputs(geometry, e, siblings);
         std::string storage;
         Corner corner;
         std::uint64_t found = 0;
@@ -776,7 +780,7 @@ private:
     Geometry load(std::uint32_t e) {
         Geometry geometry;
         pooled_.clear();
-        loaded_.clear();
+        vertices_.clear();
         auto body = doc_.child(e, "mesh");
         if (body == none) body = doc_.child(e, "convex_mesh");
         if (body == none || doc_.attribute(body, "convex_hull_of")) {
@@ -786,14 +790,15 @@ private:
         Ids siblings;
         for (auto s = doc_.child(body, "source"); s != none; s = doc_.sibling(s, "source"))
             if (auto id = doc_.attribute(s, "id")) siblings.emplace(std::string(xml::Trim(*id)), s);
+        for (auto v = doc_.child(body, "vertices"); v != none; v = doc_.sibling(v, "vertices"))
+            vertices_.emplace(std::string(xml::Trim(doc_.attribute(v, "id").value_or(""))), v);
         std::vector<Corner> corners;
         for (auto p = doc_.at(body).firstChild; p != none; p = doc_.at(p).next) {
             const auto name = doc_.name(p);
             if (name == "triangles" || name == "polylist" || name == "polygons" || name == "tristrips" || name == "trifans")
-                primitive(geometry, body, p, name, siblings, corners, geometry.triangles);
+                primitive(geometry, p, name, siblings, corners, geometry.triangles);
             else if (name == "lines" || name == "linestrips") ++counts_.lines;
         }
-        loaded_.clear();
         if (geometry.triangles.empty()) {
             ++counts_.emptyGeometry;
             return geometry;
@@ -1040,8 +1045,10 @@ private:
     std::map<std::uint32_t, Controller> resolved_;
     std::map<std::uint32_t, std::uint32_t> ranks_;
     std::vector<Instance> instances_;
-    std::map<std::uint32_t, std::vector<double>> loaded_;                       // of the current geometry
-    std::map<std::pair<std::uint32_t, Role>, Slot> pooled_;                     // of the current geometry
+    std::map<std::uint32_t, std::uint32_t> targets_;        // scene element -> what its url names
+    std::map<std::uint32_t, std::vector<double>> loaded_;   // arrays, read once
+    Ids vertices_;                                          // of the current geometry
+    std::map<std::pair<std::uint32_t, Role>, Slot> pooled_; // of the current geometry
     std::uint64_t steps_ = 0, floats_ = 0, placed_ = 0, uncolored_ = 0;
     bool fromLibrary_ = false;
     Counters counts_;
