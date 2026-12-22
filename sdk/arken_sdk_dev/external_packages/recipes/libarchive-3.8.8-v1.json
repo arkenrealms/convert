@@ -323,6 +323,12 @@
       "expectedSourceSha256": "76846bec2d064d3f2e6572953122d162e5d1f0d9e4159939c84a2b7303c32574"
     },
     {
+      "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_rar.c",
+      "sha256": "3fa106190f7078f54908710fb6f3d9465ad3b9bcb3f3e0c5de64db7140a05ffd",
+      "replacementPath": "libarchive/archive_read_support_format_rar.c",
+      "expectedSourceSha256": "415904e9ec088143f9fbcb478e9952c221420380974a958556b82a7e851f37ed"
+    },
+    {
       "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_rar5.c",
       "sha256": "df160c3ad26f9536a454d1856519cb5bca109ad8330c4563470361a3feaea148",
       "replacementPath": "libarchive/archive_read_support_format_rar5.c",

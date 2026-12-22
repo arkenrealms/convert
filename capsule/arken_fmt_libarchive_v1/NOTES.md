@@ -89,6 +89,8 @@ depends on `zlib-1.3.1-v1` (MSZIP, zisofs, CRC-32). Replaced files, every change
 - `archive_string.c`: the multibyte charset is always UTF-8 (built-in conversion); no NFC/NFD rewriting of names.
 - `archive_read_support_format_cpio.c`: no linked list search per hard link (quadratic); the capsule joins links.
 - `archive_read_support_format_lha.c`: level 1 to 3 headers of Amiga and Atari writers (attribute byte other than 0x20) are accepted.
+- `archive_read_support_format_rar.c`: no shift of negative values in the audio filter (undefined behaviour the corpus reached under
+  UBSan); filter channel counts are capped at the block length instead of counting to 2^32.
 - `archive_read_support_format_rar5.c`: checksums of stored files are verified (upstream never does); outside solid archives the
   window is at most twice the file length, so 900,000 tiny files take seconds rather than clearing gigabytes each time.
 - `archive_read_support_format_iso9660.c`: zisofs blocks of zeros at the end of a file are produced, and the last one is cut to size.
@@ -124,7 +126,7 @@ barneygale/isoparser, u-root; and 17 made here with cpio, ar, genisoimage, xorri
 - Found through the corpus and fixed: empty files in solid RAR 5 archives, unverified stored files, RAR 2.x data decoded as RAR 2.9,
   Amiga LHA headers, zero blocks in zisofs, a `./` that libarchive puts before ISO names whose root record is called `.`.
 
-AddressSanitizer and UndefinedBehaviorSanitizer: the test executable is clean.
+AddressSanitizer and UndefinedBehaviorSanitizer: the test executable and a listing of all 630 corpus archives are clean.
 
 ## Known gaps, by likely impact
 
