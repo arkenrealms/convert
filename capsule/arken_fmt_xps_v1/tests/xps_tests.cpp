@@ -160,6 +160,45 @@ std::string Replace(std::string s, const std::string& from, const std::string& t
     if (at == std::string::npos) throw std::runtime_error("fixture text not found: " + from);
     return s.replace(at, from.size(), to);
 }
+// Every letter a-z is half an em wide; everything else is glyph 0, one em. Bold per head.macStyle.
+std::string Font(bool format12) {
+    const auto big = [](std::string& to, std::uint64_t value, int bytes) {
+        for (int i = bytes; i-- > 0;) to.push_back(static_cast<char>(static_cast<unsigned char>(value >> (8 * i))));
+    };
+    std::string head(54, '\0'), hhea(36, '\0'), hmtx, cmap;
+    head[18] = 3; head[19] = static_cast<char>(0xe8); head[45] = 1;
+    hhea[35] = 2;
+    big(hmtx, 1000, 2); big(hmtx, 0, 2); big(hmtx, 500, 2); big(hmtx, 0, 2);
+    for (int i = 0; i < 25; ++i) big(hmtx, 0, 2);
+    big(cmap, 0, 2); big(cmap, 1, 2); big(cmap, 3, 2); big(cmap, format12 ? 10 : 1, 2); big(cmap, 12, 4);
+    if (format12) { big(cmap, 12, 2); big(cmap, 0, 2); big(cmap, 28, 4); big(cmap, 0, 4); big(cmap, 1, 4); big(cmap, 'a', 4); big(cmap, 'z', 4); big(cmap, 1, 4); }
+    else {
+        for (const std::uint32_t v : {4u, 32u, 0u, 4u, 4u, 1u, 0u, std::uint32_t('z'), 0xffffu, 0u, std::uint32_t('a'), 0xffffu, 0x10000u - 'a' + 1, 1u, 0u, 0u}) big(cmap, v, 2);
+    }
+    std::string out, body;
+    big(out, 0x00010000, 4); big(out, 4, 2); big(out, 0, 6);
+    for (const auto& [tag, table] : {std::pair<const char*, const std::string&>{"cmap", cmap}, {"head", head}, {"hhea", hhea}, {"hmtx", hmtx}}) {
+        out += tag; big(out, 0, 4); big(out, static_cast<std::uint32_t>(12 + 64 + body.size()), 4); big(out, static_cast<std::uint32_t>(table.size()), 4);
+        body += table;
+    }
+    return out + body;
+}
+const std::string guid = "01234567-89AB-CDEF-0011-223344556677";
+std::string Obfuscated(std::string font) {
+    static constexpr unsigned char key[] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+    for (std::size_t i = 0; i < 32; ++i) font[i] = static_cast<char>(static_cast<unsigned char>(font[i]) ^ key[15 - i % 16]);
+    return font;
+}
+// Word gaps that only font metrics reveal: inside a run and between runs without advances.
+std::string WithFont(const std::string& font, const std::string& name) {
+    const auto text = [&](double x, double y, const std::string& string, const std::string& more) {
+        return "<Glyphs OriginX=\"" + std::to_string(x) + "\" OriginY=\"" + std::to_string(y) + "\" FontRenderingEmSize=\"10\" FontUri=\"/r/" + name + "\" UnicodeString=\"" + string + "\" " + more + "/>";
+    };
+    auto parts = Package({Page(text(10, 10, "onetwo", "Indices=\",50;;,80;;;\"") + text(10, 40, "spaced", "Indices=\",90;,90;,90;,90;,90;,90\"")
+        + text(10, 70, "abcdefgh", "") + text(50, 70, "ij", "") + text(62, 70, "kl", ""))});
+    parts.push_back({"r/" + name, font});
+    return Zip(parts);
+}
 // Fixtures shared by the direct checks, the reference extractor and the sweeps.
 std::vector<std::pair<std::string, std::string>> Fixtures() {
     std::vector<std::pair<std::string, std::string>> out;
@@ -210,12 +249,15 @@ std::vector<std::pair<std::string, std::string>> Fixtures() {
         + Glyphs(200, 150, 10, "olleh", "BidiLevel=\"1\"", false)));
     out.emplace_back("cjk", One(Glyphs(10, 20, 10, "&#x4E2D;&#x6587;", "", false) + Glyphs(10, 34, 10, "&#x6587;&#x5B57; &#x1F600;", "", false)));
     out.emplace_back("list", One(Glyphs(10, 20, 10, "1. one") + Glyphs(10, 32, 10, "2. two") + Glyphs(10, 44, 10, "&#x2022; dot", "", false) + Glyphs(10, 56, 10, "tail")));
+    out.emplace_back("font-obfuscated", WithFont(Obfuscated(Font(false)), guid + ".odttf"));
+    out.emplace_back("font-plain", WithFont(Font(true), "f.ttf"));
     return out;
 }
 const std::map<std::string, std::string> expectations = {
     {"order", "first line\tfar\nsecond line|next paragraph"}, {"superscript", "E = mc2 holds"},
     {"transforms", "above|below|turned"}, {"resources", "first|last"}, {"brush", "above|shown|inline"}, {"compatibility", "chosen|kept"},
     {"bidi", "\xd7\x90\xd7\x91 \xd7\x92\xd7\x93|hello"}, {"cjk", "\xe4\xb8\xad\xe6\x96\x87\xe6\x96\x87\xe5\xad\x97 \xf0\x9f\x98\x80"},
+    {"font-obfuscated", "*one two|*spaced|*abcdefghij kl"}, {"font-plain", "*one two|*spaced|*abcdefghij kl"},
     {"list", "1. one|2. two|\xe2\x80\xa2 dot tail"}};
 
 void Variants() {
@@ -369,6 +411,14 @@ void Sweeps() {
     }
     // Mutated markup behind valid checksums reaches the XML, page and layout code.
     const auto base = Fixtures();
+    // Damaged fonts behind valid checksums: metrics fall back to estimates, never a failure.
+    for (int i = 0; i < 1500; ++i) {
+        auto font = Font(i % 2 == 0);
+        for (std::uint32_t n = 1 + random() % 4; n; --n) font[random() % font.size()] = static_cast<char>(random() % 3 ? random() : 0xff);
+        if (i % 5 == 0) font.resize(random() % font.size());
+        if (i % 7 == 0) font.replace(0, 4, "ttcf");
+        Check(bool(xps::Decode(Raw(WithFont(font, "f.ttf")))), "a damaged font stopped the extraction");
+    }
     for (const auto& [name, unused] : base) {
         (void)unused;
         if (name != "order" && name != "transforms" && name != "brush" && name != "compatibility" && name != "bidi") continue;
