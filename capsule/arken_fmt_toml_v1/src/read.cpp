@@ -1,4 +1,5 @@
 #include "arken_fmt_toml_v1/toml.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "text.hpp"
 #include <algorithm>
 #include <charconv>
@@ -562,7 +563,7 @@ private:
             if (magnitude > 400) stop(Error::number_range, start);
             if (magnitude >= -400) {
                 const auto* from = clean.data();
-                const auto parsed = std::from_chars(from, from + clean.size(), value);
+                const auto parsed = arken::number_text::FromChars(from, from + clean.size(), value);
                 if (parsed.ec == std::errc::result_out_of_range) {
                     if (magnitude > 0) stop(Error::number_range, start);
                     value = 0;

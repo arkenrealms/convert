@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -315,7 +316,7 @@ private:
     Slice scalar(const Value& value) {
         std::array<char, 64> buffer{};
         const auto number = [&](auto v) {
-            const auto end = std::to_chars(buffer.data(), buffer.data() + buffer.size(), v).ptr;
+            const auto end = arken::number_text::ToChars(buffer.data(), buffer.data() + buffer.size(), v).ptr;
             return std::string_view(buffer.data(), static_cast<std::size_t>(end - buffer.data()));
         };
         switch (value.kind) {

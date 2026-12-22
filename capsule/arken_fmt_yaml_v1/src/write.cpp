@@ -1,4 +1,5 @@
 #include "scalar.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -212,7 +213,7 @@ private:
         if (std::isnan(value)) { put(".nan"); return; }
         if (std::isinf(value)) { put(value < 0 ? "-.inf" : ".inf"); return; }
         char buffer[64];
-        const auto written = std::to_chars(buffer, buffer + sizeof buffer, value);
+        const auto written = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value);
         std::string text(buffer, written.ptr);
         const auto exponent = text.find('e');
         const auto digits = exponent == std::string::npos ? text.size() : exponent;

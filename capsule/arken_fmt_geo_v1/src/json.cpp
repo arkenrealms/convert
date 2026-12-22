@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -95,7 +96,7 @@ bool Underflows(std::string_view literal) noexcept {
 // `literal` already matches the number grammar.
 double LiteralToDouble(std::string_view literal) {
     double value = 0;
-    const auto parsed = std::from_chars(literal.data(), literal.data() + literal.size(), value);
+    const auto parsed = arken::number_text::FromChars(literal.data(), literal.data() + literal.size(), value);
     if (parsed.ec == std::errc::result_out_of_range) {
         if (!Underflows(literal)) return HUGE_VAL;
         return literal.front() == '-' ? -0.0 : 0.0;
@@ -104,7 +105,7 @@ double LiteralToDouble(std::string_view literal) {
 }
 std::string ShortestNumber(double value) {
     char buffer[64];
-    const auto end = std::to_chars(buffer, buffer + sizeof buffer, value).ptr;
+    const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value).ptr;
     std::string text(buffer, end);
     if (text.find_first_of(".e") == std::string::npos) text += ".0";
     return text;
@@ -463,7 +464,7 @@ bool IsDateTime(std::string_view t, bool requireTime) noexcept {
 
 std::string FixedNumber(double value) {
     char buffer[1200]; // the smallest subnormal needs about 1080 characters
-    return std::string(buffer, std::to_chars(buffer, buffer + sizeof buffer, value, std::chars_format::fixed).ptr);
+    return std::string(buffer, arken::number_text::ToChars(buffer, buffer + sizeof buffer, value, std::chars_format::fixed).ptr);
 }
 
 Value ParseJson(std::string_view text, Budget& budget, Counts& counts, std::uint32_t depth) { return Parser(text, budget, counts).document(depth); }

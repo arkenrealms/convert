@@ -1,4 +1,5 @@
 #include "text.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <new>
@@ -154,7 +155,7 @@ void Number(std::string_view text, ColumnFacts& facts) {
     }
     facts.decimal = true;
     double value = 0;
-    const auto parsed = std::from_chars(first, last, value);
+    const auto parsed = arken::number_text::FromChars(first, last, value);
     if (parsed.ec != std::errc{}) { facts.inexact = true; return; }
     // Binary64 keeps 15 significant decimal digits, and 17 when they are its own shortest form.
     std::size_t digits = 0, zeros = 0;
@@ -166,7 +167,7 @@ void Number(std::string_view text, ColumnFacts& facts) {
     }
     if (digits <= 15) return;
     char buffer[40];
-    const auto shortest = std::to_chars(buffer, buffer + sizeof buffer, value);
+    const auto shortest = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value);
     std::string a(buffer, shortest.ptr), b = normal;
     if (a != b) facts.inexact = true;
 }

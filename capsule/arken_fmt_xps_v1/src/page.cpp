@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -16,7 +17,7 @@ std::string_view Trim(std::string_view s) {
 bool Number(std::string_view s, double& out) {
     s = Trim(s);
     if (s.size() > 1 && s[0] == '+' && s[1] != '-') s.remove_prefix(1);
-    const auto result = std::from_chars(s.data(), s.data() + s.size(), out);
+    const auto result = arken::number_text::FromChars(s.data(), s.data() + s.size(), out);
     return result.ec == std::errc{} && result.ptr == s.data() + s.size() && std::isfinite(out) && std::fabs(out) <= coordinateLimit;
 }
 // `count` numbers separated by commas and spaces.
@@ -84,7 +85,7 @@ bool GeometryBox(std::string_view s, Box& box) {
     const auto number = [&](double& out) {
         separators();
         if (i < s.size() && s[i] == '+') ++i;
-        const auto result = std::from_chars(s.data() + i, s.data() + s.size(), out);
+        const auto result = arken::number_text::FromChars(s.data() + i, s.data() + s.size(), out);
         if (result.ec != std::errc{} || !std::isfinite(out) || std::fabs(out) > coordinateLimit) return false;
         i = static_cast<std::size_t>(result.ptr - s.data());
         return true;

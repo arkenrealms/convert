@@ -1,4 +1,5 @@
 #include "text.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <charconv>
 #include <cmath>
 #include <optional>
@@ -101,7 +102,7 @@ std::optional<Value> Typed(std::string_view text) {
         return std::nullopt;
     }
     double real = 0;
-    const auto parsed = std::from_chars(text.data(), end, real);
+    const auto parsed = arken::number_text::FromChars(text.data(), end, real);
     if (parsed.ec != std::errc{} || parsed.ptr != end || !std::isfinite(real)) return std::nullopt;
     return Value::Real(real);
 }

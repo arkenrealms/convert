@@ -1,4 +1,5 @@
 #include "scalar.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <cmath>
 #include <limits>
 
@@ -59,7 +60,7 @@ double OutOfRange(std::string_view text) noexcept {
 }
 bool DecimalReal(std::string_view text, bool negative, Scalar& out) noexcept {
     double value = 0;
-    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value, std::chars_format::general);
+    const auto parsed = arken::number_text::FromChars(text.data(), text.data() + text.size(), value, std::chars_format::general);
     if (parsed.ec == std::errc::result_out_of_range) { value = OutOfRange(text); out.approximated = true; }
     else if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size()) return false;
     out.kind = Kind::real;

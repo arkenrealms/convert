@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <array>
 #include <bit>
 #include <charconv>
@@ -69,7 +70,7 @@ template <class T> void Real(T value, TableCell& cell, ReadReport& report) {
     const auto size = std::abs(value);
     const T large = sizeof(T) == 8 ? T(1e16) : T(1e9);
     const auto plain = size == 0 || (size >= T(1e-5) && size < large);
-    const auto end = std::to_chars(text.data(), text.data() + text.size(), value,
+    const auto end = arken::number_text::ToChars(text.data(), text.data() + text.size(), value,
         plain ? std::chars_format::fixed : std::chars_format::scientific).ptr;
     cell.kind = CellKind::number;
     cell.value.assign(text.data(), end);

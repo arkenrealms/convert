@@ -1,4 +1,5 @@
 #include "text.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <charconv>
 #include <cmath>
 #include <set>
@@ -126,7 +127,7 @@ private:
         if (++keys_ > limits_.maximumItems) throw Rejected{Error::item_limit};
         if (!repeated) unique(key_);
         char number[64];
-        const auto digits = [&](auto v) { return std::string_view(number, static_cast<std::size_t>(std::to_chars(number, number + sizeof number - 2, v).ptr - number)); };
+        const auto digits = [&](auto v) { return std::string_view(number, static_cast<std::size_t>(arken::number_text::ToChars(number, number + sizeof number - 2, v).ptr - number)); };
         switch (value.kind) {
             case ValueKind::null:
                 if (options_.nulls == Nulls::bare) return bare(key_);

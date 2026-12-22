@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <cmath>
 #include <new>
@@ -29,7 +30,7 @@ std::optional<double> Real(std::string_view source) {
     std::string text(Trim(source).substr(0, 64));
     std::replace(text.begin(), text.end(), ',', '.');
     double value = 0;
-    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+    const auto parsed = arken::number_text::FromChars(text.data(), text.data() + text.size(), value);
     if (text.empty() || parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size() || !std::isfinite(value)) return std::nullopt;
     return value;
 }
