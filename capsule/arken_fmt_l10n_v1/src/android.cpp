@@ -91,7 +91,7 @@ public:
     AndroidReader(XmlReader& x, Reading& r) : x_(x), r_(r) {}
     void run() {
         using Event = XmlReader::Event;
-        while (x_.next() != Event::start) {}
+        while (x_.child(r_.counts) != Event::start) {}
         if (x_.name() != "resources" || !x_.space().empty()) Fail("not_android_resources", "The XML root element is not Android's resources element.");
         std::string comment;
         for (;;) {
@@ -115,8 +115,9 @@ public:
             }
         }
         if (!comment.empty()) r_.counts.add("trailing_comments_dropped");
-        while (x_.next() != Event::done) {}
+        while (x_.child(r_.counts) != Event::done) {}
         r_.counts.add("inline_tags_reduced", inline_);
+        r_.counts.add("xml_comments_dropped", x_.innerComments());
     }
 
 private:
@@ -170,6 +171,7 @@ private:
             const auto event = x_.next();
             if (event == Event::end) break;
             if (event == Event::comment) note(own);
+            if (event == Event::text && !Trim(x_.text()).empty()) r_.counts.add("stray_text_dropped");
             if (event != Event::start) continue;
             if (x_.name() != "item") {
                 r_.counts.add("other_resources_dropped");
@@ -208,7 +210,7 @@ std::string ResourceName(std::string_view key) {
         const char c = key[i];
         const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
         const bool later = (c >= '0' && c <= '9') || c == '.' || c == '-';
-        if (i == 0 && c >= '0' && c <= '9') name += '_';
+        if (i == 0 && ((c >= '0' && c <= '9') || c == '-')) name += '_';
         if (letter || (later && (i || c != '.'))) name += c;
         else if ((static_cast<std::uint8_t>(c) & 0xC0) != 0x80) name += '_'; // one per character
         if (name.size() >= 200 && key.size() > 200) break; // a sentence used as a key
@@ -219,6 +221,11 @@ struct Resource {
     enum Kind { string, array, plurals } kind = string;
     std::string name, flags;
     std::vector<std::pair<const Unit*, std::size_t>> items; // with array index or category rank
+};
+struct Target {
+    Resource::Kind kind = Resource::string;
+    std::string key, product;
+    std::size_t index = 0;
 };
 }
 Decoded ReadAndroid(Bytes source, const Limits& limits) noexcept {
@@ -236,20 +243,34 @@ Encoded WriteAndroid(const Table& table, const WriteOptions&, const Limits& limi
         std::map<std::string, std::size_t> groups; // kind, key, product -> resource
         std::map<std::string, std::uint64_t> serials; // last suffix given to a rewritten name
         std::set<std::string> written;             // kind-class, name, product
-        for (const auto& u : w.units) {
-            Resource::Kind kind = u.plural.empty() ? Resource::string : Resource::plurals;
-            auto key = SingleKey(u, false, w.counts);
-            std::string product;
+        const auto classify = [](const Unit& u, Counts& counts) {
+            Target t;
+            if (!u.plural.empty()) t.kind = Resource::plurals;
+            t.key = SingleKey(u, false, counts);
             for (const auto& flag : SplitFlags(u.flags))
-                if (flag.starts_with("product=")) product = flag;
-            std::size_t index = 0;
-            if (kind == Resource::string && HasFlag(u.flags, "array") && key.ends_with(']')) {
-                const auto open = key.rfind('[');
-                if (open != std::string::npos && open && ParseIndex(std::string_view(key).substr(open + 1, key.size() - open - 2), 999999, index)) {
-                    kind = Resource::array;
-                    key.resize(open);
+                if (flag.starts_with("product=")) t.product = flag;
+            if (t.kind == Resource::string && HasFlag(u.flags, "array") && t.key.ends_with(']')) {
+                const auto open = t.key.rfind('[');
+                if (open != std::string::npos && open && ParseIndex(std::string_view(t.key).substr(open + 1, t.key.size() - open - 2), 999999, t.index)) {
+                    t.kind = Resource::array;
+                    t.key.resize(open);
                 }
             }
+            return t;
+        };
+        const auto scopeOf = [](const Target& t) {
+            return std::string(t.kind == Resource::string ? "s" : t.kind == Resource::array ? "a" : "p") + t.product + '\1';
+        };
+        // Names that some key has as it is; a rewritten key never takes one, wherever it stands.
+        std::set<std::string> taken;
+        for (const auto& u : w.units) {
+            Counts ignored;
+            const auto t = classify(u, ignored);
+            if (ResourceName(t.key) == t.key) taken.insert(scopeOf(t) + t.key);
+        }
+        for (const auto& u : w.units) {
+            const auto target = classify(u, w.counts);
+            const auto& [kind, key, product, index] = target;
             if (kind != Resource::string) {
                 const auto [found, fresh] = groups.emplace(std::to_string(kind) + '\1' + key + '\1' + product, resources.size());
                 if (!fresh) {
@@ -260,13 +281,13 @@ Encoded WriteAndroid(const Table& table, const WriteOptions&, const Limits& limi
             auto name = ResourceName(key);
             const auto wanted = name;
             // An unusable key is rewritten and made unique; a repeated valid key is an error.
-            const auto scope = std::string(kind == Resource::string ? "s" : kind == Resource::array ? "a" : "p") + product + '\1';
+            const auto scope = scopeOf(target);
             if (name != key) {
                 w.counts.add("names_rewritten");
-                if (written.contains(scope + name)) {
+                if (written.contains(scope + name) || taken.contains(scope + name)) {
                     auto& n = serials.try_emplace(scope + wanted, 1).first->second; // never restarts, so this stays linear
                     do name = wanted + "_" + std::to_string(++n);
-                    while (written.contains(scope + name));
+                    while (written.contains(scope + name) || taken.contains(scope + name));
                 }
             }
             if (!written.insert(scope + name).second) Fail("duplicate_key", "Two rows have the same resource name.");
@@ -300,6 +321,12 @@ Encoded WriteAndroid(const Table& table, const WriteOptions&, const Limits& limi
                 out << "</string>\n";
                 continue;
             }
+            // Attributes stand on the group, so they come from its first row.
+            const auto held = SplitFlags(r.flags);
+            const std::set<std::string> known(held.begin(), held.end());
+            for (std::size_t i = 1; i < r.items.size(); ++i)
+                for (const auto& flag : SplitFlags(r.items[i].first->flags))
+                    if (flag != "array" && flag != "reference" && !known.contains(flag)) w.counts.add("flags_dropped");
             out << "\n";
             std::vector<std::string_view> quantities(r.items.size());
             if (r.kind == Resource::plurals) {
