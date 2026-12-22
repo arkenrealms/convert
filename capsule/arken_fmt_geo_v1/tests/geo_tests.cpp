@@ -181,9 +181,23 @@ void KmlMore() {
     Check(result && Reported(result, "empty_geometries") == "1" && Reported(result, "models_as_points") == "1", "empty line and model");
     Check(bool(Run("kml", "geojson", Kml(""))), "empty document");
     Rejected("kml", Kml("<NetworkLink/>"), "no_vector_content");
+    Rejected("kml", "<kml><NetworkLinkControl><Update><Change><Placemark/></Change></Update></NetworkLinkControl></kml>", "no_vector_content");
+    // Track arrays: typed by the schema, null where a track lacks them, dropped when not parallel.
+    result = Run("kml", "geojson", Kml("<Schema id='s'><gx:SimpleArrayField name='hr' type='int'/></Schema><Placemark><gx:MultiTrack>"
+        "<gx:Track><when>2020</when><when>2021</when><gx:coord>1 2</gx:coord><gx:coord>3 4</gx:coord><ExtendedData><SchemaData schemaUrl='#s'>"
+        "<gx:SimpleArrayData name='hr'><gx:value>80</gx:value><gx:value/></gx:SimpleArrayData><gx:SimpleArrayData name='short'><gx:value>1</gx:value></gx:SimpleArrayData></SchemaData></ExtendedData></gx:Track>"
+        "<gx:Track><gx:coord>5 6</gx:coord><gx:coord/><gx:coord>7 8</gx:coord></gx:Track></gx:MultiTrack></Placemark>"));
+    const auto arrays = Collection(Feature(R"({"type":"MultiLineString","coordinates":[[[1.0,2.0],[3.0,4.0]],[[5.0,6.0],[7.0,8.0]]]})",
+        R"({"coordinateProperties":{"times":[["2020","2021"],[null,null]],"hr":[[80,null],[null,null]]}})")) + "\n";
+    Equal(Text(result.bytes), arrays, "track arrays");
+    Check(Reported(result, "track_arrays_dropped") == "1" && Reported(result, "missing_track_positions") == "1", "track array report");
+    Check(Convert("kml", "geojson", Convert("geojson", "kml", arrays)).find(R"("hr":[["80",null],[null,null]])") != std::string::npos, "track arrays round trip");
+    // Tuples: extra numbers are dropped only when the tuple is unambiguous.
+    result = Run("kml", "geojson", Kml("<Placemark><LineString><coordinates>1,2,3,4,5 6 , 7 8,9,</coordinates></LineString></Placemark>"));
+    Check(result && Text(result.bytes).find("[[1.0,2.0,3.0],[6.0,7.0],[8.0,9.0]]") != std::string::npos && Reported(result, "position_elements_dropped") == "2", "tolerated tuples");
     Rejected("kml", "<gpx/>", "not_kml");
     Rejected("kml", "PK\x03\x04zip", "archive_input");
-    for (const auto* bad : {"1", "1,x", "1,2,3,4", "nan,1", "1;2"})
+    for (const auto* bad : {"1", "1,x", "1,2, 3,4", "1,2,3,4,x", "1,,3", "nan,1", "1;2"})
         Rejected("kml", Kml("<Placemark><LineString><coordinates>" + std::string(bad) + "</coordinates></LineString></Placemark>"), "invalid_coordinates");
     Rejected("kml", Kml("<Placemark><Point><coordinates>1,2 3,4</coordinates></Point></Placemark>"), "invalid_geometry");
     // Values survive a KML round trip; types become text and are counted.
@@ -292,6 +306,10 @@ std::vector<std::pair<std::string, std::string>> Corpus() {
     for (const auto& sample : Formats().samples()) out.emplace_back(sample.format, Text(sample.bytes));
     out.emplace_back("kml", Kml("<Folder><name>F</name><Placemark><gx:MultiTrack><gx:Track><when>2020</when><when/><gx:coord>1 2 3</gx:coord><gx:coord>4 5</gx:coord></gx:Track></gx:MultiTrack>"
         "<ExtendedData xmlns:z='urn:z'><z:a q='1'>&#x41;</z:a><![CDATA[x]]></ExtendedData></Placemark></Folder>"));
+    out.emplace_back("kml", Kml("<Schema id='s'><gx:SimpleArrayField name='hr' type='int'/></Schema><Placemark><gx:Track><when>2020</when><when>2021</when><gx:coord>1 2</gx:coord><gx:coord>3 4</gx:coord>"
+        "<ExtendedData><SchemaData schemaUrl='#s'><gx:SimpleArrayData name='hr'><gx:value>80</gx:value><gx:value/></gx:SimpleArrayData></SchemaData></ExtendedData></gx:Track></Placemark>"
+        "<Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>0,0,1,2 4,0 4,4</coordinates></LinearRing></outerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>1,1 2,1 2,2 1,1</coordinates></LinearRing>"
+        "</innerBoundaryIs></Polygon></Placemark>"));
     out.emplace_back("gpx", Gpx("<metadata><bounds minlat='1' minlon='1' maxlat='2' maxlon='2'/></metadata><rte><rtept lat='1' lon='1'/></rte><trk><trkseg><trkpt lat='1' lon='2'><extensions><a>1</a></extensions></trkpt>"
         "<trkpt lat='1' lon='3'><link href='x'><text>y</text></link></trkpt></trkseg><trkseg><trkpt lat='1' lon='2'/><trkpt lat='1' lon='2'/></trkseg></trk>"));
     return out;

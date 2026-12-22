@@ -9,9 +9,11 @@ namespace {
 using Node = std::uint32_t;
 constexpr std::string_view gxNamespace = "http://www.google.com/kml/ext/2.2";
 
+constexpr std::size_t maximumColumns = 128;
+// The per-position values of one track: "times" and every gx:SimpleArrayData.
 struct Track {
-    Value coordinates = Value::Array(), times = Value::Array();
-    bool timed = false;
+    std::size_t size = 0;
+    std::vector<std::pair<std::string, std::vector<Value>>> columns;
 };
 
 class KmlReader {
@@ -32,7 +34,7 @@ public:
         features_ = Value::Array();
         walk(bare ? 0u : 1u, collection);
         if (features_.array.empty() && skippedContent_)
-            Fail("no_vector_content", "The KML holds no Placemark, only overlays, network links or tours, which are not vector data.");
+            Fail("no_vector_content", "The KML holds no Placemark to read, only overlays, network links, tours, updates or other content that is not vector data.");
         Put(collection, "features", std::move(features_));
         counts_.add("positions_out_of_range", outOfRange_);
         return collection;
@@ -152,6 +154,7 @@ private:
             } else if (is(n, "visibility") || is(n, "open") || is(n, "Snippet") || is(n, "snippet") || is(n, "ExtendedData") || is(n, "Metadata")) {
                 counts_.add("container_metadata_dropped");
             } else if (!presentation(n)) {
+                skippedContent_ = true;
                 counts_.add("elements_dropped");
             }
             n = next;
@@ -177,30 +180,33 @@ private:
         for (space(); i < text.size(); space()) {
             double parts[3] = {0, 0, 0};
             std::size_t count = 0;
+            bool spaced = false;
             for (;;) {
                 const auto start = i;
                 while (i < text.size() && !IsSpace(text[i]) && text[i] != ',') ++i;
                 const auto token = text.substr(start, i - start);
-                if (count == 3) {
-                    if (!token.empty()) BadCoordinates(); // a trailing comma after the altitude is tolerated
-                    break;
-                }
-                // An empty altitude ("1,2,") is an absent one.
                 const auto after = i;
                 space();
                 const bool more = separator == ',' ? i < text.size() && text[i] == ',' : i < text.size();
-                if (token.empty() && count == 2 && !more) {
+                if (token.empty() && count >= 2 && !more) { // "1,2," has no altitude
                     i = after;
                     break;
                 }
                 const auto value = ParseReal(token);
                 if (!value) BadCoordinates();
-                parts[count++] = *value;
+                if (count < 3) {
+                    parts[count++] = *value;
+                } else {
+                    // In "1,2, 3,4" a fourth number may start another tuple, so white space makes it ambiguous.
+                    if (spaced) BadCoordinates();
+                    counts_.add("position_elements_dropped");
+                }
                 if (!more) break;
+                spaced = spaced || (separator == ',' && i != after);
                 if (separator == ',') {
-                    ++i;
-                    // "1,2, 3,4": after a dangling comma a new tuple cannot be told from an altitude.
-                    if (count < 3) space();
+                    const auto comma = ++i;
+                    space();
+                    spaced = spaced || i != comma;
                 }
             }
             if (count < 2) BadCoordinates();
@@ -313,6 +319,7 @@ private:
     [[nodiscard]] bool trackElement(Node n, std::string_view name) const { return doc_.nodes[n].name == name && (gx(n) || core(n)); }
     void track(Node n) {
         std::vector<Node> when, where;
+        std::vector<std::pair<std::string, std::vector<Value>>> arrays;
         doc_.eachChild(n, [&](Node child) {
             if (trackElement(child, "when")) {
                 when.push_back(child);
@@ -323,15 +330,22 @@ private:
             } else if (trackElement(child, "Model")) {
                 counts_.add("models_dropped");
             } else if (trackElement(child, "ExtendedData")) {
-                counts_.add("track_arrays_dropped");
+                trackArrays(child, arrays);
             } else {
                 setting(child);
             }
         });
+        if (!when.empty()) {
+            std::vector<Value> times;
+            for (const auto node : when) times.push_back(moment(doc_.text(node)));
+            arrays.insert(arrays.begin(), {"times", std::move(times)});
+        }
+        const auto mismatched = std::erase_if(arrays, [&](const auto& column) { return column.second.size() != where.size(); });
+        counts_.add("track_arrays_dropped", mismatched);
         Track out;
-        const bool paired = when.size() == where.size();
-        if (!paired && !when.empty()) counts_.add("track_times_dropped", when.size());
-        budget_.take(2);
+        for (const auto& column : arrays) out.columns.push_back({column.first, {}});
+        budget_.take(1);
+        auto line = Value::Array();
         for (std::size_t i = 0; i < where.size(); ++i) {
             auto one = tuples(doc_.text(where[i]), ' ');
             if (one.array.size() > 1) BadCoordinates();
@@ -339,14 +353,87 @@ private:
                 counts_.add("missing_track_positions");
                 continue;
             }
-            out.coordinates.array.push_back(std::move(one.array.front()));
-            if (!paired) continue;
-            out.times.array.push_back(moment(doc_.text(when[i])));
-            out.timed = true;
+            line.array.push_back(std::move(one.array.front()));
+            for (std::size_t c = 0; c < arrays.size(); ++c) out.columns[c].second.push_back(std::move(arrays[c].second[i]));
         }
-        if (out.coordinates.array.size() == 1 && out.timed) counts_.add("track_times_dropped");
-        if (out.coordinates.array.size() > 1) tracks_.push_back(std::move(out.times));
-        addLine(std::move(out.coordinates));
+        out.size = line.array.size();
+        if (out.size > 1) {
+            tracks_.push_back(std::move(out));
+        } else if (out.size == 1) {
+            counts_.add("track_arrays_dropped", out.columns.size());
+        }
+        addLine(std::move(line));
+    }
+    void trackArrays(Node extended, std::vector<std::pair<std::string, std::vector<Value>>>& arrays) {
+        doc_.eachChild(extended, [&](Node data) {
+            if (!trackElement(data, "SchemaData")) {
+                counts_.add("elements_dropped");
+                return;
+            }
+            const auto* fields = schemaOf(data);
+            doc_.eachChild(data, [&](Node array) {
+                const auto name = doc_.attribute(array, "name");
+                const bool usable = trackElement(array, "SimpleArrayData") && name && *name != "times"
+                    && std::none_of(arrays.begin(), arrays.end(), [&](const auto& column) { return column.first == *name; });
+                if (!usable) {
+                    counts_.add("track_arrays_dropped");
+                    return;
+                }
+                if (arrays.size() >= maximumColumns)
+                    Fail("limit_exceeded", "The positions of a KML track carry more distinct values than this conversion admits.");
+                std::string_view type = "text";
+                if (fields)
+                    if (const auto known = fields->find(std::string(*name)); known != fields->end()) type = known->second;
+                std::vector<Value> values;
+                doc_.eachChild(array, [&](Node value) {
+                    if (!trackElement(value, "value")) {
+                        counts_.add("elements_dropped");
+                        return;
+                    }
+                    const auto text = doc_.text(value);
+                    if (Trim(text).empty()) {
+                        budget_.take(1);
+                        values.push_back(Value::Null());
+                    } else {
+                        values.push_back(TypedText(budget_, type, text, counts_));
+                    }
+                });
+                arrays.emplace_back(std::string(*name), std::move(values));
+            });
+        });
+    }
+    const std::unordered_map<std::string, std::string_view>* schemaOf(Node schemaData) const {
+        const auto url = doc_.attribute(schemaData, "schemaUrl").value_or(std::string_view{});
+        const auto hash = url.find('#');
+        const auto found = schemas_.find(std::string(hash == std::string_view::npos ? url : url.substr(hash + 1)));
+        return found == schemas_.end() ? nullptr : &found->second;
+    }
+    // One array per name (per line, for several tracks); a track without that name holds nulls.
+    Value trackColumns(bool nested) {
+        std::vector<std::string> names;
+        for (const auto& track : tracks_)
+            for (const auto& column : track.columns)
+                if (std::find(names.begin(), names.end(), column.first) == names.end()) names.push_back(column.first);
+        if (names.size() > maximumColumns)
+            Fail("limit_exceeded", "The positions of a KML track carry more distinct values than this conversion admits.");
+        auto columns = Value::Object();
+        for (const auto& name : names) {
+            budget_.take(1 + tracks_.size(), name.size());
+            auto lines = Value::Array();
+            for (auto& track : tracks_) {
+                auto cells = Value::Array();
+                const auto own = std::find_if(track.columns.begin(), track.columns.end(), [&](const auto& column) { return column.first == name; });
+                if (own != track.columns.end()) {
+                    cells.array = std::move(own->second);
+                } else {
+                    budget_.take(track.size);
+                    cells.array.resize(track.size);
+                }
+                lines.array.push_back(std::move(cells));
+            }
+            Put(columns, name, nested ? std::move(lines) : Value(std::move(lines.array.front())));
+        }
+        return columns;
     }
     Value moment(std::string_view text) {
         const auto trimmed = Trim(text);
@@ -421,19 +508,14 @@ private:
     Value takeGeometry(Properties& properties) {
         if (parts_.empty()) return Value::Null();
         const bool allTracks = tracks_.size() == parts_.size() && parts_.front().first == "LineString";
-        const bool timed = std::any_of(tracks_.begin(), tracks_.end(), [](const Value& t) { return !t.array.empty(); });
-        const bool complete = std::all_of(tracks_.begin(), tracks_.end(), [](const Value& t) { return !t.array.empty(); });
         const auto type = parts_.front().first;
         const bool same = std::all_of(parts_.begin(), parts_.end(), [&](const auto& part) { return part.first == type; });
-        if (timed && allTracks && complete) {
-            budget_.take(2, 32);
-            auto columns = Value::Object();
-            auto times = Value::Array();
-            for (auto& t : tracks_) times.array.push_back(std::move(t));
-            Put(columns, "times", multiple_ || parts_.size() > 1 ? std::move(times) : Value(std::move(times.array.front())));
-            properties.add("coordinateProperties", std::move(columns));
-        } else if (timed) {
-            for (const auto& t : tracks_) counts_.add("track_times_dropped", t.array.size());
+        if (allTracks) {
+            auto columns = trackColumns(multiple_ || parts_.size() > 1);
+            budget_.take(1, 20);
+            if (!columns.object.empty()) properties.add("coordinateProperties", std::move(columns));
+        } else {
+            for (const auto& track : tracks_) counts_.add("track_arrays_dropped", track.columns.size());
         }
         if (parts_.size() == 1 && !multiple_) return Geometry(budget_, type, std::move(parts_.front().second));
         budget_.take(1);
@@ -461,9 +543,7 @@ private:
                 if (!found) budget_.take(1);
                 properties.add(name ? *name : std::string_view("data"), std::move(value));
             } else if (is(child, "SchemaData")) {
-                const auto url = doc_.attribute(child, "schemaUrl").value_or(std::string_view{});
-                const auto hash = url.find('#');
-                const auto schema = schemas_.find(std::string(hash == std::string_view::npos ? url : url.substr(hash + 1)));
+                const auto* fields = schemaOf(child);
                 doc_.eachChild(child, [&](Node field) {
                     const auto name = doc_.attribute(field, "name");
                     if (!is(field, "SimpleData") || !name) {
@@ -471,8 +551,8 @@ private:
                         return;
                     }
                     std::string_view type = "text";
-                    if (schema != schemas_.end())
-                        if (const auto known = schema->second.find(std::string(*name)); known != schema->second.end()) type = known->second;
+                    if (fields)
+                        if (const auto known = fields->find(std::string(*name)); known != fields->end()) type = known->second;
                     const auto text = content(field);
                     // An empty typed cell is a missing value.
                     if (type != "text" && Trim(text).empty()) {
@@ -549,7 +629,7 @@ private:
     std::unordered_map<std::string, std::unordered_map<std::string, std::string_view>> schemas_;
     Value features_;
     std::vector<std::pair<std::string_view, Value>> parts_;
-    std::vector<Value> tracks_;
+    std::vector<Track> tracks_;
     bool multiple_ = false, skippedContent_ = false;
     std::uint64_t outOfRange_ = 0;
 };
@@ -698,16 +778,12 @@ private:
         }
         if (extended) out_.put("</ExtendedData>\n");
         counts_.add("coordinate_properties_dropped", columns.mismatched);
-        const Columns::Column* times = nullptr;
+        const Columns::Column* times = nullptr; // without times the line is a LineString, which holds no such values
         const auto& shape = *Find(feature, "geometry");
         const bool line = shape.kind == ValueKind::object && Find(shape, "type")->text != "MultiPoint";
-        for (const auto& column : columns.list) {
-            if (column.name == "times" && line && datable(columns, column)) {
-                times = &column;
-            } else {
-                counts_.add("coordinate_properties_dropped");
-            }
-        }
+        for (const auto& column : columns.list)
+            if (column.name == "times" && line && datable(columns, column)) times = &column;
+        if (!times) counts_.add("coordinate_properties_dropped", columns.list.size());
         if (shape.kind == ValueKind::object) {
             if (times) {
                 tracks(shape, columns, *times);
@@ -751,6 +827,7 @@ private:
                 tuple(position, ' ');
                 out_.put("</gx:coord>");
             }
+            if (columns.list.size() > 1) arrays(columns, times, part, line.array.size());
             out_.put("</gx:Track>");
         };
         if (!columns.nested) {
@@ -760,6 +837,24 @@ private:
         out_.put("<gx:MultiTrack>");
         for (std::size_t i = 0; i < coordinates.array.size(); ++i) one(coordinates.array[i], i);
         out_.put("</gx:MultiTrack>");
+    }
+    void arrays(const Columns& columns, const Columns::Column& times, std::size_t part, std::size_t size) {
+        out_.put("<ExtendedData><SchemaData>");
+        for (const auto& column : columns.list) {
+            if (&column == &times) continue;
+            out_.put("<gx:SimpleArrayData name=\"");
+            PutEscaped(out_, column.name, counts_, true);
+            out_.put("\">");
+            for (std::size_t i = 0; i < size; ++i) {
+                const auto& cell = columns.at(column, part, i);
+                const bool empty = cell.kind == ValueKind::null;
+                PutElement(out_, "gx:value", empty ? std::string() : ScalarText(cell, maximum_, counts_), counts_);
+                if (!empty && cell.kind != ValueKind::text && cell.kind != ValueKind::timestamp)
+                    counts_.add(Scalar(cell) ? "typed_values_as_text" : "nested_values_as_json");
+            }
+            out_.put("</gx:SimpleArrayData>");
+        }
+        out_.put("</SchemaData></ExtendedData>");
     }
     void extra(const Value& geometry) {
         for (const auto& member : geometry.object)
