@@ -156,7 +156,12 @@ void Counts::add(std::string_view name, std::uint64_t by) {
 void Counts::name(std::string_view entry, std::string_view value) {
     auto it = names_.find(entry);
     if (it == names_.end()) it = names_.emplace(std::string(entry), std::set<std::string>{}).first;
-    if (it->second.size() < 64) it->second.emplace(value.substr(0, 64));
+    if (it->second.size() >= 64) return;
+    // Names can come straight from the source: the report holds printable ASCII only.
+    std::string shown(value.substr(0, 64));
+    for (auto& c : shown)
+        if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) >= 0x7F) c = '?';
+    it->second.insert(std::move(shown));
 }
 void Counts::dropped(std::string_view property) {
     add("properties_dropped");
@@ -225,19 +230,23 @@ bool LineReader::next(std::string& logical) {
     } while (Trim(line).empty());
     logical.assign(line);
     bool folded = false;
-    while (peek(line) && !line.empty() && (line[0] == ' ' || line[0] == '\t')) {
-        logical.append(line.substr(1));
-        folded = true;
-        (void)physical(line);
-    }
-    // Quoted-printable soft breaks continue on the next line without a leading blank.
-    if (!logical.empty() && logical.back() == '=' && IsQuotedPrintable(logical)) {
-        while (!logical.empty() && logical.back() == '=' && peek(line)) {
-            logical.pop_back();
-            logical.append(line);
+    const auto unfold = [&](bool softBreaks) {
+        while (peek(line)) {
+            // A quoted-printable soft break: the next line continues as it is, a leading blank is content.
+            if (softBreaks && !logical.empty() && logical.back() == '=') {
+                logical.pop_back();
+                logical.append(line);
+            } else if (!line.empty() && (line[0] == ' ' || line[0] == '\t')) {
+                logical.append(line.substr(1));
+                folded = true;
+            } else break;
             (void)physical(line);
         }
-    } else if (HeaderIsBase64(logical)) {
+    };
+    const bool quotedPrintable = IsQuotedPrintable(logical);
+    unfold(quotedPrintable);
+    if (!quotedPrintable && !logical.empty() && logical.back() == '=' && IsQuotedPrintable(logical)) unfold(true); // the header itself was folded
+    else if (HeaderIsBase64(logical)) {
         // vCard 2.1 writers that wrap base64 without indenting end it with a blank line.
         while (peek(line) && !line.empty() && line.find(':') == std::string_view::npos) {
             logical.append(Trim(line));

@@ -210,7 +210,9 @@ private:
             const auto value = DecodedValue(line, context_);
             for (const auto part : SplitEscaped(value, ',')) {
                 auto entry = std::string(Trim(Unescape(part)));
-                if (!entry.empty()) into.push_back(std::move(entry));
+                if (entry.empty()) continue;
+                if (into.size() == maximumPropertiesPerEntry) Fail("value_limit", "A calendar entry has more list values than this conversion admits.");
+                into.push_back(std::move(entry));
             }
             return;
         }

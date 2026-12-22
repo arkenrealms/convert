@@ -228,6 +228,7 @@ void RowReader::read(const Value& row, WriteRow& out) {
     const auto store = [&](int def, std::uint32_t number, std::string_view sub, std::string_view type, std::string text, std::string_view name) {
         if (Trim(text).empty()) return;
         auto& item = items[{def, number}];
+        if (!item.list.empty()) { ignored(name); return; } // the same list already came as an array
         if (!item.cells.emplace(sub, std::move(text)).second) { ignored(name); return; }
         if (!type.empty()) item.cells.emplace("type", std::string(type));
         out.empty = false;
@@ -266,7 +267,9 @@ void RowReader::read(const Value& row, WriteRow& out) {
                 if (!scalar(element, text)) ignored(member.name);
                 else if (!text.empty()) list.list.push_back(text);
             }
-            if (!list.list.empty() && items.emplace(std::pair{target.def, target.number}, std::move(list)).second) out.empty = false;
+            if (list.list.empty()) continue;
+            if (items.emplace(std::pair{target.def, target.number}, std::move(list)).second) out.empty = false;
+            else ignored(member.name);
             continue;
         }
         if (elements.size() > maximumPropertiesPerEntry) Fail("item_limit", "One entry repeats a value more often than this conversion admits.");
@@ -445,7 +448,7 @@ std::optional<std::string> GeoPair(std::string_view s, char separator) {
         if (result.ec != std::errc{} || result.ptr != t.data() + t.size() || !std::isfinite(value) || std::fabs(value) > limit) return std::nullopt;
         return std::string(t);
     };
-    const auto latitude = number(s.substr(0, at), 180), longitude = number(s.substr(at + 1), 180);
+    const auto latitude = number(s.substr(0, at), 90), longitude = number(s.substr(at + 1), 180);
     if (!latitude || !longitude) return std::nullopt;
     return *latitude + separator + *longitude;
 }

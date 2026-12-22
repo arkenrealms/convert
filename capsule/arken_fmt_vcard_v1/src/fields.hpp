@@ -27,9 +27,10 @@ struct Item {
             if (cell.first == sub) return &cell.second;
         return nullptr;
     }
-    [[nodiscard]] std::string str(std::string_view sub) const {
+    // Refers to the cell: comparing it copies nothing.
+    [[nodiscard]] std::string_view str(std::string_view sub) const {
         const auto* value = get(sub);
-        return value ? value->text : std::string{};
+        return value ? std::string_view(value->text) : std::string_view{};
     }
 };
 struct Budget {
