@@ -444,8 +444,11 @@ private:
             }
         if (mode_ == Mode::blocks && !quote_ && (text ? allCode : sawCode)) {
             std::string line;
-            for (const auto& piece : pieces)
-                if (piece.code) line += piece.text;
+            for (const auto& piece : pieces) {
+                if (!piece.code) continue;
+                line += piece.text;
+                if (piece.bold || piece.italic || piece.link) ++report_.formattingDropped; // code blocks are plain
+            }
             EmitCode(std::move(line));
             return;
         }
