@@ -597,6 +597,47 @@ void WktExact() {
     Rejected("wkt", nest(100000), "limit_exceeded");
 }
 
+// What the geo capsule's shared encoder input and row flattening change or leave out is reported, once.
+void SharedReports() {
+    namespace models = arken::file_conversion::v1::models;
+    const auto count = [](const registry::Report& report, std::string_view name) {
+        std::string found;
+        for (const auto& [key, value] : report)
+            if (key == name) found += (found.empty() ? "" : "+") + value;
+        return found;
+    };
+    const auto rows = [](double lat) {
+        auto row = models::Value::Object();
+        row.object.push_back({"lat", models::Value::Real(lat)});
+        row.object.push_back({"lon", models::Value::Real(2)});
+        row.object.push_back({"tags", models::Value::Array()});
+        auto list = models::Value::Array();
+        list.array.push_back(std::move(row));
+        return list;
+    };
+    const auto wkt = geo2::EncodeWkt(rows(95)), tcx = geo2::EncodeTcx(rows(1));
+    Check(wkt && Text(wkt.bytes) == "POINT (2 95)\n" && bool(tcx), "rows refused");
+    for (const auto* name : {"rows_as_points", "nested_values_as_json"}) Check(count(wkt.report, name) == "1" && count(tcx.report, name) == "1", std::string("row report ") + name);
+    Check(count(wkt.report, "positions_out_of_range") == "1", "row range report");
+    auto point = models::Value::Object(), coordinates = models::Value::Array();
+    for (const double n : {1.0, 2.0}) coordinates.array.push_back(models::Value::Real(n));
+    point.object.push_back({"type", models::Value::Text("Point")});
+    point.object.push_back({"coordinates", std::move(coordinates)});
+    Check(count(geo2::EncodeWkt(point).report, "wrapped_geometry") == "1" && count(geo2::EncodeTcx(point).report, "wrapped_geometry") == "1", "wrapped geometry report");
+    // A collection was described by its reader; the writer does not repeat it.
+    const auto read = Run("geojson", "wkt", Feature(Geometry("Point", "[1,95,3,4]")));
+    for (const auto* name : {"wrapped_feature", "positions_out_of_range", "positions_with_extra_elements", "extra_position_elements_dropped"})
+        Check(read && count(read.report, name) == "1", std::string("counted once: ") + name + "=" + count(read.report, name));
+    // flatten_points: members of the collection and its features have no place in the rows.
+    const Options flat{{"flatten_points", "true"}};
+    const auto author = Run("tcx", "geojson", Tcx(R"(<Courses><Course><Name>c</Name><Track><Trackpoint><Time>2020-01-01T00:00:00Z</Time><Position><LatitudeDegrees>1</LatitudeDegrees><LongitudeDegrees>2</LongitudeDegrees></Position></Trackpoint></Track></Course></Courses><Author><Name>a</Name></Author>)"), flat);
+    Check(author && count(author.report, "collection_members_dropped") == "1", "TCX metadata in rows");
+    const auto projected = Run("wkt", "geojson", "SRID=3857;POINT(1 2)", flat);
+    Check(projected && count(projected.report, "collection_members_dropped") == "1" && count(projected.report, "srid") == "3857", "WKT reference system in rows");
+    const auto topology = Run("topojson", "geojson", R"({"type":"Topology","bbox":[1,2,1,2],"arcs":[],"objects":{"a":{"type":"Point","id":7,"coordinates":[1,2,3,4]}}})", flat);
+    for (const auto* name : {"bboxes_dropped", "feature_ids_dropped", "position_elements_dropped"}) Check(topology && count(topology.report, name) == "1", std::string("TopoJSON rows ") + name);
+}
+
 // ---- Shared proofs ----
 const std::array<const char*, 5> readers{"tcx", "fit", "kmz", "topojson", "wkt"};
 const std::array<const char*, 5> writers{"geojson", "kml", "gpx", "tcx", "wkt"};
@@ -749,6 +790,7 @@ int main(int argc, char** argv) {
         KmzExact();
         TopoExact();
         WktExact();
+        SharedReports();
         Sweeps();
         Limits();
         Registry();
