@@ -226,6 +226,13 @@ void Adts() {
     ExpectCode(aac::DecodeAdts(cut), "truncated", "cut");
     r = aac::DecodeAdts(cut, skip);
     Check(bool(r) && r.audio.frames == plain.audio.frames - 1024 && r.report.skippedBytes == frames.back().size() - 3, "cut frame skipped");
+    // A tag header whose size runs past the end is junk, not a reason to give up.
+    const Data endless = Text("ID3") + Data{std::byte{4}, std::byte{0}, std::byte{0}, std::byte{1}, std::byte{0}, std::byte{0}, std::byte{0}} + Data(20, std::byte{1});
+    ExpectCode(aac::DecodeAdts(stream + endless), "truncated", "endless ID3v2");
+    for (const auto& file : {stream + endless, endless + stream}) {
+        r = aac::DecodeAdts(file, skip);
+        Check(bool(r) && r.audio.samples == plain.audio.samples && r.report.skippedBytes == endless.size() && r.report.tagsDropped == 0, "endless ID3v2 skipped: " + r.message);
+    }
     auto hurt = frames;
     for (std::size_t i = 7; i < hurt[4].size(); ++i) hurt[4][i] = std::byte{0xa5};
     Data damaged;
@@ -313,6 +320,59 @@ void Mp4() {
     ExpectCode(aac::DecodeMp4(file, {}, limits), "sample_limit", "M4A sample limit");
 }
 
+Data Word(std::uint32_t v) { return {std::byte(v >> 24), std::byte(v >> 16), std::byte(v >> 8), std::byte(v)}; }
+Data Box(const char* type, const Data& body) { return Word(static_cast<std::uint32_t>(body.size() + 8)) + Text(type) + body; }
+Data Full(const char* type, const Data& body) { return Box(type, Word(0) + body); }
+// A hand-made file: AAC-LC, 8000 Hz, mono; `sizes` holds one common size or one size per sample.
+// With `overlap` every sample is the start of the media data. Edits are {duration, media time}, movie timescale 1000.
+Data Movie(const Data& media, const std::vector<std::uint32_t>& sizes, std::uint32_t samples, bool overlap,
+           const std::vector<std::pair<std::uint32_t, std::uint32_t>>& edits, bool fragmented) {
+    const auto entry = Data(6) + Data{std::byte{0}, std::byte{1}} + Data(8) + Word(0x10010) + Word(0) + Word(8000u << 16)
+        + Box("esds", mp4::MakeEsds(Data{std::byte{0x15}, std::byte{0x88}}, 0, 0));
+    Data list = Word(static_cast<std::uint32_t>(edits.size()));
+    for (const auto& [duration, time] : edits) list = list + Word(duration) + Word(time) + Word(0x10000);
+    const auto moov = [&](std::uint32_t start) {
+        Data size = sizes.size() == 1 ? Word(sizes[0]) + Word(samples) : Word(0) + Word(samples), offset = Word(samples);
+        for (std::uint32_t i = 0; i < samples; ++i) {
+            const auto o = Word(start), n = Word(sizes.size() == 1 ? sizes[0] : sizes[i]);
+            offset.insert(offset.end(), o.begin(), o.end());
+            if (sizes.size() != 1) size.insert(size.end(), n.begin(), n.end());
+            if (!overlap) start += sizes.size() == 1 ? sizes[0] : sizes[i];
+        }
+        const auto table = Box("stbl", Full("stsd", Word(1) + Box("mp4a", entry)) + Full("stts", Word(1) + Word(samples) + Word(1024))
+            + Full("stsc", Word(1) + Word(1) + Word(1) + Word(1)) + Full("stsz", size) + Full("stco", offset));
+        const auto minf = Box("minf", Full("smhd", Word(0)) + Box("dinf", Full("dref", Word(1) + Box("url ", Word(1)))) + table);
+        const auto mdia = Box("mdia", Full("mdhd", Word(0) + Word(0) + Word(8000) + Word(0) + Word(0)) + Full("hdlr", Word(0) + Text("soun") + Data(13)) + minf);
+        return Box("moov", Full("mvhd", Word(0) + Word(0) + Word(1000) + Word(0) + Data(80))
+            + Box("trak", Box("tkhd", Word(7) + Word(0) + Word(0) + Word(1) + Data(68)) + (edits.empty() ? Data{} : Box("edts", Full("elst", list))) + mdia)
+            + (fragmented ? Box("mvex", Full("trex", Word(1) + Word(1) + Data(12))) : Data{}));
+    };
+    const auto brand = Box("ftyp", Text("isom") + Word(0) + Text("isom"));
+    return brand + moov(static_cast<std::uint32_t>(brand.size() + moov(0).size() + 8)) + Box("mdat", media);
+}
+void HandMade() {
+    const auto stream = aac::Encode(Tone(8000, 1, 6000), aac::Target::adts, {24, {}}).bytes;
+    const auto plain = aac::DecodeAdts(stream);
+    Data media;
+    std::vector<std::uint32_t> sizes;
+    for (const auto& frame : AdtsFrames(stream)) {
+        media.insert(media.end(), frame.begin() + 7, frame.end());
+        sizes.push_back(static_cast<std::uint32_t>(frame.size() - 7));
+    }
+    const auto count = static_cast<std::uint32_t>(sizes.size());
+    auto r = aac::DecodeMp4(Movie(media, sizes, count, false, {}, false));
+    Check(bool(r) && r.audio.samples == plain.audio.samples, "hand-made file: " + r.message);
+    // Two edits; in a fragmented file a duration of zero means "to the end".
+    r = aac::DecodeMp4(Movie(media, sizes, count, false, {{100, 0}, {200, 2048}}, false));
+    Check(bool(r) && r.audio.frames == 2400 && r.report.editsApplied == 2, "two edits: " + r.message);
+    r = aac::DecodeMp4(Movie(media, sizes, count, false, {{100, 0}, {0, 2048}}, true));
+    Check(bool(r) && r.audio.frames == 800 + plain.audio.frames - 2048 && r.report.editsApplied == 2, "open last edit: " + r.message);
+    // Half a million samples that are all the same MiB: refused without reading it each time.
+    const auto bomb = Movie(Data(1u << 20, std::byte{0xa5}), {1u << 20}, 500'000, true, {}, false);
+    ExpectCode(aac::DecodeMp4(bomb), "corrupt_stream", "overlapping samples");
+    ExpectCode(aac::DecodeMp4(bomb, {true, 1}), "no_samples", "overlapping samples, skipping");
+}
+
 void Mutations() {
     std::mt19937 random(20260101);
     const auto run = [&](const Data& file, bool container, unsigned rounds) {
@@ -386,6 +446,7 @@ int main(int argc, char** argv) {
         EncoderRejections();
         Adts();
         Mp4();
+        HandMade();
         Mutations();
         Registry();
     } catch (const std::exception& error) {
