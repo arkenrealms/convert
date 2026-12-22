@@ -95,6 +95,8 @@ void arken_fmt_pdf_register(registry::Registry& target) {
         count("unfinished_streams", s.unfinishedStreams);
         count("missing_objects", s.missingObjects);
         count("content_issues", s.contentIssues);
+        count("form_values_without_appearance_dropped", s.fieldsWithoutAppearance);
+        count("annotation_comments_dropped", s.commentsDropped);
         truth("outline_dropped", s.outlineDropped);
         truth("attachments_dropped", s.attachmentsDropped);
         truth("xfa_form_dropped", s.xfaPresent);

@@ -42,8 +42,9 @@ void* BoundedGrow(void* old, std::size_t oldSize, std::size_t newSize) {
 #endif
 
 namespace arken::fmt::pdf::detail {
-FilterStatus Inflate(std::string_view input, std::size_t maximum, std::string& output) {
+FilterStatus Inflate(std::string_view input, std::size_t maximum, std::string& output, std::size_t& total) {
     output.clear();
+    total = 0;
     maximum = std::min<std::size_t>(maximum, std::size_t(1) << 30);
     // A stream shorter than a zlib header holds nothing; an empty one is an empty result.
     while (!input.empty() && (input.front() == '\r' || input.front() == '\n')) input.remove_prefix(1);
@@ -68,6 +69,7 @@ FilterStatus Inflate(std::string_view input, std::size_t maximum, std::string& o
     const int ok = stbi__do_zlib(&z, reinterpret_cast<char*>(block + 1), int(start), 1, 0);
     block = reinterpret_cast<Block*>(z.zout_start) - 1;
     const auto produced = std::size_t(z.zout - z.zout_start);
+    total = std::size_t(z.zout_end - z.zout_start);
     const bool exceeded = block->exceeded || produced > maximum;
     // Some writers omit the end of the deflate data. When every input byte was used the output
     // is complete as far as it was written: the unused tail of the zero-filled buffer is cut.

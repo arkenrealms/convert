@@ -190,6 +190,7 @@ void Layout::group(const PageText& page, std::vector<std::uint32_t>& list) {
     std::vector<Fragment> fragments;
     fragments.reserve(members.size());
     std::vector<Unit> units;
+    std::uint64_t linkBytes = 0; // every run carries its own copy of the link
     for (std::uint32_t root = 0; root < words.size(); ++root) {
         const auto it = members.find(root);
         if (it == members.end()) continue;
@@ -275,7 +276,12 @@ void Layout::group(const PageText& page, std::vector<std::uint32_t>& list) {
                 arken::document::v1::Run run;
                 run.bold = unit.bold;
                 run.italic = unit.italic;
-                if (unit.link >= 0) run.link = page.links[static_cast<std::size_t>(unit.link)].target;
+                if (unit.link >= 0) {
+                    const auto& target = page.links[static_cast<std::size_t>(unit.link)].target;
+                    linkBytes += target.size();
+                    if (linkBytes > limits_.maximumTextBytes) Fail(Error::text_limit);
+                    run.link = target;
+                }
                 f.runs.push_back(std::move(run));
                 last = &unit;
             }
@@ -440,7 +446,8 @@ void Layout::emit(std::vector<std::vector<Fragment*>>& rows, double, double) {
             hardBreak = hardBreak || line.multiple || before.multiple || before.leader;
         }
         if (start) {
-            if (paragraphs_.size() >= limits_.maximumBlocks) Fail(Error::text_limit);
+            breaks_ += pendingBreak_;
+            if (paragraphs_.size() + breaks_ >= limits_.maximumBlocks) Fail(Error::text_limit);
             paragraphs_.emplace_back();
             paragraphs_.back().size = line.size;
             paragraphs_.back().breakBefore = pendingBreak_;
