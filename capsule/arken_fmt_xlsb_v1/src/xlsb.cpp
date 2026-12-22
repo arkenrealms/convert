@@ -167,7 +167,7 @@ struct Sheet { SheetInfo info; std::string part; };
 struct Workbook { std::vector<Sheet> sheets; bool date1904 = false; std::uint64_t names = 0; };
 
 struct Bundle { std::uint32_t state = 0; WideText relationship, name; };
-// Excel 2007 pre-release builds (rupBuild 0x0fb1 and earlier) put four more bytes before
+// Excel 2007 pre-release builds (seen: build 4017) put four more bytes before
 // the state; only a layout that uses the whole record is accepted.
 bool ReadBundle(Bytes data, std::uint32_t prefix, Bundle& bundle) {
     try {
