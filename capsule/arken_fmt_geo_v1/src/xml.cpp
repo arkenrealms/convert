@@ -6,7 +6,7 @@
 // is no entity other than the five predefined ones, internal or external.
 namespace arken::fmt::geo::detail {
 namespace {
-constexpr std::size_t maximumDepth = 200, maximumAttributes = 256, maximumBindings = 1024;
+constexpr std::size_t maximumDepth = 200, maximumAttributes = 256, maximumBindings = 256;
 
 [[noreturn]] void Bad(const char* message) { Fail("invalid_xml", message); }
 [[noreturn]] void Truncated() { Fail("truncated", "The XML ends too early."); }
