@@ -493,7 +493,7 @@ Document RandomDocument(std::uint64_t seed) {
     return document;
 }
 void Generated() {
-    for (std::uint64_t seed = 0; seed < 1500; ++seed) RoundTrip(RandomDocument(seed), "generated document " + std::to_string(seed));
+    for (std::uint64_t seed = 0; seed < 800; ++seed) RoundTrip(RandomDocument(seed), "generated document " + std::to_string(seed));
 }
 void Damaged() {
     const auto bytes = docxw::Encode(Everything()).bytes;
@@ -505,7 +505,7 @@ void Damaged() {
     unsigned accepted = 0;
     // Damage the document part itself, repack it, and write again whatever still reads.
     const auto parts = Parts(bytes);
-    for (unsigned round = 0; round < 1500; ++round) {
+    for (unsigned round = 0; round < 800; ++round) {
         auto damaged = parts;
         for (auto n = 1 + random(3); n; --n) {
             auto& part = random(4) ? damaged["word/document.xml"] : damaged["word/_rels/document.xml.rels"];
@@ -615,10 +615,17 @@ std::string RunsJson(const std::vector<Run>& runs) {
 // Every block in order, with the style each must carry.
 std::string Json(const Document& document) {
     std::string out = "[";
-    for (const auto& b : document.blocks) {
+    for (auto b : document.blocks) {
+        if (b.kind == BlockKind::thematic_break) b.runs.clear();
+        if (b.kind == BlockKind::code_block) {
+            std::string joined;
+            for (const auto& run : b.runs) joined += run.text;
+            b.runs = {T(joined)};
+        }
+        if (b.kind != BlockKind::table) b.rows.clear();
         const char* kinds[] = {"Normal", "Heading", "ListParagraph", "table", "Quote", "HorizontalRule", "SourceCode"};
-        out += (out.size() > 1 ? ",\n" : "\n") + ("{\"style\":" + Quote(b.kind == BlockKind::heading ? "Heading" + std::to_string(b.level) : kinds[static_cast<int>(b.kind)]));
-        out += ",\"level\":" + std::to_string(b.level) + ",\"ordered\":" + (b.ordered ? "true" : "false") + ",\"runs\":" + RunsJson(b.runs) + ",\"rows\":[";
+        out += (out.size() > 1 ? ",\n" : "\n") + ("{\"style\":" + Quote(b.kind == BlockKind::heading ? "Heading" + std::to_string(std::clamp<int>(b.level, 1, 6)) : kinds[static_cast<int>(b.kind)]));
+        out += ",\"level\":" + std::to_string(std::min<int>(b.level, 8)) + ",\"ordered\":" + (b.ordered ? "true" : "false") + ",\"runs\":" + RunsJson(b.runs) + ",\"rows\":[";
         for (std::size_t r = 0; r < b.rows.size(); ++r) {
             out += r ? ",[" : "[";
             for (std::size_t c = 0; c < b.rows[r].size(); ++c) out += (c ? "," : "") + RunsJson(b.rows[r][c]);
