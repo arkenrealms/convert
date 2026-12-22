@@ -100,7 +100,7 @@ objects are checked against the object area before use. Repeated names are found
 
 ## Proof
 
-`tests/plist_tests.cpp` (CTest): 70,593 checks: every value form and rejection, all 64 offset and reference
+`tests/plist_tests.cpp` (CTest): 70,597 checks: every value form and rejection, all 64 offset and reference
 width combinations, truncation at every byte of both flavours, 60,000 seeded mutations (typed failure or
 a model that survives another round trip), each limit at its boundary, expansion bombs, registry routes
 of both samples with every option. Also run with AddressSanitizer and UBSan, as was the corpus.
