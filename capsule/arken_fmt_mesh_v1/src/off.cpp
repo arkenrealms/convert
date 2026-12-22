@@ -16,7 +16,8 @@ int ParseKeyword(std::string_view word, Header& header, std::string_view& rest) 
     header.texture = take("ST");
     header.colors = take("C");
     header.normals = take("N");
-    const bool higher = take("4") | take("n");
+    const bool four = take("4"), any = take("n");
+    const bool higher = four || any;
     if (!take("OFF")) return 0;
     if (!word.empty() && (word[0] < '0' || word[0] > '9')) return 0;
     rest = word;
