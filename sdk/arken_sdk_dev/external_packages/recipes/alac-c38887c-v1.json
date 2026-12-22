@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "alac-c38887c-v1",
+  "packageId": "alac",
+  "upstreamVersion": "c38887c5c5e64a4b31108733bd79ca9b2496d987",
+  "dependencyClass": "tracked-source",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "tracked-source",
+    "root": "sdk",
+    "path": "third_party/alac",
+    "commit": "c38887c5c5e64a4b31108733bd79ca9b2496d987",
+    "treeSha256": "936fab11b62479e9ab497295eadef1a8efb98e42f7dd4fc4850dada4d22ef59b",
+    "files": [
+      {
+        "path": "ALACAudioTypes.h",
+        "sha256": "a0fe17bf82191d28c500b9ee1e773d49700df5e33ad862ed61b13c8a094c03b9"
+      },
+      {
+        "path": "ALACBitUtilities.c",
+        "sha256": "66e0f441c511a9681293629447a3b8689e7c4f657f94f301a4bc8678c9e20c9d"
+      },
+      {
+        "path": "ALACBitUtilities.h",
+        "sha256": "b7e50f1bf215ea8a7ca15b3e6cdbcc2a1578d3738f1f1f9ce26339e418955fec"
+      },
+      {
+        "path": "ALACDecoder.cpp",
+        "sha256": "f49ee0047b39a02539bbf581f44310bfba87297e0d10ca3b1f49533f0947163f"
+      },
+      {
+        "path": "ALACDecoder.h",
+        "sha256": "779a1686417687f3ba107f9a12bb0f4c892885c0654d0bd5db7133bc4edfe24c"
+      },
+      {
+        "path": "ALACEncoder.cpp",
+        "sha256": "125b98734f22a655d7cb08aee1860946fe8f86452e974c988adbc35acd316dc0"
+      },
+      {
+        "path": "ALACEncoder.h",
+        "sha256": "e2a581c46c9233ac2eac30cfedfc683245fbb28abe879bcceb1fc21c989be58b"
+      },
+      {
+        "path": "ARKEN_CHANGES.md",
+        "sha256": "59dbd4b13dc188cca084b508da6d5953869e7c1d26380f2658a26537d7896220"
+      },
+      {
+        "path": "EndianPortable.c",
+        "sha256": "79a14d6d1f99527780fe6c239bbaca39509f72bafb5ed7320b76812271d98c59"
+      },
+      {
+        "path": "EndianPortable.h",
+        "sha256": "5c3b1df02e8bef3adb4feee6f0ed0684b2d000d44e57a0c2ed754668794d40b0"
+      },
+      {
+        "path": "LICENSE",
+        "sha256": "a337314dd82d26791112c1e5a85725b2eb92f5b7e6f9102fa4eaa2903f77518f"
+      },
+      {
+        "path": "ag_dec.c",
+        "sha256": "fa2da8c829e7cf2ade8c79ea8bbbf4052f854b3fc7d6f482a0a0ede6560aa165"
+      },
+      {
+        "path": "ag_enc.c",
+        "sha256": "1733cdaf9be537c0de687030b2d1eb0a1147f5cc49696a591ea9fed2902d9a73"
+      },
+      {
+        "path": "aglib.h",
+        "sha256": "ef715d64666e4a4faaa0fafcd5050bd5b7f8c45e9760382735f37cf183c55778"
+      },
+      {
+        "path": "dp_dec.c",
+        "sha256": "6a198d2371e250f24bb5ad774ddbfa739dbeb244779f3a0f21e68d52ccfd0d0d"
+      },
+      {
+        "path": "dp_enc.c",
+        "sha256": "140aaac67123e7db08bab2aedc3d38933899c91530f5cc410283e92a1e9631a9"
+      },
+      {
+        "path": "dplib.h",
+        "sha256": "fd2b9806f8cf2386dcbdc919ddf56c18608ce1b0812a74b6b9d0b0eb9df67d78"
+      },
+      {
+        "path": "matrix_dec.c",
+        "sha256": "ae9dd8abc1a9d1cf7f6256c0b15ffd72f9d51c6ffdae9b833f6e96d9d8a03495"
+      },
+      {
+        "path": "matrix_enc.c",
+        "sha256": "c7fcb3ff04b6830a046677155633a9e44b5e4f54f6e1c03713eeaed34efa80b5"
+      },
+      {
+        "path": "matrixlib.h",
+        "sha256": "00839b4672b4ae7887a4d0448d6258165753b1e5f85f84c53c67e7e7b8b9d76d"
+      }
+    ]
+  },
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "Apache-2.0",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "a337314dd82d26791112c1e5a85725b2eb92f5b7e6f9102fa4eaa2903f77518f"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "codec",
+      "target": "arken::external_alac_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "."
+      ],
+      "sources": [
+        "ALACBitUtilities.c",
+        "ALACDecoder.cpp",
+        "ALACEncoder.cpp",
+        "EndianPortable.c",
+        "ag_dec.c",
+        "ag_enc.c",
+        "dp_dec.c",
+        "dp_enc.c",
+        "matrix_dec.c",
+        "matrix_enc.c"
+      ],
+      "compileFeatures": [
+        "cxx_std_11",
+        "c_std_99"
+      ],
+      "compileOptions": [
+        "-w",
+        "-fwrapv",
+        "-fno-strict-aliasing",
+        "-ffp-contract=off"
+      ]
+    }
+  ],
+  "dependencies": []
+}
