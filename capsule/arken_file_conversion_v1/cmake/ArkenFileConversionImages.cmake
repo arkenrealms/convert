@@ -33,6 +33,9 @@ function(arken_add_file_conversion_standalone_media)
         "${owner}/src/format_samples.cpp")
     target_link_libraries(arken_file_conversion_formats_v1 PUBLIC arken_file_conversion_audio_v1
         arken_file_conversion_documents_v1 arken_file_conversion_markup_v1)
+    if(ARKEN_IMAGE_CODECS_V1_HEIF) # Without the decoder the heic and avif formats are not registered.
+        target_compile_definitions(arken_file_conversion_formats_v1 PRIVATE ARKEN_IMAGE_HEIF_DECODER=1)
+    endif()
     foreach(target IN ITEMS arken_file_conversion_audio_v1 arken_file_conversion_documents_v1 arken_file_conversion_markup_v1
             arken_file_conversion_formats_v1)
         target_compile_features(${target} PUBLIC cxx_std_20)

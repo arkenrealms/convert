@@ -17,9 +17,9 @@ The root build (`CMakeLists.txt`, `lib.manifest.json`) produces one executable,
 
 | Library | Version | Licence | Recipe | Modified | Why it is in the binary |
 | --- | --- | --- | --- | --- | --- |
-| libheif | 1.23.7 | LGPL-3.0-or-later | `libheif-1.23.7-hevc-av1-v1` | yes (6 exact-file replacements; build files, one added `#include`, Wasm-only conditionals) | HEIC decode, still-AVIF decode and encode (`ARKEN_IMAGE_CODECS_V1_HEIF` ON); not admitted by any tool |
+| libheif | 1.23.7 | LGPL-3.0-or-later | `libheif-1.23.7-hevc-av1-v1` | yes (6 exact-file replacements; build files, one added `#include`, Wasm-only conditionals) | HEIC decode, still-AVIF decode and encode (`ARKEN_IMAGE_CODECS_V1_HEIF` ON), admitted by `convert_file` in the standalone server only |
 | libde265 | 1.1.3 | LGPL-3.0-or-later | `libde265-1.1.3-v2` | yes (2 exact-file replacements; build files only) | HEVC decoding for libheif |
-| LAME (libmp3lame) | 3.100 | LGPL-2.0-or-later | `lame-3.100-v1` | no source changes (selected files, explicit compile definitions) | MP3 encoding (`wav_to_mp3`, `flac_to_mp3`, `convert_audio` to `mp3`) |
+| LAME (libmp3lame) | 3.100 | LGPL-2.0-or-later | `lame-3.100-v1` | no source changes (selected files, explicit compile definitions) | MP3 encoding (`wav_to_mp3`, `flac_to_mp3`, `convert_audio` and `convert_file` to `mp3`) |
 
 Everything else in the binary (first-party code and the other libraries listed in
 `THIRD_PARTY_NOTICES.md`, including those that format capsules under `capsule/arken_fmt_*_v1`
@@ -27,6 +27,10 @@ link) is under other licences, none of them GPL or LGPL; the licence audit at th
 file names the ones with special conditions. All of it is, in the LGPL's vocabulary, part of the "Application" (LGPL-3.0) or the "work that
 uses the Library" (LGPL-2.0). The C library, C++ standard library and libm are linked
 dynamically from the operating system.
+
+`convert_file` reads HEIC and reads and writes AVIF through libheif, so the LGPL libraries are
+a used feature of the server, not dormant code. The obligations below apply to every
+distributed copy of the binary.
 
 Because the libraries are statically linked, the shared-library route (LGPL-3.0 §4(d)(1))
 is not available, and LGPL-2.0 §6 applies to the whole executable. Version 2.0 of the
@@ -97,6 +101,12 @@ the customer's own use and reverse engineering for debugging such modifications"
 - [ ] **No additional restrictions** (§10 of that licence): no further restrictions on
   the recipients' exercise of the rights granted.
 
+One compiled file needs a separate look: `libmp3lame/fft.c` carries the same LGPL terms, but one of
+its authors writes in it that the routine is "kind of a derivative of a routine I once authored
+and released under the GPL, so it may fall under the free software foundation's restrictions". The
+LAME project distributes the file under the LGPL. Whoever reviews this checklist should decide
+whether that remark matters.
+
 LAME's separate `LICENSE` file is an FAQ note, not licence terms. It recommends linking
 LAME "as separate library" and asks that modifications be released back to the project;
 LAME is unmodified here, and static linking is permitted by the LGPL if the relinking
@@ -159,8 +169,9 @@ need for section 2 entirely (the remaining licences need only the notices).
   `lib.manifest.json`, so the package is neither linked nor built.
 - Confirm that the link line of `arken-convert-commands` no longer contains `libheif.a`,
   `libde265.a` or `libaom.a`.
-- Tools that disappear: **none**. HEIC and AVIF are not admitted by any MCP tool, format
-  value or conversion profile. What disappears is the in-process
+- What disappears: the `heic` and `avif` formats of `convert_file` (they are then not
+  registered; no other tool or format changes, and `docs/FORMATS.md` and the HEIC/AVIF test
+  expectations must be regenerated or removed with them), the in-process
   `DecodeImage`/`EncodeImage(Format::heif / Format::avif)` path and the native
   qualifications `ArkenImageCodecsV1.Heif`, `ArkenImageCodecsV1.HeifVersion`,
   `ArkenImageCodecsV1.Avif` and `ArkenImageCodecsV1.AvifVersion`. The separate dependency
@@ -175,8 +186,8 @@ need for section 2 entirely (the remaining licences need only the notices).
   `lame-3.100-v1` recipe. Removing LAME is a code change (an option in the audio capsule
   that drops the recipe, the encoder in `src/mp3.cpp` and the MP3 output from the command
   schemas), not a configuration change.
-- Tools affected: `wav_to_mp3` and `flac_to_mp3` disappear, and `convert_audio` loses `mp3`
-  as an output format. MP3 *decoding* (`mp3_to_wav`, `convert_audio` from `mp3`) stays,
+- Tools affected: `wav_to_mp3` and `flac_to_mp3` disappear, and `convert_audio` and
+  `convert_file` lose `mp3` as an output format. MP3 *decoding* (`mp3_to_wav`, `convert_audio` from `mp3`) stays,
   because it uses minimp3 (CC0-1.0).
 
 With both groups removed, no LGPL code remains in the binary. The remaining obligations are
