@@ -53,6 +53,7 @@ under "Registers". Licences are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTIC
 | `arken_fmt_imagefx_v1` | – | – | – | image filter | – | [NOTES](../capsule/arken_fmt_imagefx_v1/NOTES.md) |
 | `arken_fmt_ini_v1` | `ini`, `properties`, `env` | `ini`, `properties`, `env` (data) | `ini`, `properties`, `env` (data) | – | – | [NOTES](../capsule/arken_fmt_ini_v1/NOTES.md) |
 | `arken_fmt_ipynb_v1` | `ipynb`, `py` | `ipynb` (document) | – | `ipynb` → `markdown`, `ipynb` → `py` | – | [NOTES](../capsule/arken_fmt_ipynb_v1/NOTES.md) |
+| `arken_fmt_jp2_v1` | `jp2`, `j2k`, `jpx` | `jp2`, `j2k`, `jpx` (image) | `jp2`, `j2k` (image) | – | `openjpeg-2.5.4-v1`, `skcms-f0bbebb-v1` | [NOTES](../capsule/arken_fmt_jp2_v1/NOTES.md) |
 | `arken_fmt_json_v1` | `json5`, `jsonc`, `ndjson` | *`json`*, `json5`, `jsonc`, `ndjson` (data) | *`json`*, `json5`, `jsonc`, `ndjson` (data) | `json` → `json` | – | [NOTES](../capsule/arken_fmt_json_v1/NOTES.md) |
 | `arken_fmt_l10n_v1` | `po`, `mo`, `xliff`, `resx`, `strings`, `androidxml`, `arb` | `po`, `mo`, `xliff`, `resx`, `strings`, `androidxml`, `arb` (table) | `po`, `xliff`, `resx`, `strings`, `androidxml`, `arb` (table) | – | – | [NOTES](../capsule/arken_fmt_l10n_v1/NOTES.md) |
 | `arken_fmt_legacyimg_v1` | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` (image) | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` (image) | – | – | [NOTES](../capsule/arken_fmt_legacyimg_v1/NOTES.md) |
