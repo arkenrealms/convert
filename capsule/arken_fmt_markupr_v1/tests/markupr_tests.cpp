@@ -1,9 +1,9 @@
 #include "arken_fmt_markupr_v1/markupr.hpp"
 #include "arken_fmt_markupw_v1/markupw.hpp"
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <stdexcept>
 #include <string>
 #include "cases.inc"
@@ -202,7 +202,7 @@ std::string Repeat(std::string_view piece, std::size_t bytes) {
 }
 // Repeated openings and deep nesting end quickly: with a model or with a typed failure.
 void Pathological() {
-    const auto started = std::chrono::steady_clock::now();
+    const auto started = std::clock(); // processor time: independent of the load of the machine
     std::vector<std::string> inputs;
     for (const char* piece : {"*a ", "**a ", "`a ", "``a ", "_a ", "'' ", "'''a ", "[[a ", "[[a|", "[http://a ", "{{", "{{{", "}}", "<ref>", "<pre>", "<!-- ", "<nowiki>", "|a ", "[a ", "\"a ", "!a ", "@a ",
              "==a ", "+a ", "++a ", "$$a ", "<<a ", "\"`a ", "link:a[", "http://a[", "image:a[", "pass:[", "((", "a_ ", "`a <", ":r:`a ", "\\", "\\*a ", "*a*", "a@b", "#+BEGIN_X\n", "#+BEGIN_SRC a\n", ":A:\n", "- a\n",
@@ -234,15 +234,15 @@ void Pathological() {
     inputs.push_back("|\\1000/1000. a|\n" + Repeat("|\\1000/1000. a|\n", 20'000));
     for (std::size_t k = 0; k < inputs.size(); ++k)
         for (std::size_t i = 0; i < 5; ++i) {
-            const auto before = std::chrono::steady_clock::now();
+            const auto before = std::clock();
             const auto result = Read(syntaxes[i], inputs[k]);
-            const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - before).count();
+            const auto took = static_cast<double>(std::clock() - before) / CLOCKS_PER_SEC;
             Check(bool(result) || result.error == mr::Error::complexity_limit || result.error == mr::Error::item_limit || result.error == mr::Error::empty_document
                 || result.error == mr::Error::text_limit || result.error == mr::Error::line_limit, "pathological input: unexpected failure");
             if (std::getenv("ARKEN_MARKUPR_TIMES") && (took > 0.05 || result.error == mr::Error::complexity_limit))
                 std::printf("%s %zu %.3f s %s %.12s\n", names[i], k, took, std::string(mr::ErrorCode(result.error)).c_str(), inputs[k].c_str());
         }
-    Check(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() < 300, "pathological inputs are too slow");
+    Check(static_cast<double>(std::clock() - started) / CLOCKS_PER_SEC < 300, "pathological inputs are too slow");
 }
 
 void Rejections() {
@@ -317,10 +317,10 @@ void Regressions() {
     const auto grid = Read(Syntax::rst, border + Repeat("|\n", 32'000) + border).error;
     Check(grid == mr::Error::text_limit || grid == mr::Error::complexity_limit, "grid padding is not bounded");
     // Quadratic scans.
-    const auto started = std::chrono::steady_clock::now();
+    const auto started = std::clock(); // processor time: independent of the load of the machine
     (void)Read(Syntax::mediawiki, "{|\n!" + Repeat("a||", 1'800'000) + "\n|}\nx\n");
     (void)Read(Syntax::mediawiki, "x" + Repeat(" <!---->", 3'200'000) + "y\n");
-    Check(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() < 60, "quadratic scan");
+    Check(static_cast<double>(std::clock() - started) / CLOCKS_PER_SEC < 60, "quadratic scan");
 }
 
 void Registry() {
