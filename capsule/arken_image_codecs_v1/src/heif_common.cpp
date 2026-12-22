@@ -1,5 +1,6 @@
 #include "heif_common.hpp"
 #include "reader.hpp"
+#include "arken_image_codecs_v1/encode.hpp"
 #include <libheif/heif_items.h>
 #include <libheif/heif_properties.h>
 #include <libheif/heif_sequences.h>
@@ -13,6 +14,9 @@ using Options=std::unique_ptr<heif_decoding_options,decltype(&heif_decoding_opti
 
 constexpr std::size_t maximumProfileBytes=4u*1024*1024; // Same bound as the PNG iCCP owner.
 constexpr std::uint32_t maximumItems=256, maximumTiles=256; // A 48 MP grid of 512x512 tiles is 192.
+// The photographic profile's 64 MP needs more than 256 512x512 tiles when the sides are not tile
+// multiples, and a phone file adds a tiled gain map, depth and thumbnail items beside them.
+constexpr std::uint32_t photographicMaximumItems=4096, photographicMaximumTiles=1024;
 
 // Colour disposition decided before decoding; applied to the decoded straight-alpha RGBA8.
 struct Colour {
@@ -118,7 +122,7 @@ bool CodedAs(const heif_context* context,heif_item_id item,std::uint32_t coded) 
     if(type==coded)return true;
     if(type!=heif_fourcc('g','r','i','d'))return false;
     bool tiles=false;
-    for(int index=0;index<int(maximumItems);++index) {
+    for(int index=0;index<int(photographicMaximumItems);++index) {
         std::uint32_t reference=0;heif_item_id* targets=nullptr;
         const auto count=heif_context_get_item_references(context,item,index,&reference,&targets);
         bool admitted=true;
@@ -224,12 +228,13 @@ DecodeResult DecodeStill(Bytes bytes,const DecodeOptions& options,std::uint32_t 
     auto limits=*heif_context_get_security_limits(context.get());
     const std::uint64_t planeBytes=options.maximumPixels*4;
     limits.max_image_size_pixels=options.maximumPixels;
-    limits.max_number_of_tiles=maximumTiles;
-    limits.max_items=maximumItems;
+    const bool photographic=options.resourceProfile==RasterProfile::photographic;
+    limits.max_number_of_tiles=photographic?photographicMaximumTiles:maximumTiles;
+    limits.max_items=photographic?photographicMaximumItems:maximumItems;
     limits.max_sequence_frames=1;
     limits.max_color_profile_size=maximumProfileBytes;
-    limits.max_memory_block_size=std::clamp<std::uint64_t>(planeBytes*2,16ull*1024*1024,256ull*1024*1024);
-    limits.max_total_memory=std::clamp<std::uint64_t>(planeBytes*8,64ull*1024*1024,1024ull*1024*1024);
+    limits.max_memory_block_size=std::clamp<std::uint64_t>(planeBytes*2,16ull*1024*1024,(photographic?512ull:256ull)*1024*1024);
+    limits.max_total_memory=std::clamp<std::uint64_t>(planeBytes*8,64ull*1024*1024,(photographic?2048ull:1024ull)*1024*1024);
     if(heif_context_set_security_limits(context.get(),&limits).code!=heif_error_Ok)return Failure(DecodeError::resource_limit);
     heif_context_set_max_decoding_threads(context.get(),0); // Tiles decode on the calling thread.
     auto status=heif_context_read_from_memory_without_copy(context.get(),data,bytes.size(),nullptr);
@@ -254,6 +259,9 @@ DecodeResult DecodeStill(Bytes bytes,const DecodeOptions& options,std::uint32_t 
     if(width<=0||height<=0||codedWidth<=0||codedHeight<=0)return Failure(DecodeError::invalid_dimensions);
     if(!Dimensions(std::uint32_t(width),std::uint32_t(height),options)
         ||!Dimensions(std::uint32_t(codedWidth),std::uint32_t(codedHeight),options))return Failure(DecodeError::invalid_dimensions);
+    // The pinned libaom decodes at most 8192 per side in one coded image; a grid may be larger.
+    if(codedItemType==av1Item&&heif_item_get_item_type(context.get(),heif_image_handle_get_item_id(handle.get()))==av1Item
+        &&(std::uint32_t(codedWidth)>maximumAvifDimension||std::uint32_t(codedHeight)>maximumAvifDimension))return Failure(DecodeError::invalid_dimensions);
     if(const auto error=Alpha(context.get(),handle.get(),codedItemType);error!=DecodeError::none)return Failure(error);
     Colour colour;
     if(const auto error=DecideColour(handle.get(),colour);error!=DecodeError::none)return Failure(error);

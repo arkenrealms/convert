@@ -39,15 +39,15 @@ recomputed over the extracted tree and matches.
 | minimp3 | commit `ea99364f` | CC0-1.0 | audio codecs | yes |
 | LAME (libmp3lame) | 3.100 | LGPL-2.0-or-later | audio codecs | yes (static) |
 | nlohmann/json | 3.12.0 (commit `f8eee1bb`) | MIT | MCP protocol, schema runtime | yes |
-| libheif | 1.23.7 | LGPL-3.0-or-later | image codecs (HEIC/AVIF, not admitted) | yes (static) |
+| libheif | 1.23.7 | LGPL-3.0-or-later | image codecs (HEIC/AVIF, `convert_file`) | yes (static) |
 | libde265 | 1.1.3 | LGPL-3.0-or-later | via libheif (HEVC) | yes (static) |
 | libaom | 3.15.3 | BSD-2-Clause AND LicenseRef-AOM-Patent-License-1.0 | via libheif (AV1) | yes (static) |
 | libheif HEVC-only / AV1-only instances (recipes `libheif-1.23.7-hevc-v1`, `libheif-1.23.7-av1-v1`), libde265 recipe v1 | same versions | as above | `tests/heif_dependencies`, `tests/avif_dependencies` | no (test-only) |
 | Apple `patch` 2.0-12u11 (recipe `apple-patch-2.0-12u11-macos-v1`) | system tool | NOASSERTION (system) | build tool profile, macOS | no (not compiled or linked) |
 
 Components marked "yes (static)" are statically linked archives built from the pinned
-sources. HEIC and AVIF are compiled for development qualification only: no MCP tool,
-format value or conversion profile admits them, but the code is present in the binary.
+sources. HEIC and AVIF are admitted by `convert_file` in the standalone server only; no
+typed tool accepts them.
 
 ## stb_image and stb_image_write
 
@@ -838,7 +838,7 @@ SOFTWARE.
   and `.../libheif-1.23.7-av1/COPYING`.
 - Used by: `arken_image_codecs_v1` with `ARKEN_IMAGE_CODECS_V1_HEIF` ON: memory-only HEIC
   decoding (`src/heif.cpp`) and still-AVIF decoding and encoding (`src/avif.cpp`) through
-  `src/heif_common.cpp`. Not admitted by any MCP tool (development qualification only).
+  `src/heif_common.cpp`. Admitted by the `convert_file` MCP tool only.
 - Linking: statically linked into `arken-convert-commands`. See `LGPL_COMPLIANCE.md`.
 - Modified: yes, six exact-file replacements. On the native server build only the two
   CMake files and an added `#include <stdexcept>` take effect; the other changes are
