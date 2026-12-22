@@ -1134,6 +1134,10 @@ private:
     Footers documentFooters_;
 };
 
+Error ContainerError(cfb::Error error) {
+    if (error == cfb::Error::truncated) return Error::truncated;
+    return error == cfb::Error::allocation_failed ? Error::allocation_failed : Error::invalid_container;
+}
 constexpr std::string_view documentStream = "PowerPoint Document", dualStorage = "PP97_DUALSTORAGE";
 } // namespace
 
@@ -1155,7 +1159,7 @@ Result Extract(Bytes source, const Options& options, const Limits& limits) noexc
         bounded.maximumSourceBytes = limits.maximumSourceBytes;
         bounded.maximumStreamBytes = limits.maximumModelBytes;
         const auto opened = cfb::Open(source, bounded);
-        if (!opened) return fail(Error::invalid_container);
+        if (!opened) return fail(ContainerError(opened.error));
         const auto& file = opened.file;
         if (file.contains("EncryptedPackage")) return fail(Error::encrypted);
         // PowerPoint 95 & 97 files keep the 97 presentation in its own storage.
@@ -1168,7 +1172,7 @@ Result Extract(Bytes source, const Options& options, const Limits& limits) noexc
         if (entry == cfb::noEntry || file.entries()[entry].kind != cfb::EntryKind::stream)
             return fail(file.contains("PP40") ? Error::unsupported_version : Error::not_presentation);
         const auto stream = file.read(entry);
-        if (!stream) return fail(Error::invalid_container);
+        if (!stream) return fail(ContainerError(stream.error));
         const Bytes data(stream.bytes);
         // PowerPoint 95 streams open with a 16-bit record type 3 and a segment length of 65535.
         if (data.size() >= 8 && U32(data, 0) == 3 && U32(data, 4) == 0xffff) return fail(Error::unsupported_version);
@@ -1196,6 +1200,7 @@ std::string_view ErrorCode(Error error) noexcept {
         case Error::source_limit: return "source_limit";
         case Error::not_compound_file: return "not_compound_file";
         case Error::open_xml_package: return "open_xml_package";
+        case Error::truncated: return "truncated";
         case Error::invalid_container: return "invalid_container";
         case Error::not_presentation: return "not_presentation";
         case Error::unsupported_version: return "unsupported_version";
@@ -1220,6 +1225,7 @@ std::string_view ErrorMessage(Error error) noexcept {
         case Error::source_limit: return "The presentation is larger than this conversion admits.";
         case Error::not_compound_file: return "The file is not a PowerPoint 97-2003 presentation.";
         case Error::open_xml_package: return "The file is a ZIP package (probably PPTX), not a PowerPoint 97-2003 presentation.";
+        case Error::truncated: return "The presentation file is truncated.";
         case Error::invalid_container: return "The compound file that holds the presentation is damaged or too large.";
         case Error::not_presentation: return "The compound file holds no PowerPoint document.";
         case Error::unsupported_version: return "Presentations from PowerPoint 95 or earlier are not supported.";

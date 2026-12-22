@@ -358,6 +358,7 @@ void Damage() {
         const auto result = ppt::Extract(std::span(file).first(cut));
         Check(!result && result.document.blocks.empty(), "truncated file accepted at " + std::to_string(cut));
     }
+    Reject(Data(file.begin(), file.end() - 1024), ppt::Error::truncated, "truncated container");
     // Truncated or damaged document stream inside an intact container.
     Deck deck;
     deck.masters = {Record(15, 0, 1016, MasterStyle(1, {1, -1, 0}))};

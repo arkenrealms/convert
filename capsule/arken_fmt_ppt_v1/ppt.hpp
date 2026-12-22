@@ -16,6 +16,7 @@ enum class Error : std::uint32_t {
     source_limit,
     not_compound_file,    // no OLE2 signature
     open_xml_package,     // a ZIP (PPTX) package under a legacy extension
+    truncated,            // the compound file ends before data it refers to
     invalid_container,    // the compound file is damaged or beyond the reader's limits
     not_presentation,     // no "PowerPoint Document" stream
     unsupported_version,  // PowerPoint 95 or earlier
