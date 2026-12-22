@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_audiofx_v1",
+  "name": "Arken Format: audio processing filter",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only audio filter (deterministic band-limited rational resampling, documented channel mapping, bit-depth conversion with optional TPDF dither) over the canonical integer PCM audio model, registered as a Filter with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
