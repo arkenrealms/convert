@@ -51,7 +51,8 @@ readers, so the capsule contributes no `Sample`; no third-party code.
 - Tables: `tabular` up to 30 rows and 1500 characters, else `longtable`; natural columns up to 80
   characters, else equal `p` columns (3em each above 20 columns). A single row higher than a page
   still overflows.
-- Code: `verbatim`; code that itself contains `\end{verbatim}` becomes escaped typewriter lines.
+- Code: `verbatim`; code that itself contains `\end{verbatim}`, or a line over 60000 bytes (TeX's
+  input buffer is finite), becomes escaped typewriter lines.
   Tabs become spaces (`code_tabs_expanded`), the language is not carried
   (`code_languages_dropped`). Very long code lines run past the margin.
 - Escapes: `\ { } $ & # % _ ^ ~`, and `< > | " ' `` ` ``, which depend on the font encoding. `\/`
@@ -63,6 +64,8 @@ readers, so the capsule contributes no `Sample`; no third-party code.
   Characters marked `declare` (Greek letters that look Latin, wide spaces, some shapes) stay UTF-8
   and get a `\DeclareUnicodeCharacter` for pdfTeX in the preamble; so do table characters in code.
   Accented Latin and other characters that LaTeX's own utf8 tables define pass through.
+  Nine Latin Extended-A letters are not among them (U+0126, 0127, 0138, 013F, 0140, 0149, 0166,
+  0167, 017F) and belong to the next group.
 - Everything else (Cyrillic, CJK, emoji, accented Greek, combining marks) passes through as UTF-8,
   is counted in `unicode_engine_characters`, and the file opens with `% !TEX program = lualatex`:
   pdfLaTeX stops at such characters, the other engines need a font that has them (the default
@@ -97,8 +100,8 @@ them under their Unicode names.
 ## Limits and failures
 
 Output bytes are checked on every append (`output_limit`, 64 MiB default); blocks, runs, rows and
-cells together count against `maximumItems` before work (`item_limit`); 1024 table columns
-(`table_limit`). Also `invalid_options`, `invalid_model`, `empty_document`, `allocation_failed`.
+cells together count against `maximumItems` before work (`item_limit`); 1024 table columns, in
+LaTeX 256 because TeX itself stops at 257 (`table_limit`). Also `invalid_options`, `invalid_model`, `empty_document`, `allocation_failed`.
 No recursion; work is linear in the model.
 
 ## Evidence
@@ -127,11 +130,22 @@ special characters in many positions, all symbols, structure limits and 1000 ran
   jgm/pandoc, mwilliamson/python-mammoth, python-openxml/python-docx, scanny/python-pptx and
   w3c/epub-tests. 484 are readable by the document capsule and 442 of those have text; the other
   42 are `empty_document`.
-- The two misses are the readers': pandoc loses a digit after `\newline` in one random table
-  cell (the PDF has it), and one symbol in Typst's fallback code font is not extracted.
-- pandoc's LaTeX reader ignores `\textquotedbl`, `\textquotesingle` and `\textasciigrave`, although its writer
-  uses the latter two; the oracle substitutes them first.
+- The two misses: pandoc lost a digit after `\newline` in one random table cell (since fixed by
+  writing `\newline{}`), and one symbol in Typst's fallback code font is not extracted.
+- pandoc's LaTeX reader ignores `\textbar` (which its writer uses), `\textquotedbl`, `\textquotesingle` and `\textasciigrave`, although its writer
+  uses the latter two; the oracle substitutes the last three first.
 - The symbol table was compared entry by entry with pandoc's Unicode rendering of each command.
 - Found and fixed this way: `/` before a closing `*` opened a Typst comment; links in headings and
   links right after run-in headings corrupted the LaTeX contents file; dash ligatures in
   LuaLaTeX; dash and quote commands pandoc does not read; the swapped groff glyphs.
+
+Independent review, 2026-12-22, with inputs of its own: 1600 random paragraphs compared character by
+character for bold, italic and link through pandoc (LaTeX, DocBook), 4500 through `typst query`,
+1200 random blocks through groff's overstruck output; every character passed to pdfLaTeX compiled
+one by one, in text and in code; link targets read back from the PDF; 201 documents from shallow
+clones of PHPOffice/PHPWord and apache/poi. Fixed: the nine letters above were not counted, tables
+over 256 columns were a fatal TeX error, pandoc lost the digits or bracket after a soft hyphen
+(`\-` is now `\-{}`) or at the start of a
+line in a table cell (4 of the 201 documents; `\newline` is now `\newline{}`), `unicode_engine_characters` counted headings with links twice, and code lines
+beyond TeX's buffer stopped it. Typst 0.15.2's PDF export fails with an internal error when a link's text
+ends with a space and a soft hyphen; the markup is valid.

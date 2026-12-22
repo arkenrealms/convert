@@ -136,6 +136,24 @@ void Escaping() {
     }
     Equal(Latex(D({P("\u2013\u2014- ?` ,\u201e")})), "--\\/---\\/- ?\\/\\textasciigrave{} ,\u201e\n", "LaTeX ligatures");
     Equal(Latex(D({P("a-\n-b")})), "a-\\\\\n-b\n", "no \\/ after a line break");
+    // The Latin Extended-A letters pdfLaTeX does not define; their neighbours it does.
+    for (const char32_t c : {0x126, 0x127, 0x138, 0x13F, 0x140, 0x149, 0x166, 0x167, 0x17F})
+        for (const auto& d : {D({P(Utf8(c))}), D({Code(Utf8(c))})})
+            Check(texw::Write(Format::latex, d).counts.unicodeEngineCharacters == 1, "letter without a T1 definition");
+    Check(texw::Write(Format::latex, D({P("\u0125\u0128\u0137\u0139\u013E\u0148\u014A\u0165\u0168\u017E")})).counts.unicodeEngineCharacters == 0, "T1 letters");
+    // The contents entry of a heading with a link repeats its text, not its count.
+    Check(texw::Write(Format::latex, D({B(Kind::heading, {R("\u0416", false, false, "http://a.example")}, 1)})).counts.unicodeEngineCharacters == 1, "heading counted twice");
+    // Readers take what follows a bare \- for its argument.
+    Equal(Latex(D({P("a\u00AD12 \u00AD[y]")})), "a\\-{}12 \\-{}[y]\n", "soft hyphen");
+    // A code line beyond TeX's input buffer cannot be verbatim.
+    Check(Latex(D({Code(std::string(60000, 'x'))})).starts_with("\\begin{verbatim}"), "long code line");
+    const auto lengthy = Latex(D({Code("a\n" + std::string(250000, 'x'))}));
+    Check(lengthy.starts_with("\\begin{flushleft}"), "overlong code line");
+    for (std::size_t at = 0; at < lengthy.size();) {
+        const auto end = lengthy.find('\n', at);
+        Check(end - at < 61000, "overlong LaTeX line");
+        at = end + 1;
+    }
     Check(Latex(D({P("a-"), Code("-\\end{verbatim}")})).find("\\ttfamily\n-\\textbackslash{}") != std::string::npos, "no \\/ at the start of code");
     // Whatever would start a construct at the start of a line or argument.
     const std::pair<const char*, const char*> typst[] = {{"= a", "\\= a"}, {"- a", "\\- a"}, {"+ a", "\\+ a"}, {"/ a: b", "\\/ a: b"}, {"12. a", "12\\. a"}, {"a 1. b", "a 1. b"},
@@ -206,7 +224,7 @@ void Structure() {
     const auto ragged = D({T({{C("a"), C("b"), C("c")}, {C("d")}, {C("e\nf"), C("")}})});
     Equal(Text(Format::typst, ragged), "#table(\n  columns: 3,\n  table.header([a], [b], [c]),\n  [d], [], [],\n  [e \\\n    f], [], [],\n)\n", "Typst table");
     Equal(Latex(ragged), "\\begin{center}\n\\begin{tabular}{p{\\dimexpr 0.333\\linewidth-2\\tabcolsep\\relax}p{\\dimexpr 0.333\\linewidth-2\\tabcolsep\\relax}p{\\dimexpr 0.333\\linewidth-2\\tabcolsep\\relax}}\n"
-        "\\hline\na & b & c \\\\\n\\hline\nd &  &  \\\\\ne\\newline\nf &  &  \\\\\n\\hline\n\\end{tabular}\n\\end{center}\n", "LaTeX table");
+        "\\hline\na & b & c \\\\\n\\hline\nd &  &  \\\\\ne\\newline{}\nf &  &  \\\\\n\\hline\n\\end{tabular}\n\\end{center}\n", "LaTeX table");
     Equal(Docbook(ragged), "<informaltable>\n<tgroup cols=\"3\">\n<colspec/><colspec/><colspec/>\n<thead>\n<row><entry>a</entry><entry>b</entry><entry>c</entry></row>\n</thead>\n<tbody>\n"
         "<row><entry>d</entry><entry/><entry/></row>\n<row><entry><literallayout>e\nf</literallayout></entry><entry/><entry/></row>\n</tbody>\n</tgroup>\n</informaltable>\n", "DocBook table");
     Equal(Man(ragged), ".PP\n.TS\nlB lB lB\nl l l.\n\\&a\t\\&b\t\\&c\n_\n\\&d\t\t\nT{\ne\n.br\nf\nT}\t\t\n.TE\n", "man table");
@@ -495,10 +513,11 @@ void Bounds() {
         limits.maximumItems = items - 1;
         Check(texw::Write(format, tour, {}, limits).error == texw::Error::item_limit, "item limit ignored");
         limits = {};
-        Check(bool(texw::Write(format, D({T({doc::Row(1024, C("x"))})}))), "1024 columns");
-        Check(texw::Write(format, D({T({doc::Row(1025, C("x"))})})).error == texw::Error::table_limit, "column limit ignored");
+        const std::size_t columns = format == Format::latex ? 256 : 1024; // TeX stops at 257
+        Check(bool(texw::Write(format, D({T({doc::Row(columns, C("x"))})}))), "widest table");
+        Check(texw::Write(format, D({T({doc::Row(columns + 1, C("x"))})})).error == texw::Error::table_limit, "column limit ignored");
         // A wide row must not multiply many narrow ones past the output budget.
-        doc::Block sparse = T({doc::Row(1024, C("x"))});
+        doc::Block sparse = T({doc::Row(columns, C("x"))});
         sparse.rows.resize(200000);
         limits.maximumOutputBytes = 1024 * 1024;
         Check(texw::Write(format, D({sparse}), {}, limits).error == texw::Error::output_limit, "sparse table");
