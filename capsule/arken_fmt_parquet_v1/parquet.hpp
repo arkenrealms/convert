@@ -69,7 +69,7 @@ struct ReadReport {
 };
 struct DecodeResult {
     Error error = Error::none;
-    std::string detail; // one sentence for a person; names the column where one is involved
+    std::string detail; // one sentence for a person; names the column where one is involved; empty for allocation_failed
     Table table;
     ReadReport report;
     explicit operator bool() const noexcept { return error == Error::none; }
