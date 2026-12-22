@@ -295,6 +295,7 @@ void Mp4() {
     ExpectCode(aac::DecodeMp4(Mux(stream, {std::byte{0x15}})), "invalid_configuration", "cut configuration");
     ExpectCode(aac::DecodeMp4(Mux(stream, {std::byte{0x16}, std::byte{0x88}})), "invalid_configuration", "reserved rate");
     ExpectCode(aac::DecodeMp4(Mux(stream, {std::byte{0xf8}, std::byte{0x9b}, std::byte{0x10}})), "unsupported_profile", "ALS");
+    ExpectCode(aac::DecodeMp4(Mux(stream, {std::byte{0xf9}, std::byte{0x56}, std::byte{0x20}})), "unsupported_profile", "xHE-AAC");
     ExpectCode(aac::DecodeMp4(Mux(stream, {std::byte{0x35}, std::byte{0x88}})), "unsupported_profile", "scalable");
     ExpectCode(aac::DecodeMp4(Mux(stream, lc), {false, 2}), "no_audio_track", "second track");
     ExpectCode(aac::DecodeMp4(stream), "wrong_magic", "ADTS as MP4");

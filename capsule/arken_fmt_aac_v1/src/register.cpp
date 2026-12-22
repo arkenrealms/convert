@@ -132,7 +132,7 @@ void arken_fmt_aac_register(registry::Registry& target) {
         decoder.format = id;
         decoder.model = std::string(registry::kind::audio);
         decoder.options = {{"audio_track", "integer:1..256", "1", "Which audio track to read, counting audio tracks only."}, skip};
-        decoder.notes = "AAC-LC, HE-AAC v1 and v2, ER AAC-LC, AAC-LD, AAC-ELD and xHE-AAC of one track, 1 to 8 channels, to 16-bit PCM. The edit list and iTunSMPB "
+        decoder.notes = "AAC-LC, HE-AAC v1 and v2, ER AAC-LC, AAC-LD and AAC-ELD of one track, 1 to 8 channels, to 16-bit PCM. The edit list and iTunSMPB "
             "trim encoder delay and padding. Other tracks and tags are ignored and counted. Other codecs and encrypted audio are rejected by name.";
         decoder.run = [](registry::Bytes source, const registry::Options& options, const registry::Limits& limits) { return Decode(source, options, limits, true); };
         target.addDecoder(std::move(decoder));
