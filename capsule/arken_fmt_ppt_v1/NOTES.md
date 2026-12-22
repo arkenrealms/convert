@@ -59,7 +59,8 @@ surrogates become U+FFFD.
 | Nested groups | 64 | `nesting_limit` |
 
 Leaf data interpreted is also bounded to 16 times the stream size (`record_limit`), which stops
-overlapping persist offsets from multiplying work.
+overlapping persist offsets from multiplying work. Footer text repeated by fields and link targets repeated by
+runs count against the model limit.
 
 ## Evidence
 
@@ -81,6 +82,10 @@ overlapping persist offsets from multiplying work.
   - `catppt` words missing from this output were listed and reviewed: theme names, footers, comments and
     text from earlier saves, none of it on a live slide by the reference walk. `catppt` in turn misses
     most text box content that this reader extracts.
+
+- Independent review: 111 `poi` files opened by both this reader and LibreOffice (PPT to PPTX, read with
+  python-pptx) agree on slide counts and slide words apart from footers, slide numbers and dates (LibreOffice reads no text from the broken edit chain); decks
+  written by LibreOffice from python-pptx sources (tables, merged cells, groups, 300 slides) match their source.
 
 ## Known gaps
 
