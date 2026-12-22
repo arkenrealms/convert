@@ -219,7 +219,7 @@ const mcp::Server& server() {
    "Convert images, audio (WAV, FLAC and AIFF losslessly; Ogg Vorbis, Ogg Opus and MP3 as labelled lossy formats), documents (DOCX, RTF, PPTX, ODT, ODP, EPUB to text or Markdown), tables (CSV, TSV, JSON, XLSX, ODS to CSV, TSV or JSON) "
    "and markup (HTML and Markdown, SRT and WebVTT) inside the launch-selected folder. "
    "convert_file reaches every registered format, including ones without a dedicated tool; list_formats enumerates them and identify_file recognises a file. Paths are relative; parents must exist. "
-   "Output files are created exclusively, never overwritten; sources are never modified. Limits differ by family: 8 MiB images, 64 MiB audio, 32 MiB documents and tables, 8 MiB markup. "
+   "Output files are created exclusively, never overwritten; sources are never modified. Limits differ by family: 8 MiB images (64 MiB through convert_file), 64 MiB audio, 32 MiB documents and tables, 8 MiB markup. "
    "Results state what a conversion did not carry: source_frames for multi-frame images, skipped_metadata, channel_mask_dropped and the lossy and encoder-delay labels for audio, excluded_* counts for documents, "
    "formulas and merged ranges for tables, dropped and degraded counts for markup. "
    "Discovery is free of filesystem effects. No upload, account, network or payment is required.",
