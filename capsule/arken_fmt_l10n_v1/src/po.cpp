@@ -368,7 +368,7 @@ Encoded WritePo(const Table& table, const WriteOptions& options, const Limits& l
         auto w = FromTable(table, {"key", "target"}, limits);
         std::vector<Message> messages;
         std::map<std::string, std::size_t> plurals; // context EOT id -> message
-        std::set<std::string> seen;
+        std::map<std::string, bool> seen; // context EOT id -> is a plural
         const Unit* header = nullptr;
         std::size_t headerAt = 0;
         for (const auto& u : w.units) {
@@ -415,7 +415,13 @@ Encoded WritePo(const Table& table, const WriteOptions& options, const Limits& l
                     continue;
                 }
             }
-            if (!seen.insert(identity).second) Fail("duplicate_key", "Two rows describe the same message (same context and msgid).");
+            if (const auto [held, fresh] = seen.emplace(identity, m.isPlural); !fresh) {
+                // gettext has one name space for plain and plural messages; Android has two.
+                m.context += std::string(m.context.empty() ? "" : "|") + (m.isPlural ? "plural" : "single");
+                if (held->second == m.isPlural || !seen.emplace(m.context + '\4' + m.id, m.isPlural).second)
+                    Fail("duplicate_key", "Two rows describe the same message (same context and msgid).");
+                w.counts.add("contexts_added");
+            }
             m.comment = u.comment;
             m.flags = u.flags;
             m.forms.push_back(&u);
