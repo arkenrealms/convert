@@ -49,6 +49,10 @@ One frame, content size and checksum always present, single-threaded, determinis
 4. Peak memory while reading is the payload (briefly up to twice it while the buffer grows) plus the window,
    plus the expanded tar copy. Path strictness (`tar -c .` paths, sparse files) is the tar capsule's.
 5. No intrinsics or assembly: slower than the system `zstd`, same bytes on every host.
+6. Upstream's development branch (after 1.5.7) refuses some malformed entropy tables that 1.5.7 reads: of the seven
+   files now in `golden-decompression-errors`, four (`huf_weights_symbol12`, `huf_weights_symbol20`,
+   `truncated_fse_huffman_weights`, `truncated_fse_sequence_table`) are read, with the same bytes as the 1.5.5 CLI and
+   python-zstandard's 1.6.0, and without sanitizer findings. A later release of the library closes this.
 
 ## Proof
 
