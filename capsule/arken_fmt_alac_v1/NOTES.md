@@ -20,6 +20,8 @@ still means the `m4a` format; Apple Lossless in a `.m4a` file needs `output_form
   configuration; a zero rate or channel count there falls back to the sample entry.
 - Codec configuration: the bare 24 bytes, the older form inside `frma` and `alac` atoms, inside a
   QuickTime `wave` atom, and with the optional channel layout record.
+- A Rice limit of 0 (FFmpeg at compression level 0) is accepted for uncompressed packets; a compressed
+  packet is then `corrupt_stream`.
 - Compressed and uncompressed packets, partial packets, fill and data elements, LFE elements, shifted
   low bytes at every depth, both prediction modes, and a closing packet without frames (CoreAudio).
 - Channels above two leave the codec as C L R (Ls Rs) ... and are brought into WAVE order with a mask:
@@ -29,6 +31,9 @@ still means the `m4a` format; Apple Lossless in a `.m4a` file needs `output_form
   box of the container is not used: FFmpeg writes its source layout there, not the stream's.
 - Edit lists and iTunSMPB are applied as the mp4 capsule describes. Several sample descriptions are
   accepted when they are identical.
+- Several samples may share the same bytes, but packet bytes in total may not exceed the source size plus
+  16 bytes per decoded sample (`sample_limit`): otherwise a small file could repeat a large packet
+  without audio for hours.
 - A packet must hold every channel, equal lengths and the end element; anything else is
   `corrupt_stream` with the packet number. ALAC has no checksum, so damage inside the entropy-coded
   bits of a packet can decode to wrong samples without an error.
@@ -74,7 +79,7 @@ predictors rely on wrap-around; UBSan therefore does not report signed overflow 
   boundary; truncation at every prefix of the first KiB and densely after it for 12 files; 21,600 seeded
   damaged files; the registry route of every sample.
 - `alac_oracle_tests` (needs ffmpeg; prints SKIPPED without it): FFmpeg 6.1 decodes 128 of our files (all
-  depths, channel counts, four signals, six rates) to the exact input, and we decode 192 of its files (16
+  depths, channel counts, four signals, six rates) to the exact input, and we decode 198 of its files (16
   and 24 bits, M4A, MOV and MP4; FFmpeg cannot write 20 or 32) exactly, plus shifted packets, a
   fragmented file and one cut with an edit list.
 - Built into the complete server: `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass. `docs/FORMATS.md`

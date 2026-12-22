@@ -14,7 +14,7 @@
     "root": "sdk",
     "path": "third_party/alac",
     "commit": "c38887c5c5e64a4b31108733bd79ca9b2496d987",
-    "treeSha256": "1c512c1ede022baf761330e0ca6dab15e0e08d96f44e89e33308cb3b7774088c",
+    "treeSha256": "dd38b0dd71db1d9ab96a2df4708fa7a209f3e5030b573385eb5d679e2ff9dcf3",
     "files": [
       {
         "path": "ALACAudioTypes.h",
@@ -30,7 +30,7 @@
       },
       {
         "path": "ALACDecoder.cpp",
-        "sha256": "6ba6648bbf7e8f1d95667fe41cc7d8e46f875dd98b7ccfe707051e61fac9a7eb"
+        "sha256": "8e70431332eea8d6fa7bd45c6e4e1e51db0a4f9b738462d8d9f75e0b6d623e26"
       },
       {
         "path": "ALACDecoder.h",

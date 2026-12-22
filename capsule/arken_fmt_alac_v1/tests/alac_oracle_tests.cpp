@@ -104,6 +104,17 @@ void Generated(const std::string& dir) {
                     ++theirs;
                 }
             }
+    // Compression level 0: every packet uncompressed and a Rice limit of 0 in the configuration.
+    for (const std::uint32_t bits : {16u, 24u})
+        for (const std::uint32_t channels : {1u, 2u, 6u}) {
+            const auto audio = Make(bits, channels, 9000, 48000, 0);
+            Write(raw, Raw(audio));
+            Check(Shell("ffmpeg -v error -y -f s32le -ar 48000 -ch_layout " + std::string(Name(channels)) + " -i " + Quote(raw)
+                + " -c:a alac -compression_level 0 -sample_fmt " + (bits == 16 ? "s16p" : "s32p") + " " + Quote(file)) == 0, "ffmpeg could not encode at level 0");
+            const auto decoded = alac::Decode(Read(file));
+            Check(decoded && decoded.audio.samples == audio.samples, "ffmpeg level 0 file: " + std::string(alac::ErrorCode(decoded.error)));
+            ++theirs;
+        }
     // Packets no encoder here writes: 16- and 20-bit pairs with a shifted-off low byte and mixing.
     for (const std::uint32_t bits : {16u, 20u}) {
         std::vector<std::byte> packet;
