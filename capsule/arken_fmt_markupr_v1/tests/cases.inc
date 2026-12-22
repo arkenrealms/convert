@@ -36,7 +36,7 @@ h3 Sub
         ""},
     {0, "inline",
 R"~~~~(An *emphasis*, **strong**, ``lit *x*``, \*not\*, a*b*c, 2 * 3 * 4, and
-re\ **mid**\ word, `title`, :code:`x = 1`, :ref:`Text <target>`, :pep:`8`, "*quoted*" ("*").
+re\ **mid**\ word, `title`, :code:`x = 1`, :ref:`Text <target>`, :pep:`8`, "*quoted*" ("*") *\*star\**.
 
 `Site <https://a.org/x>`_, again Site_, `two words`_, name_, anon__, `other anon`__ and missing_.
 https://b.org/p(q). and <me@c.org>, |sub|, |logo|, |unknown|, a note [1]_ and `rel <docs/x.rst>`__, *open.
@@ -53,7 +53,7 @@ __ https://anon.org/2
    :target: https://logo.org/
 .. [1] The note.
 )~~~~",
-R"~~~~(p An {i}emphasis{}, {b}strong{}, lit *x*, *not*, a*b*c, 2 * 3 * 4, and re{b}mid{}word, title, x = 1, Text, PEP 8, "{i}quoted{}" ("*").
+R"~~~~(p An {i}emphasis{}, {b}strong{}, lit *x*, *not*, a*b*c, 2 * 3 * 4, and re{b}mid{}word, title, x = 1, Text, PEP 8, "{i}quoted{}" ("*") {i}*star*{}.
 p {<https://a.org/x>}Site{}, again {<https://a.org/x>}Site{}, {<https://two.org/>}two words{}, name, {<https://anon.org/1>}anon{}, {<https://anon.org/2>}other anon{} and missing. {<https://b.org/p(q)>}https://b.org/p(q){}. and <{<mailto:me@c.org>}me@c.org{}>, {i}replaced{} text, {<https://logo.org/>}Logo{}, |unknown|, a note [1] and {<docs/x.rst>}rel{}, *open.
 p [1] The note.
 )~~~~",
@@ -508,9 +508,11 @@ Author Name <a@b.org>
 v1.0, 2024
 :toc:
 :url: https://a.org
+:long: over \
+  two lines
 // comment
 
-Preamble by {author} at {url}[Site] and {unknown}.
+Preamble by {author} at {url}[Site], {long} and {unknown}.
 
 == Section
 === Sub ===
@@ -553,7 +555,7 @@ End. +
 Line.
 )~~~~",
 R"~~~~(h1 Document Title
-p Preamble by Author Name at {<https://a.org>}Site{} and {unknown}.
+p Preamble by Author Name at {<https://a.org>}Site{}, over two lines and {unknown}.
 h2 Section
 h3 Sub
 h3 Setext
@@ -567,15 +569,15 @@ p Shown.
 rule
 p End.\nLine.
 )~~~~",
-        "comments_dropped=2 metadata_dropped=4 macros_dropped=7 conditional_lines_skipped=2 admonitions=1 captions_kept=1 images_replaced=1"},
+        "comments_dropped=2 metadata_dropped=5 macros_dropped=7 conditional_lines_skipped=2 admonitions=1 captions_kept=1 images_replaced=1"},
     {3, "inline",
 R"~~~~(*bold* _italic_ `mono` *_both_* a**b**c __d__e #mark# [.role]#text# H~2~O x^2^ "`curly`" it`'s \*no* a*b*c 2 * 3 * 4.
 link:doc.html[Doc] https://a.org[Site^] https://b.org[] https://c.org/x. <https://d.org> me@e.org mailto:f@g.org[Mail] <<sec,See>> xref:x.adoc[X].
-`+*lit*+` +pass _x_+ kbd:[Ctrl+C] image:i.png[Icon] icon:x[] footnote:[A note.] [[anchor]]after &copy; {plus} \{url} \https://z.org stem:[x^2] menu:File[Save].
+`+*lit*+` +pass _x_+ kbd:[Ctrl+C] image:i.png[Icon] icon:x[] footnote:[A note.] [[anchor]]after &copy; {plus} \{url} \https://z.org stem:[x^2] menu:File[Save] seelink:x.html[X] wordfootnote:[Y].
 )~~~~",
-R"~~~~(p {b}bold{} {i}italic{} mono {bi}both{} a{b}b{}c {i}d{}e mark text H2O x2 “curly” it’s *no* a*b*c 2 * 3 * 4. {<doc.html>}Doc{} {<https://a.org>}Site{} {<https://b.org>}https://b.org{} {<https://c.org/x>}https://c.org/x{}. {<https://d.org>}https://d.org{} {<mailto:me@e.org>}me@e.org{} {<mailto:f@g.org>}Mail{} See X. *lit* pass _x_ Ctrl+C Icon [A note.] after © + {url} https://z.org x^2 File > Save.
+R"~~~~(p {b}bold{} {i}italic{} mono {bi}both{} a{b}b{}c {i}d{}e mark text H2O x2 “curly” it’s *no* a*b*c 2 * 3 * 4. {<doc.html>}Doc{} {<https://a.org>}Site{} {<https://b.org>}https://b.org{} {<https://c.org/x>}https://c.org/x{}. {<https://d.org>}https://d.org{} {<mailto:me@e.org>}me@e.org{} {<mailto:f@g.org>}Mail{} See X. *lit* pass _x_ Ctrl+C Icon [A note.] after © + {url} https://z.org x^2 File > Save see{<x.html>}X{} word [Y].
 )~~~~",
-        "macros_dropped=1 attributes_dropped=1 anchors_dropped=1 literal_constructs=1 footnotes_kept=1 images_replaced=1 internal_links_flattened=2 inline_code_flattened=2 source_styles_dropped=7"},
+        "macros_dropped=1 attributes_dropped=1 anchors_dropped=1 literal_constructs=1 footnotes_kept=2 images_replaced=1 internal_links_flattened=2 inline_code_flattened=2 source_styles_dropped=7"},
     {3, "lists",
 R"~~~~(* one
 continued

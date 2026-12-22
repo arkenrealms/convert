@@ -215,7 +215,7 @@ void Rst::inlineInto(Runs& out, sv s, unsigned depth) {
             const bool strong = i + 1 < s.size() && s[i + 1] == '*';
             const std::size_t length = strong ? 2 : 1;
             if (opens(s, i, length)) {
-                const auto end = find(strong ? 0 : 1, strong ? "**" : "*", i + length + 1, true);
+                const auto end = find(strong ? 0 : 1, strong ? "**" : "*", i + length + (s[i + length] == '\\' ? 2 : 1), true);
                 if (end != npos) {
                     flush();
                     Style style;
@@ -275,7 +275,7 @@ void Rst::inlineInto(Runs& out, sv s, unsigned depth) {
             continue;
         }
         if (c == '_' && i + 1 < s.size() && s[i + 1] == '`' && opens(s, i, 2)) {
-            const auto end = find(4, "`", i + 3, true);
+            const auto end = find(4, "`", i + (s[i + 2] == '\\' ? 4 : 3), true);
             if (end != npos) {
                 ++b.c.anchorsDropped;
                 plain += unescaped(s.substr(i + 2, end - i - 2));
