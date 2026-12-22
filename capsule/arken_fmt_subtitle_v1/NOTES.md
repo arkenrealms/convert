@@ -69,7 +69,7 @@ option such as `shift_ms` or `text_encoding` is given.
   A paragraph with timed spans becomes one cue per distinct state. Bold, italic and underline from
   attributes, chained style references, nested region styles and inheritance; region begin, end and dur; white space collapses
   unless xml:space is preserve; ttm:agent is the speaker; tts:display none drops text (a single `set`
-  to auto times it). Lenient: `12.5` and `1:02.5` times, missing namespace. Apple Music files
+  to auto times it). Lenient: `12.5`, `1:02.5` and `00:00:01,250` times, missing namespace. Apple Music files
   (`itunes:timing`) use absolute times, and word times are dropped. Dropped and counted: all other
   styling, regions, animation, media and foreign elements. Rejected: wall-clock times, DTD internal
   subsets, undeclared entities, image profiles (`unsupported_variant`).

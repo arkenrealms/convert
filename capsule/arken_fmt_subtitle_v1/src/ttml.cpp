@@ -150,6 +150,13 @@ private:
     std::int64_t parseTime(View text) {
         text = Trim(text);
         std::size_t at = 0;
+        // A decimal comma, as in SubRip, is outside the grammar but written by some tools.
+        if (const auto comma = text.find(','); comma != View::npos && text.find_first_of(".,", comma + 1) == View::npos && text.find('.') == View::npos) {
+            notes_.count("loose_time_expressions");
+            std::string pointed(text);
+            pointed[comma] = '.';
+            return parseTime(pointed);
+        }
         // Outside the grammar but common in lyrics files: "12.345" (seconds) and "1:02.345".
         if (text.find_first_not_of("0123456789.") == View::npos && Digit(text.empty() ? ' ' : text.back()) && (absolute_ || text.find('.') != View::npos)) {
             notes_.count("loose_time_expressions");
