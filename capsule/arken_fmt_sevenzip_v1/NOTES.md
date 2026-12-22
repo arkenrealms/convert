@@ -46,7 +46,10 @@ Counted in the report: `special_entries_skipped` (devices, FIFOs, sockets), `rep
 ## Limits
 
 All checked before the matching allocation. `maximumModelBytes` bounds the sum of all folder sizes, names and
-entry records before anything is expanded; `maximumItems` bounds entries and folders. The decoded header is at most
+entry records before anything is expanded; `maximumItems` bounds entries and folders, and four times it bounds packed
+streams and coders. Two bounds cover work that sizes do not: the LZMA probability tables of all folders together are at
+most 32 GiB (`method_memory_limit`; two million folders at 7-Zip's defaults, about 5,400 at lc = 8, lp = 4), and data that
+one compression method hands to another as compressed input is at most `maximumSourceBytes` in all (`model_limit`). The decoded header is at most
 256 MiB, and PPMd's model at most 1 GiB. Every SDK allocation goes through a budgeted arena (`Arena`).
 One folder is held expanded while its entries are copied out, so peak memory is about twice the largest folder
 plus the model; a folder with BCJ2 needs one more copy.
@@ -68,6 +71,8 @@ Option `level` 0..9 (default 5). The dictionary is at most 32 MiB at every level
 - `tests/sevenzip_oracle.py generate` (manual): 87 archives from 29 method combinations, solid, non-solid and with
   plain headers. 72 read, rewritten, and identical to `7z l`, `7z t` and `7z x` in both directions; 15 refused as
   intended (Deflate, Deflate64, BZip2, AES). No mismatch.
+- Independent review: 18 archives (3 refused: AES, Zstandard, a "." entry) from 7-Zip, py7zr 1.1.4 and bsdtar plus 188 files of other projects' test corpora,
+  compared with `7z x` byte for byte. It found the seven-byte PPMd properties of current py7zr releases, now read.
 - `tests/sevenzip_oracle.py corpus` (manual): 261 real files from py7zr, commons-compress, libarchive, sharpcompress,
   bodgit/sevenzip and mholt/archives. 150 read and agree with 7-Zip (4 of them in listing only: 7-Zip 23.01 lacks
   RISC-V; our CRC check covers those). 111 refused: 42 unsupported method, 21 encrypted, 26 volumes or non-7z files,

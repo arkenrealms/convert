@@ -81,11 +81,13 @@ bool ReadDigests(Cursor& in, std::uint64_t count, std::vector<std::uint8_t>* def
     return true;
 }
 
-Error ReadFolder(Cursor& in, Streams& out) {
+Error ReadFolder(Cursor& in, const Limits& limits, Streams& out) {
     Folder folder;
     const auto coderCount = in.number();
     if (!in.ok() || coderCount == 0) return Error::invalid_header;
     if (coderCount > maximumCodersPerFolder) return Error::unsupported_coder_graph;
+    // A record costs far more memory than its three header bytes, which themselves may expand from almost none.
+    if (out.coders.size() / 4 > limits.maximumEntries) return Error::entry_limit;
     folder.firstCoder = static_cast<std::uint32_t>(out.coders.size());
     folder.coders = static_cast<std::uint32_t>(coderCount);
     std::uint32_t inputs = 0;
@@ -172,7 +174,7 @@ Error ReadStreams(Cursor& in, const Limits& limits, Streams& out, std::uint64_t&
         if (external) return Error::unsupported_header;
         if (count > limits.maximumEntries) return Error::entry_limit;
         for (std::uint64_t i = 0; i < count; ++i)
-            if (const auto error = ReadFolder(in, out); error != Error::none) return error;
+            if (const auto error = ReadFolder(in, limits, out); error != Error::none) return error;
         if (out.packInputs.size() > out.packSizes.size()) return Error::invalid_header;
         if (!in.waitFor(idCodersUnpackSize) || out.coders.size() > in.left()) return Error::invalid_header;
         out.unpackSizes.reserve(out.coders.size());

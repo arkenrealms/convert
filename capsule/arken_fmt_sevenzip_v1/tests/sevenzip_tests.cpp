@@ -452,6 +452,77 @@ void LimitBoundaries() {
 }
 
 const std::initializer_list<const char*> sweepFixtures = {"lzma2-solid", "lzma2-nonsolid", "lzma-plain-header", "ppmd-solid", "bcj2", "bcj", "delta-bcj", "arm64"};
+// Small archives that ask for work or memory out of proportion to the sizes they declare.
+void Amplification() {
+    const auto packed = [](const ByteVector& content) { // the LZMA2 stream of a one-file archive
+        const auto archive = sz::Write({{File("f", content)}}).bytes;
+        return ByteVector(archive.begin() + 32, archive.begin() + 32 + static_cast<std::ptrdiff_t>(Get(archive, 12, 8)));
+    };
+    // One-byte LZMA folders: each sets up its probability tables, 6 MiB with lc = 8 and lp = 4.
+    const auto folders = [](std::size_t count, unsigned props) {
+        const ByteVector one = {std::byte{0}, std::byte{0x30}, std::byte{0x7f}, std::byte{0xfc}, std::byte{0}, std::byte{0}}; // "a"
+        ByteVector data;
+        Header sizes, coders, unpacked, names;
+        names.b({0});
+        for (std::size_t i = 0; i < count; ++i) {
+            data.insert(data.end(), one.begin(), one.end());
+            sizes.n(one.size());
+            coders.b({1, 0x23, 3, 1, 1, 5, props}).le(4096, 4);
+            unpacked.n(1);
+            for (const char c : std::to_string(i)) names.le(static_cast<unsigned char>(c), 2);
+            names.le(0, 2);
+        }
+        Header header;
+        header.b({1, 4, 6}).n(0).n(count).b({9}).add(sizes).b({0, 7, 11}).n(count).b({0}).add(coders).b({12}).add(unpacked).b({0, 0});
+        header.b({5}).n(count).property(17, names).b({0, 0});
+        return Seal(data, header.bytes);
+    };
+    const auto few = sz::Read(folders(3, 8 + 9 * (4 + 5 * 4)));
+    Check(bool(few) && few.archive.entries.size() == 3 && few.archive.entries[2].data == Bytes("a"), "large LZMA tables refused");
+    Check(bool(sz::Read(folders(6'000, 0x5d))), "many small LZMA folders refused");
+    const auto many = sz::Read(folders(6'000, 8 + 9 * (4 + 5 * 4)));
+    Check(many.error == Error::method_memory_limit && many.method == 0x030101, "LZMA table work is not bounded");
+
+    // LZMA2 inside LZMA2: the inner stream may not be larger than a source file.
+    const ByteVector content(5000);
+    ByteVector inner = {std::byte{1}, std::byte{4999 >> 8}, std::byte{4999 & 0xff}};
+    inner.insert(inner.end(), content.begin(), content.end());
+    inner.push_back(std::byte{0});
+    const auto nested = OneFile(Header().b({2, 0x21, 0x21, 1, 24, 0x21, 0x21, 1, 24, 0, 1}), packed(inner), content, {content.size(), inner.size()});
+    sz::Limits limits;
+    limits.maximumSourceBytes = inner.size();
+    const auto exact = sz::Read(nested, limits);
+    Check(bool(exact) && exact.archive.entries.at(0).data == content, "nested LZMA2 refused");
+    --limits.maximumSourceBytes;
+    Check(nested.size() < limits.maximumSourceBytes && sz::Read(nested, limits).error == Error::model_limit, "nested compressed data is not bounded");
+
+    // Folders of 32 empty stored coders: the records must be bounded while the header is walked.
+    Header folder;
+    folder.b({32});
+    for (unsigned i = 0; i < 32; ++i) folder.b({1, 0});
+    for (unsigned i = 0; i < 31; ++i) folder.b({i + 1, i});
+    Header header;
+    header.b({1, 4, 6}).n(0).n(3).b({9, 0, 0, 0, 0, 7, 11, 3, 0}).add(folder).add(folder).add(folder).b({12});
+    for (unsigned i = 0; i < 96; ++i) header.b({0});
+    header.b({0, 0, 0});
+    limits = {}; limits.maximumEntries = 16;
+    Check(bool(sz::Read(Seal({}, header.bytes), limits)), "coder records refused");
+    limits.maximumEntries = 15;
+    Check(sz::Read(Seal({}, header.bytes), limits).error == Error::entry_limit, "coder records are not bounded");
+
+    // py7zr 1.1.4 writes seven bytes of PPMd properties (order, memory, two reserved), and 7-Zip reads them.
+    const ByteVector ppmd = {std::byte{0}, std::byte{0x60}, std::byte{0x9f}, std::byte{0x60}, std::byte{0x9f}, std::byte{0}}; // "a", by pyppmd
+    for (const unsigned extra : {0u, 2u}) {
+        Header coder;
+        coder.b({1, 0x23, 3, 4, 1, 5 + extra, 6}).le(1u << 20, 4).le(0, extra);
+        const auto read = sz::Read(OneFile(coder, ppmd, Bytes("a"), {1}));
+        Check(bool(read) && read.archive.entries.at(0).data == Bytes("a"), "PPMd properties refused");
+    }
+
+    // Archive properties are counted when there is no files record, too.
+    const auto bare = sz::Read(Seal({}, Header().b({1, 2, 25, 1, 0, 0, 0}).bytes));
+    Check(bool(bare) && bare.statistics.propertiesDropped == 1, "dropped property is not reported");
+}
 void Truncation() {
     for (const auto* name : sweepFixtures) {
         const auto bytes = Fixture(name);
@@ -573,7 +644,7 @@ int main(int argc, char** argv) {
     try {
         if (argc == 3 && !std::strcmp(argv[1], "--list")) return List(argv[2]);
         if (argc == 5 && !std::strcmp(argv[1], "--rewrite")) return Rewrite(argv[2], argv[3], argv[4]);
-        Fixtures(); RoundTrips(); WriterRejections(); HandBuilt(); LimitBoundaries(); Truncation(); Mutations(); Registry();
+        Fixtures(); RoundTrips(); WriterRejections(); HandBuilt(); LimitBoundaries(); Amplification(); Truncation(); Mutations(); Registry();
     } catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("7z format checks passed: %u\n", checks);
     return 0;

@@ -77,8 +77,13 @@ struct HeaderFacts {
 [[nodiscard]] Error WalkHeader(Bytes, const Limits&, HeaderFacts&);    // after the 0x01 id
 
 struct GraphResult { Error error = Error::none; std::uint64_t method = 0; std::vector<std::uint8_t> bytes; };
-// Checks that every coder is one we can run and that sizes and memory are admissible.
-[[nodiscard]] GraphResult CheckFolder(const Streams&, const Folder&, const Limits&);
+// Work that sizes alone do not bound, summed over the folders of an archive.
+struct Work {
+    std::uint64_t tables = 0; // LZMA probability tables: up to 6 MiB set up per coder, whatever it expands to
+    std::uint64_t nested = 0; // coder output that another LZMA, LZMA2 or PPMd coder reads as compressed data
+};
+// Checks that every coder is one we can run and that sizes, memory and work are admissible.
+[[nodiscard]] GraphResult CheckFolder(const Streams&, const Folder&, const Limits&, Work&);
 // Runs any acyclic graph of the supported coders. `packed` covers the folder's packed streams, in order.
 [[nodiscard]] GraphResult RunFolder(const Streams&, const Folder&, std::span<const Bytes> packed, const Limits&);
 } // namespace arken::fmt::sevenzip::detail

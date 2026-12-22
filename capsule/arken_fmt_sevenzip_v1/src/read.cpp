@@ -205,7 +205,8 @@ ReadResult ReadArchive(Bytes source, const Limits& limits) {
         Streams streams;
         if (const auto error = WalkEncodedHeader(header.subspan(1), limits, streams); error != Error::none) return Fail(error);
         const auto& folder = streams.folders[0];
-        if (auto checked = CheckFolder(streams, folder, limits); checked.error != Error::none) return Fail(checked.error, 0, checked.method);
+        Work work;
+        if (auto checked = CheckFolder(streams, folder, limits, work); checked.error != Error::none) return Fail(checked.error, 0, checked.method);
         if (streams.unpackSizes[folder.mainCoder] > headerLimit) return Fail(Error::header_limit);
         if (const auto error = PackedParts(streams, folder, streams.packOffset, packedArea, parts); error != Error::none) return Fail(error);
         auto decoded = RunFolder(streams, folder, parts, limits);
@@ -227,8 +228,9 @@ ReadResult ReadArchive(Bytes source, const Limits& limits) {
         for (std::uint32_t i = 0; i < folder.coders; ++i)
             if (Classify(streams.coders[folder.firstCoder + i].method) == MethodClass::encrypted) return Fail(Error::encrypted);
     std::vector<std::uint64_t> methodsSeen;
+    Work work;
     for (const auto& folder : streams.folders) {
-        if (auto checked = CheckFolder(streams, folder, limits); checked.error != Error::none) return Fail(checked.error, 0, checked.method);
+        if (auto checked = CheckFolder(streams, folder, limits, work); checked.error != Error::none) return Fail(checked.error, 0, checked.method);
         const auto size = streams.unpackSizes[folder.firstCoder + folder.mainCoder];
         if (size > limits.maximumModelBytes - used) return Fail(Error::model_limit);
         used += size;
@@ -259,6 +261,7 @@ ReadResult ReadArchive(Bytes source, const Limits& limits) {
         if (code == SZ_ERROR_MEM) return Fail(archive.arena.refused() ? Error::model_limit : Error::allocation_failed);
         return Fail(code == SZ_ERROR_UNSUPPORTED ? Error::unsupported_header : Error::invalid_header);
     }
+    result.statistics.propertiesDropped = facts.propertiesDropped;
     if (!db.FolderToFile) { // streams but no files record: nothing owns the content
         for (UInt32 f = 0; f < db.db.NumFolders; ++f)
             if (SzAr_GetFolderUnpackSize(&db.db, f)) return Fail(Error::unsupported_header);
@@ -269,7 +272,6 @@ ReadResult ReadArchive(Bytes source, const Limits& limits) {
 
     auto& statistics = result.statistics;
     statistics.accessTimesDropped = facts.accessTimes;
-    statistics.propertiesDropped = facts.propertiesDropped;
     statistics.folders = streams.folders.size();
     auto& entries = result.archive.entries;
     entries.reserve(db.NumFiles);
@@ -333,12 +335,14 @@ ReadResult ReadArchive(Bytes source, const Limits& limits) {
         std::vector<std::uint8_t> bytes;
         bytes.reserve(size + 1); // never a null pointer for the SDK
         bytes.resize(size);
-        SRes code;
-        {
+        SRes code = SZ_ERROR_UNSUPPORTED;
+        const auto* coders = streams.coders.data() + folder.firstCoder;
+        // The SDK's folder decoder refuses PPMd properties longer than five bytes; RunFolder reads them as 7-Zip does.
+        if (std::none_of(coders, coders + folder.coders, [](const Coder& coder) { return Classify(coder.method) == MethodClass::ppmd && coder.propsSize != 5; })) {
             // Largest demand besides PPMd's model: BCJ2's side streams, admitted by CheckFolder.
-            Arena work(std::max<std::uint64_t>(limits.maximumMethodMemoryBytes, limits.maximumModelBytes * 2 + 16u * 1024 * 1024));
-            code = SzAr_DecodeFolder(&db.db, f, stream.get(), db.dataPos, bytes.data(), size, work.get());
-            if (code == SZ_ERROR_MEM) return Fail(work.refused() ? Error::model_limit : Error::allocation_failed);
+            Arena memory(std::max<std::uint64_t>(limits.maximumMethodMemoryBytes, limits.maximumModelBytes * 2 + 16u * 1024 * 1024));
+            code = SzAr_DecodeFolder(&db.db, f, stream.get(), db.dataPos, bytes.data(), size, memory.get());
+            if (code == SZ_ERROR_MEM) return Fail(memory.refused() ? Error::model_limit : Error::allocation_failed);
         }
         if (code == SZ_ERROR_UNSUPPORTED) { // a coder order that the SDK's folder decoder does not run
             bytes = {};
