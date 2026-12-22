@@ -255,7 +255,10 @@ private:
             }
             case typeDecimal: {
                 const auto low = in_.little(8);
-                auto text = DecimalText(low, in_.little(8));
+                const auto high = in_.little(8);
+                auto text = DecimalText(low, high);
+                std::uint64_t sameLow = 0, sameHigh = 0; // NaN payloads and over-long coefficients have no text form
+                if (!ParseDecimal(text, sameLow, sameHigh) || sameLow != low || sameHigh != high) build_.counters.add("decimals_canonicalized");
                 build_.memory(text.size());
                 if (build_.options.decimalsAsObjects) {
                     build_.counters.add("decimals");
