@@ -115,13 +115,16 @@ EncodeResult EncodeWoff(const FontCollection& fonts, const ReadOptions& options,
         const auto face = ReadSfnt(canonical, options, limits, ignored);
         const auto count = static_cast<std::uint32_t>(face.tables.size());
         std::uint64_t size = 44 + 20ull * count;
+        // Only an expanding source (a WOFF bomb) gets past 64 MiB with default limits. Its highly repetitive
+        // tables are the slowest input of the match search, so the search is kept short.
+        const int effort = canonical.size() > 64ull * 1024 * 1024 ? 5 : 32;
         std::vector<std::vector<std::byte>> compressed(count);
         std::uint32_t fontRevision = 0;
         for (std::size_t i = 0; i < count; ++i) {
             const auto& table = face.tables[i];
             if (table.tag == Tag("head")) fontRevision = Be32(table.data, 4);
             if (!table.data.empty()) {
-                if (!DeflateZlib(table.data, compressed[i])) throw Failure{Error::compression_failed, table.tag};
+                if (!DeflateZlib(table.data, effort, compressed[i])) throw Failure{Error::compression_failed, table.tag};
                 if (compressed[i].size() >= table.data.size()) compressed[i] = {};
                 else ++result.statistics.compressedTables;
             }

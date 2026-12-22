@@ -66,7 +66,8 @@ Face ReadModelFace(const FontCollection&, std::size_t index, const ReadOptions&,
 enum class InflateStatus { ok, corrupt, overflow, short_output };
 // One complete zlib stream (header, deflate, Adler-32) filling the input and producing exactly `expected` bytes.
 InflateStatus InflateZlib(Bytes input, std::size_t expected, std::vector<std::byte>& output);
-bool DeflateZlib(Bytes input, std::vector<std::byte>& output);
+// effort: stb_image_write's chain length (5 is its fastest); time grows with size times effort.
+bool DeflateZlib(Bytes input, int effort, std::vector<std::byte>& output);
 
 template <class Result, class Body> Result Guard(Body&& body) noexcept {
     Result result;

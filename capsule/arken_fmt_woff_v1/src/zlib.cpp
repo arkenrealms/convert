@@ -83,14 +83,14 @@ InflateStatus InflateZlib(Bytes input, std::size_t expected, std::vector<std::by
     return produced == expected ? InflateStatus::ok : InflateStatus::short_output;
 }
 
-bool DeflateZlib(Bytes input, std::vector<std::byte>& output) {
+bool DeflateZlib(Bytes input, int effort, std::vector<std::byte>& output) {
     output.clear();
     if (input.empty() || input.size() > std::size_t(std::numeric_limits<int>::max() / 4)) return false;
     // stb takes a mutable pointer but only reads it.
     auto* data = const_cast<unsigned char*>(reinterpret_cast<const unsigned char*>(input.data()));
     int size = 0;
     const std::unique_ptr<unsigned char, decltype(&std::free)> compressed(
-        stbi_zlib_compress(data, static_cast<int>(input.size()), &size, 32), std::free);
+        stbi_zlib_compress(data, static_cast<int>(input.size()), &size, effort), std::free);
     if (!compressed || size <= 0) return false;
     const auto* first = reinterpret_cast<const std::byte*>(compressed.get());
     output.assign(first, first + size);
