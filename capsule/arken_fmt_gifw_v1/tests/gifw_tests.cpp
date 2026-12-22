@@ -306,7 +306,7 @@ void AddStub(registry::Registry& formats) {
     decoder.format = "raw";
     decoder.run = [](registry::Bytes, const registry::Options&, const registry::Limits&) {
         auto source = Smooth(64, 64);
-        source.frameCount = 3; source.offsetX = -4;
+        source.frameCount = 3; source.directionCount = 8; source.offsetX = -4;
         for (std::size_t i = 0; i < 10; ++i) source.rgba8[i * 4 + 3] = static_cast<std::uint8_t>(i < 4 ? 0 : 200);
         registry::Decoded result;
         result.model = registry::MakeModel(registry::kind::image, std::move(source));
@@ -342,7 +342,7 @@ void Registry() {
     Check(bool(converted) && Value(converted.report, "quantized") == "true" && Value(converted.report, "colors_after") == "255"
         && Value(converted.report, "alpha_thresholded") == "6" && Value(converted.report, "transparent_pixels") == "4"
         && Value(converted.report, "transparent_rgb_dropped") == "3"
-        && Value(converted.report, "frames_not_written") == "2" && Value(converted.report, "sprite_offset_dropped") == "true"
+        && Value(converted.report, "frames_not_written") == "23" && Value(converted.report, "sprite_offset_dropped") == "true"
         && Value(converted.report, "lossy_output") == "true" && std::stoul(Value(converted.report, "colors_before")) > 3000, "report is wrong");
     registry::Options options;
     options.set("colors", "16"); options.set("dither", "true"); options.set("alpha_threshold", "0");

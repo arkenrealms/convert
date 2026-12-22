@@ -31,7 +31,9 @@ registry::Encoded Run(const registry::Model& model, const registry::Options& opt
         {"transparent_pixels", std::to_string(encoded.transparentPixels)}, {"lossy_output", Flag(encoded.lossy())}};
     if (encoded.transparentRgbDropped)
         result.report.push_back({"transparent_rgb_dropped", std::to_string(encoded.transparentRgbDropped)});
-    if (image.frameCount > 1) result.report.push_back({"frames_not_written", std::to_string(image.frameCount - 1)});
+    // Directional sprites hold frameCount frames in each direction.
+    const std::uint64_t frames = std::uint64_t(image.frameCount) * image.directionCount;
+    if (frames > 1) result.report.push_back({"frames_not_written", std::to_string(frames - 1)});
     if (image.offsetX || image.offsetY) result.report.push_back({"sprite_offset_dropped", "true"});
     return result;
 }
