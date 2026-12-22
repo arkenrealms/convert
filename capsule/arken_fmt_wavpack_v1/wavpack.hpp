@@ -27,13 +27,14 @@ struct Limits {
 enum class Md5 : std::uint32_t {
     absent,         // the file stores none
     verified,       // matches the decoded audio in the original file's sample layout
-    not_comparable  // stored, but the source is lossy: it describes the original, not this audio
+    not_comparable  // stored and different, but the source is lossy: it describes the original, not this audio
 };
 // What was read and what was deliberately not carried into the model.
 struct Report {
     std::uint32_t streamVersion = 0;         // of the first audio block, 0x402..0x410
     std::uint64_t blocks = 0;                // WavPack blocks, audio and metadata
-    bool lossy = false;                      // hybrid mode without its correction file, or dropped low bits
+    bool lossy = false;                      // hybrid mode without its correction file, or dropped low bits;
+                                             // false when the stored MD5 proves nothing was lost
     bool unknownLength = false;              // the header did not declare a length; every block was counted
     Md5 md5 = Md5::absent;
     std::uint64_t wrapperBytes = 0;          // stored RIFF/AIFF/CAF... header and trailer bytes, dropped

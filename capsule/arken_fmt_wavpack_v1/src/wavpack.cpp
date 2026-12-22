@@ -133,9 +133,11 @@ DecodeResult Run(Bytes source, const Limits& limits) {
     }
     result.report.lossy = layout.hybrid || WavpackLossyBlocks(context.get());
     if (signature) {
-        if (result.report.lossy) result.report.md5 = Md5::not_comparable;
-        else if (signature->finish() != *layout.md5) return Fail(Error::checksum_mismatch);
-        else result.report.md5 = Md5::verified;
+        if (signature->finish() == *layout.md5) {
+            result.report.md5 = Md5::verified;
+            result.report.lossy = false; // a hybrid file whose budget covered every bit
+        } else if (result.report.lossy) result.report.md5 = Md5::not_comparable;
+        else return Fail(Error::checksum_mismatch);
     }
     return result;
 }

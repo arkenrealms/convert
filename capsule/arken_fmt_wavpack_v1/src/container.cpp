@@ -160,7 +160,8 @@ struct Walker {
             }
         }
         if ((header.flags & kChecksum) && !checksumSeen) return fail(Error::corrupt_block);
-        if (header.frames && !wv && !sawWvcStream && !sawDsd) return fail(Error::corrupt_block);
+        if (header.frames && !wv && !sawWvcStream && !sawDsd) // a correction block can be empty when nothing was lost
+            return fail((header.flags & kHybrid) ? Error::unsupported_correction_file : Error::corrupt_block);
         return true;
     }
 
