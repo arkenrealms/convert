@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_epubw_v1",
+  "name": "Arken Format: EPUB writer",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only, deterministic EPUB 3.3 writer with an EPUB 2 NCX fallback over the canonical document model, registered as an encoder for the built-in epub format of the standalone converter.",
+  "public_dependencies": [],
+  "private_dependencies": ["arken_document_extraction_v1", "arken_digest_v1"],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
