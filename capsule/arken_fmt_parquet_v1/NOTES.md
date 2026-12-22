@@ -70,7 +70,7 @@ sizes that Snappy or deflate could not reach are refused before allocation.
   mutations, determinism, and the registry route for each sample. About 52,000 checks.
 - `oracle_tests` with `tests/oracle.py`: pyarrow 27.0.0 writes 244 files at test time (all types,
   0 to 200,000 rows, both page versions, three codecs, every encoding, INT96, integer decimals,
-  required columns, checksums) and reads the values back; 236 must be equal cell by cell and 8
+  required columns, checksums) and reads the values back; 237 must be equal cell by cell and 7
   must fail with the named code. Prints `SKIPPED` and passes when python3 has no pyarrow or numpy.
 - Both executables, and the corpus run below, are clean under AddressSanitizer and UBSan.
 - Corpus (`oracle.py corpus SOURCE DIR`, then `oracle_tests --compare DIR`), shallow clones of
@@ -86,8 +86,8 @@ sizes that Snappy or deflate could not reach are refused before allocation.
   - 580 rejected: 369 nested, 63 unsupported codecs, 52 not Parquet (Hadoop `.crc` files), 30
     encrypted, 4 over the row or cell limit, 2 without columns, 60 damaged on purpose or invalid.
     Four damaged files are rejected here although pyarrow reads them (a wrong total row count, a
-    missing column metadata, a second dictionary page, contradictory page sizes), as are two
-    checksum mismatches, which pyarrow does not check by default.
+    missing column metadata, a second dictionary page, contradictory page sizes), as are four with
+    impossible times of day and two checksum mismatches, which pyarrow does not check by default.
 - What the corpus changed: zero repetition levels in V2 pages of flat columns, null pages in any
   codec, and UTC times that crossed midnight (a Redshift export) are accepted.
 
