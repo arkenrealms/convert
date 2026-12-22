@@ -280,6 +280,49 @@ void Rejections() {
     Check(Read(Syntax::rst, "a\x01 b\x7F\n").counts.controlCharactersDropped == 2, "controls are not counted");
 }
 
+// Found by review: content lost, misplaced or run together, and small sources that asked for much memory or time.
+void Regressions() {
+    const auto model = [](Syntax syntax, const std::string& text, const std::string& expected) {
+        const auto result = Read(syntax, text);
+        Check(bool(result), "rejected: " + text);
+        Equal(Show(result.document), expected, "regression " + text);
+        return ShowCounts(result.counts);
+    };
+    // A separator of several bytes used to split its characters.
+    (void)model(Syntax::asciidoc, "[separator=\xC2\xA6]\n|===\n\xC2\xA6 one \xC2\xA6 two | x\n\xC2\xA6 three \\\xC2\xA6 y \xC2\xA6 f\xC2\xA2\n|===\n", "table\n  | one | two | x |\n  | three \xC2\xA6 y | f\xC2\xA2 |\n");
+    (void)model(Syntax::asciidoc, "[format=csv,separator=\xC2\xA6]\n|===\na\xC2\xA6\"b\xC2\xA6 c\"\n|===\n", "table\n  | a | b\xC2\xA6 c |\n");
+    (void)model(Syntax::asciidoc, "[format=csv,separator=\\t]\n|===\na\tb\n|===\n", "table\n  | a | b |\n");
+    // Block titles without a block of their own, comment styles, styles without effect.
+    Equal(model(Syntax::asciidoc, ".One\n== Sec\n\n.Two\n'''\n\n[comment]\nhidden\n\n[abstract]\nshown\n\n.Three\n", "p One\nh2 Sec\np Two\nrule\np shown\np Three\n"),
+        "comments_dropped=1 attributes_dropped=1 captions_kept=3", "asciidoc counts");
+    // Rows shorter than a span from above keep the later rows in their columns; rows without cells do not exist.
+    (void)model(Syntax::mediawiki, "{|\n| a || b || rowspan=2 | R\n|-\n| only\n|-\n| x || y || z\n|}\n", "table\n  | a | b | R |\n  | only |  |  |\n  | x | y | z |\n");
+    (void)model(Syntax::mediawiki, "{|\n| a || rowspan=2 | b\n|-\n|-\n| c\n|-\n| d || e\n|}\n", "table\n  | a | b |\n  | c |  |\n  | d | e |\n");
+    (void)model(Syntax::mediawiki, "{|\n! a || b !! c !! d || e\n|}\n", "table\n  | a | b | c | d | e |\n");
+    (void)model(Syntax::mediawiki, "<table><tr><td>1</td><td>2</td></tr></table>\n", "p 1 2\n");
+    Equal(model(Syntax::mediawiki, "a\n\n [[Category:A]]\n \nb\n", "p a\np b\n"), "metadata_dropped=1", "category counted once");
+    // Text taken out of the source must come back wherever it stood.
+    (void)model(Syntax::textile, "\"a\":<notextile>http://q</notextile> @<notextile>c</notextile>@ ==<notextile>z</notextile>==\n\nnotextile. n <notextile>k</notextile>\n", "p {<http://q>}a{} c z\np n k\n");
+    (void)model(Syntax::textile, "<table><tr><td>1</td><td>2</td></tr></table>\n", "p 1 2\n");
+    (void)model(Syntax::org, "- * foo\n- b\n", "ul0 * foo\nul0 b\n");
+    (void)model(Syntax::rst, "Use :ref:` then `link <http://x.org>`_.\n\n\\\xC2\xAB*foo* bar\n", "p Use :ref:` then {<http://x.org>}link{}.\np \xC2\xAB{i}foo{} bar\n");
+    Equal(model(Syntax::rst, ".. list-table:: T\n   :widths: 1 2\n\n   * - a\n     - b\n", "p T\ntable\n  | a | b |\n"), "attributes_dropped=1 captions_kept=1", "list-table options");
+
+    // 400 kB that asked for 3 GB: every chained target name holds a copy of the address.
+    std::string chain;
+    for (int i = 0; i < 10'000; ++i) chain += ".. _a" + std::to_string(i) + ":\n";
+    Check(Read(Syntax::rst, chain + ".. _x: http://" + std::string(300'000, 'y') + "\n\ntext\n").error == mr::Error::text_limit, "chained targets are not bounded");
+    // 64 kB that asked for 1 GB: short rows are padded to the width of the drawing.
+    const std::string border = "+" + std::string(16'000, '-') + "+\n";
+    const auto grid = Read(Syntax::rst, border + Repeat("|\n", 32'000) + border).error;
+    Check(grid == mr::Error::text_limit || grid == mr::Error::complexity_limit, "grid padding is not bounded");
+    // Quadratic scans.
+    const auto started = std::chrono::steady_clock::now();
+    (void)Read(Syntax::mediawiki, "{|\n!" + Repeat("a||", 1'800'000) + "\n|}\nx\n");
+    (void)Read(Syntax::mediawiki, "x" + Repeat(" <!---->", 3'200'000) + "y\n");
+    Check(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() < 60, "quadratic scan");
+}
+
 void Registry() {
     // In the server arken_fmt_markupw_v1 registers the formats; the readers alone need stubs.
     registry::Registry stubs;
@@ -347,6 +390,7 @@ int main(int argc, char** argv) {
         if (print) return 0;
         WriterRoundTrip();
         Rejections();
+        Regressions();
         Registry();
         Sweeps();
         Pathological();

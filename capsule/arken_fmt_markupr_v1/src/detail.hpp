@@ -94,6 +94,7 @@ public:
     [[nodiscard]] std::size_t rowCount() const noexcept { return rows_.size(); }
     [[nodiscard]] std::vector<doc::Row> finish();
     void fill(); // skips positions held by a span from above
+    void finishRow(); // a short row is padded up to the last span that covers it
 private:
     Builder& builder_;
     std::vector<doc::Row> rows_;
@@ -139,6 +140,7 @@ struct Tag { sv name, attributes; bool closing = false, selfClosing = false; std
 [[nodiscard]] bool oneOf(sv name, std::initializer_list<sv> names); // names in lower case
 [[nodiscard]] bool htmlName(sv name); // tags removed from text; any other <word> is text
 [[nodiscard]] std::string attribute(sv attributes, sv name); // value of name="value"
+[[nodiscard]] bool separates(sv name); // tags whose contents must not run into the text beside them
 [[nodiscard]] std::string imageText(const Tag&); // alternative text or address of an HTML image
 [[nodiscard]] std::size_t number(sv text, std::size_t fallback, std::size_t maximum) noexcept;
 [[nodiscard]] std::vector<std::vector<std::string>> csv(Builder&, sv text, char separator);

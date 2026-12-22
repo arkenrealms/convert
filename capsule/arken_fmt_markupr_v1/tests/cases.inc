@@ -205,7 +205,7 @@ table
   | A | B |
   | 1, 2 | say "hi" |
 )~~~~",
-        "captions_kept=1 cell_blocks_flattened=1 merged_cells_expanded=5"},
+        "attributes_dropped=1 captions_kept=1 cell_blocks_flattened=1 merged_cells_expanded=5"},
     {0, "directives",
 R"~~~~(:Author: Me <me@a.org>
 :Long: first
