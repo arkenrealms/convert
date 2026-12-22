@@ -62,8 +62,8 @@ malformed timestamps, duplicate names, depth above 256.
 ## Third-party code
 
 libyaml 0.2.5, MIT, recipe `libyaml-0.2.5-v1`: `api.c`, `reader.c`, `scanner.c`, `parser.c` only (no loader,
-dumper or emitter). Stock libyaml is a YAML 1.1 parser; against the YAML test suite it misread or
-rejected 45 valid cases and accepted 16 invalid ones. The recipe replaces four files (`yaml.h`, `yaml_private.h`,
+dumper or emitter). Stock libyaml is a YAML 1.1 parser; against the YAML test suite it
+rejected 50 valid cases, misread 3 and accepted 16 invalid ones. The recipe replaces four files (`yaml.h`, `yaml_private.h`,
 `scanner.c`, `parser.c` under `patches/generated/libyaml-0.2.5/`) with these changes:
 
 - Only CR and LF are line breaks (NEL, U+2028 and U+2029 are content).
@@ -81,7 +81,32 @@ rejected 45 valid cases and accepted 16 invalid ones. The recipe replaces four f
 
 ## Evidence
 
-@@EVIDENCE@@
+`tests/yaml_tests.cpp` (exact values, failures, limit boundaries, 20,000 random round trips, truncation at
+every byte, 25,000 seeded mutations, registry routes) also runs clean under AddressSanitizer and UBSan,
+there with 60,000 mutations.
+The mutation sweep found an endless token loop at the end of an unclosed flow mapping, introduced by the
+multi-line key change and fixed there.
+
+YAML test suite (`tests/suite.py`, yaml/yaml-test-suite data branch `6ad3d2c`), 402 cases: 277 of 279 with
+JSON are equal; 89 of 94 error cases are rejected; of 29 valid cases without JSON 13 are read, 15 are rejected
+as `complex_key` and 2JQS as `duplicate_key` (two omitted keys). Exceptions:
+
+- JEF9/02 and L24T/01: a block scalar whose last line is only spaces without a final line break. The suite
+  adds a line break that is not in the file.
+- 9C9N, VJP3/00, Y79Y/003 (flow collection lines) and QB6E, DK95/01 (quoted scalar lines) indented no deeper
+  than their parent are accepted on purpose: real files close `[`...`]` in column 0, other parsers read them,
+  and the data is unambiguous.
+
+PyYAML 6.0.3 (`tests/oracle.py`), both directions. 1,548 files from ansible/ansible-examples, docker/awesome-compose,
+aws-cloudformation-templates, kubernetes/examples, kube-prometheus, OAI/learn.openapis.org,
+actions/starter-workflows, jbeder/yaml-cpp and SchemaStore/schemastore, at most 40 per directory:
+
+- 1,536 read equal; 11 are rejected by both (5 complex keys, 5 duplicate keys, 1 syntax error); 1 differs
+  because PyYAML keeps a mid-file byte order mark in a key.
+- All 1,535 files with documents, rewritten with indent 2 and 4, load equal in stock PyYAML and here.
+- 5,294 seeded random values dumped by PyYAML or as JSON: 5,285 equal both ways, 9 rejected (7 hold a raw
+  U+FFFF, which YAML does not allow; 2 have keys over 1024 characters). Skipped: 88 whose spelling differs
+  between YAML 1.1 and 1.2 or that hold a raw DEL, 618 not expressible in JSON.
 
 ## Known gaps
 
@@ -89,4 +114,5 @@ rejected 45 valid cases and accepted 16 invalid ones. The recipe replaces four f
 2. Collections as mapping keys and recursive structures are rejected.
 3. YAML 1.1 numbers (`0777` octal, `1_000`, `12:30:45`, `0b1`) follow the 1.2 core schema: 777, text, text, text.
 4. `*name: value` without a space names the anchor `name:` as YAML 1.2 says; 1.1 parsers read `name`.
-5. A `%TAG` directive applies to its own document only, so multi-document Unity scenes that declare it once are rejected.
+5. JSON with raw DEL, U+FFFE or U+FFFF characters or keys over 1024 characters is rejected.
+6. A `%TAG` directive applies to its own document only, so multi-document Unity scenes that declare it once are rejected.
