@@ -407,6 +407,92 @@ void CabAndLha() {
     Check(Accept(Format::lha, bad, "lha without end").statistics.endMarkerMissing, "lha end not reported");
 }
 
+// Losses libarchive does not mention: each must be a failure or be counted ------------------------
+std::string IsoRecord(unsigned extent, unsigned size, const std::string& name, const std::string& systemUse, bool directory = false) {
+    const auto both = [](unsigned value) {
+        std::string out = Little(value, 4);
+        return out + std::string(out.rbegin(), out.rend());
+    };
+    std::string body = std::string(1, '\0') + both(extent) + both(size) + std::string("\x7b\x0b\x0e\x16\x0d\x14\0", 7) + (directory ? '\2' : '\0') + std::string(2, '\0')
+        + std::string("\1\0\0\1", 4) + Little(name.size(), 1) + name + (name.size() % 2 ? "" : std::string(1, '\0')) + systemUse;
+    return Little(body.size() + 1, 1) + body;
+}
+std::string Px(unsigned mode, unsigned serial) {
+    std::string out("PX\x2c\1", 4);
+    for (const unsigned value : {mode, 1u, 0u, 0u, serial}) {
+        const auto low = Little(value, 4);
+        out += low + std::string(low.rbegin(), low.rend());
+    }
+    return out;
+}
+void SilentLosses() {
+    // ar cut inside a member header, malformed sizes, text behind a BSD name.
+    const std::string magic = "!<arch>\n";
+    const auto archive = magic + Member("a.o/", "12") + Member("b.o/", "34");
+    for (std::size_t cut = 0; cut < archive.size(); ++cut)
+        Check(bool(la::Read(Format::ar, View(std::string_view(archive).substr(0, cut)))) == (cut == 8 || cut == 70), "ar prefix of " + std::to_string(cut) + " bytes");
+    Check(Accept(Format::ar, View(archive + "\n"), "ar with final newline").archive.entries.size() == 2, "ar final newline");
+    auto broken = magic + Member("a.o/", "");
+    broken.replace(8 + 48, 2, "zz");
+    Expect(Format::ar, View(broken), Error::invalid_header, "ar size digits");
+    Expect(Format::ar, View(magic + Member("#1/8", std::string("a\0evil\0\0x", 9))), Error::invalid_header, "ar hidden name");
+
+    for (const auto kind : {Cpio::newc, Cpio::crc, Cpio::odc, Cpio::little, Cpio::big}) {
+        Expect(Format::cpio, View(MakeCpio(kind, {{std::string("good\0evil", 9), 0100644, "x"}})), Error::invalid_header, "cpio hidden name");
+        Expect(Format::cpio, View(MakeCpio(kind, {{"s", 0120777, std::string("a\0evil", 6)}})), Error::invalid_header, "cpio hidden target");
+        Expect(Format::cpio, View(MakeCpio(kind, {{"d", 0040755, "bytes"}})), Error::invalid_header, "cpio directory with data");
+        Accept(Format::cpio, View(MakeCpio(kind, {{std::string("padded\0\0\0", 9), 0100644, "x"}, {"s", 0120777, std::string("a\0", 2)}})), "cpio padded name");
+    }
+    // Checksummed entries behind an entry without a checksum.
+    auto mixed = MakeCpio(Cpio::newc, {{"a", 0100644, "1"}});
+    mixed.resize(mixed.find("070701", 6));
+    Accept(Format::cpio, View(mixed + MakeCpio(Cpio::crc, {{"b", 0100644, "2"}})), "mixed cpio");
+    Expect(Format::cpio, View(mixed + MakeCpio(Cpio::crc, {{"b", 0100644, "2"}}, 1)), Error::checksum_mismatch, "mixed cpio checksum");
+
+    Expect(Format::rar, View(Rar5(Make5({std::string("a\0b", 3), "x", ""}))), Error::unsafe_path, "rar5 NUL in name");
+    Expect(Format::rar, View(Rar5(Make5({"a", "", Redirect(1, std::string("t\0u", 3))}))), Error::invalid_link_target, "rar5 NUL in target");
+    Expect(Format::rar, View(rar4Magic + main4 + File4(std::string("a\0b", 3), "x") + end4), Error::unsafe_path, "rar4 NUL in name");
+
+    // LHA comments: after the name (Amiga) and in an extended header.
+    const std::string name("a\0note", 6);
+    auto header = std::string("-lh0-") + std::string(12, '\0') + "\x20" + std::string(1, '\0') + Little(name.size(), 1) + name + std::string(2, '\0');
+    const auto summed = [](const std::string& text) {
+        unsigned sum = 0;
+        for (const char c : text) sum += static_cast<unsigned char>(c);
+        return Little(text.size(), 1) + Little(sum & 255, 1) + text;
+    };
+    Check(Accept(Format::lha, View(summed(header) + '\0'), "lha note").statistics.commentsDropped == 1, "lha note not counted");
+    header = std::string("-lh0-\7") + std::string(11, '\0') + "\x20\1\1b" + std::string(2, '\0') + "U" + Little(7, 2);
+    Check(Accept(Format::lha, View(summed(header) + "\x3fnote" + Little(0, 2) + '\0'), "lha comment").statistics.commentsDropped == 1, "lha comment not counted");
+
+    // Rock Ridge files that all carry serial number 0, as pycdlib writes them, are not links.
+    const auto image = [](const std::string& root, const std::string& docs) {
+        auto bytes = la::SampleArchive(Format::iso);
+        const auto put = [&](std::size_t sector, const std::string& text) {
+            std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(sector * 2048), 2048, std::byte{0});
+            std::memcpy(bytes.data() + sector * 2048, text.data(), text.size());
+        };
+        const std::string sp("SP\x07\1\xbe\xef\0", 7), self(1, '\0'), parent(1, '\1');
+        put(20, IsoRecord(20, 2048, self, sp + Px(040755, 0), true) + IsoRecord(20, 2048, parent, Px(040755, 0), true) + root);
+        put(21, IsoRecord(21, 2048, self, Px(040755, 0), true) + IsoRecord(20, 2048, parent, Px(040755, 0), true) + docs);
+        put(22, "alpha"); put(23, "bravo!");
+        return bytes;
+    };
+    const auto docs = IsoRecord(21, 2048, "DOCS", Px(040755, 0), true);
+    const auto serials = Accept(Format::iso, image(IsoRecord(22, 5, "A.;1", Px(0100644, 0)) + IsoRecord(23, 6, "B.;1", Px(0100644, 0)) + IsoRecord(23, 6, "C.;1", Px(0100644, 0)) + docs, ""),
+        "iso equal serials");
+    Check(serials.statistics.files == 3 && serials.statistics.hardLinksCopied == 1, "iso equal serials: " + ReportText(serials.statistics));
+    for (const auto& e : serials.archive.entries)
+        if (e.kind == models::ArchiveEntryKind::file) Check(e.data == Make(e.path == "A" ? "alpha" : "bravo!"), "iso equal serials: wrong bytes for " + e.path);
+    // A relocated directory that is nowhere, and a record that runs over the end of its sector.
+    const auto place = Little(23, 4);
+    Expect(Format::iso, image(docs, IsoRecord(22, 5, "LOST.;1", Px(0100644, 7) + std::string("CL\x0c\1", 4) + place + std::string(place.rbegin(), place.rend()))), Error::invalid_header, "iso lost directory");
+    std::string many;
+    while (many.size() < 1700) many += IsoRecord(22, 5, "F" + std::to_string(many.size()) + ".;1", Px(0100644, 0));
+    Accept(Format::iso, image(many + docs, ""), "iso full sector");
+    Expect(Format::iso, image(many + docs + std::string(1, '\xff'), ""), Error::invalid_header, "iso record over the sector end");
+}
+
 // Archives written by the original tools, from the pinned libarchive source tree ------------------
 Bytes Uudecode(const std::string& text) {
     Bytes out;
@@ -591,7 +677,7 @@ int main(int argc, char** argv) {
         if (argc == 2 && !std::strcmp(argv[1], "--goldens")) { Upstream(true); return 0; }
         if (argc == 3 && !std::strcmp(argv[1], "--mutate")) { Mutations(static_cast<unsigned>(std::atoi(argv[2]))); return 0; }
         const std::pair<const char*, std::function<void()>> groups[] = {{"samples", Samples}, {"cpio", CpioVariants}, {"ar", ArVariants}, {"rar", RarVariants},
-            {"cab and lha", CabAndLha}, {"upstream", [] { Upstream(false); }}, {"mutations", [] { Mutations(30000); }}, {"registry", Registry}, {"environment", Environment}};
+            {"cab and lha", CabAndLha}, {"silent losses", SilentLosses}, {"upstream", [] { Upstream(false); }}, {"mutations", [] { Mutations(30000); }}, {"registry", Registry}, {"environment", Environment}};
         for (const auto& [name, run] : groups) {
             const auto start = std::clock();
             run();

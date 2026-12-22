@@ -46,18 +46,20 @@ embedded in another file (`wrong_format`), 8-bit names that are not UTF-8 (`inva
 ### LHA
 Header levels 0 to 3, methods lh0, lz4 (stored), lh5, lh6, lh7 and lhd; header sums/CRCs and data
 CRC-16 verified. Rejected: lh1, lh2, lh3, lh4, lhx, lzs, lz5 (`unsupported_compression`), pm* (`wrong_format`), names
-that are not UTF-8 or UTF-16, such as Shift-JIS (`invalid_path_encoding`). A missing final zero byte is reported.
+that are not UTF-8 or UTF-16, such as Shift-JIS (`invalid_path_encoding`). A missing final zero byte is reported;
+file comments (Amiga notes after the name, extended headers 0x3f and 0x71) are `comments_dropped`.
 
 ### cpio
 newc, newc with checksum (verified here; libarchive does not), odc, old binary in both byte orders, afio large
 headers. Hard links are joined by device and inode, whether the bytes sit with every link or only the last.
 The `./` prefix that RPM payloads and some writers carry is `dot_segment_path`, as in the tar capsule. Compressed
 cpio (`.cpio.gz`) and `.rpm` are not cpio here. Anything after the trailer (a second archive) is `trailing_bytes_ignored`.
+Text after the NUL of a name or link target, and a directory with data, are `invalid_header`.
 
 ### ar
 Common, GNU/SVR4 (`//` table) and BSD (`#1/N`) names; symbol tables skipped and counted. Thin archives are
 `unsupported_variant`. Static libraries with two members of one name are `duplicate_path`. The format has no end
-marker: a file cut exactly between two members cannot be told from a complete one.
+marker: a file cut exactly between two members cannot be told from a complete one; a cut anywhere else is `truncated`.
 
 ### ISO 9660
 Rock Ridge (names, modes, owners dropped, links, relocated directories, continuation areas), else Joliet, else plain
@@ -69,13 +71,15 @@ sessions, images below 48 KiB.
 Source, entry count, bytes per entry and total model bytes (entry records, names and data) come from the registry
 limits. A declared size is checked before anything is unpacked, output is bounded again block by block, and a
 file must expand to exactly its declared size (`size_mismatch`). Working memory outside the model: at most two RAR 5
-windows (128 MiB) or one PPMd heap (256 MiB, touched as used). Failures name the entry number, never a path or library text.
+windows (128 MiB) or one PPMd heap (256 MiB, touched as used),
+or the pending ISO directory records (up to about 13 times the image size for an image of nothing else). Failures name the entry number, never a path or library text.
 
 ## Container scan
 
-`src/scan.cpp` walks RAR blocks, the CAB header, newc-crc entries and ISO volume descriptors before libarchive runs, because
+`src/scan.cpp` walks RAR blocks, the CAB header, newc and ar members, LHA headers (comments only) and ISO volume descriptors before libarchive runs, because
 libarchive (a) ends quietly on some truncated RAR files, (b) reads the first volume of a set as far as it goes, (c) skips
-service records without a word, (d) never verifies newc checksums or the CRC of stored RAR 4 files. The number of entries
+service records without a word, (d) never verifies newc checksums or the CRC of stored RAR 4 files,
+(e) takes an ar file cut inside a member header for a complete one. The number of entries
 libarchive returns must match the scan.
 
 ## Third-party code
@@ -87,13 +91,16 @@ depends on `zlib-1.3.1-v1` (MSZIP, zisofs, CRC-32). Replaced files, every change
   writers, disk access, child processes, tools, tests, ACL, xattr, iconv, OpenSSL, Nettle, libxml2, expat, LZO, lz4, zstd, bzip2, lzma.
   `mktime`/`localtime_r` are `timegm`/`gmtime_r`.
 - `archive_string.c`: the multibyte charset is always UTF-8 (built-in conversion); no NFC/NFD rewriting of names.
-- `archive_read_support_format_cpio.c`: no linked list search per hard link (quadratic); the capsule joins links.
+- `archive_read_support_format_cpio.c`: no linked list search per hard link (quadratic); the capsule joins links;
+  names and link targets with text after their NUL fail instead of being cut there.
 - `archive_read_support_format_lha.c`: level 1 to 3 headers of Amiga and Atari writers (attribute byte other than 0x20) are accepted.
 - `archive_read_support_format_rar.c`: no shift of negative values in the audio filter (undefined behaviour the corpus reached under
   UBSan); filter channel counts are capped at the block length instead of counting to 2^32.
 - `archive_read_support_format_rar5.c`: checksums of stored files are verified (upstream never does); outside solid archives the
   window is at most twice the file length, so 900,000 tiny files take seconds rather than clearing gigabytes each time.
-- `archive_read_support_format_iso9660.c`: zisofs blocks of zeros at the end of a file are produced, and the last one is cut to size.
+- `archive_read_support_format_iso9660.c`: zisofs blocks of zeros at the end of a file are produced, and the last one is cut to size;
+  files are links only when serial number, position and size agree (pycdlib numbers every file 0, and all came out empty); a relocated
+  directory that is not found, over 50 million steps joining them, and a record running over its sector end are failures.
 
 ## Proof
 

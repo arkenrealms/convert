@@ -81,6 +81,7 @@ Scan ScanRar4(Bytes bytes, const Limits& limits, ReadStatistics& statistics) {
             const std::uint64_t nameSize = Le16(bytes, at + 26);
             if (nameSize > headerSize - name) return Fail(Error::invalid_header, files + 1);
             if (type == 0x74) {
+                if (!(flags & 0x0200) && Text(bytes, at + name, nameSize).find('\0') != std::string_view::npos) return Fail(Error::unsafe_path, files + 1);
                 if (++files > limits.maximumEntries) return Fail(Error::entry_limit);
                 if (flags & 0x0004) return Fail(Error::encrypted, files);
                 if (flags & 0x0003) return Fail(Error::multi_volume, files);
@@ -164,6 +165,7 @@ Scan ScanRar5(Bytes bytes, const Limits& limits, ReadStatistics& statistics) {
                 || nameSize > cursor.end - cursor.at)
                 return Fail(Error::invalid_header, files);
             if (type == 3) CountService(statistics, Text(bytes, cursor.at, nameSize));
+            else if (Text(bytes, cursor.at, nameSize).find('\0') != std::string_view::npos) return Fail(Error::unsafe_path, files);
             Cursor record{bytes, next - extra, next};
             while (extra && record.at < record.end) {
                 std::uint64_t size = 0, id = 0;
@@ -177,6 +179,7 @@ Scan ScanRar5(Bytes bytes, const Limits& limits, ReadStatistics& statistics) {
                 if (!body.number(kind) || !body.number(ignored) || !body.number(targetSize) || targetSize > body.end - body.at)
                     return Fail(Error::invalid_header, files);
                 if (kind == 0 || kind > 5) return Fail(Error::unsupported_entry_type, files);
+                if (Text(bytes, body.at, targetSize).find('\0') != std::string_view::npos) return Fail(Error::invalid_link_target, files);
                 if (kind == 3 || kind == 5) {
                     if (!scan.redirections.empty() && scan.redirections.back().file == files - 1) return Fail(Error::invalid_header, files);
                     scan.redirections.push_back({files - 1, kind == 3 ? Redirection::Kind::junction : Redirection::Kind::copy,
@@ -212,10 +215,10 @@ Scan ScanCab(Bytes bytes, const Limits& limits, ReadStatistics& statistics) {
     return scan;
 }
 
-// SVR4 "crc" cpio: the header holds the byte sum of the file, which libarchive leaves unchecked.
+// SVR4 cpio: the "crc" headers hold the byte sum of the file, which libarchive leaves unchecked.
 Scan ScanCpio(Bytes bytes) {
     Scan scan;
-    if (!Has(bytes, 0, "070702")) return scan;
+    if (!Has(bytes, 0, "070701") && !Has(bytes, 0, "070702")) return scan;
     std::uint64_t at = 0, entry = 0;
     const auto hex = [&](std::uint64_t from, std::uint32_t& value) {
         value = 0;
@@ -232,17 +235,92 @@ Scan ScanCpio(Bytes bytes) {
         ++entry;
         if (bytes.size() - std::min<std::uint64_t>(at, bytes.size()) < 110) return Fail(Error::truncated);
         std::uint32_t mode = 0, size = 0, nameSize = 0, sum = 0;
-        if (!Has(bytes, at, "070702") || !hex(at + 14, mode) || !hex(at + 54, size) || !hex(at + 94, nameSize) || !hex(at + 102, sum))
+        const bool summed = Has(bytes, at, "070702");
+        if ((!summed && !Has(bytes, at, "070701")) || !hex(at + 14, mode) || !hex(at + 54, size) || !hex(at + 94, nameSize) || !hex(at + 102, sum))
             return Fail(Error::invalid_header, entry);
         const auto body = padded(at + 110 + nameSize);
         if (body > bytes.size() || size > bytes.size() - body) return Fail(Error::truncated, entry);
         if (nameSize == 11 && Has(bytes, at + 110, std::string_view("TRAILER!!!\0", 11))) return scan;
-        if ((mode & 0170000) == 0100000 && size) {
+        if (summed && (mode & 0170000) == 0100000 && size) {
             std::uint32_t computed = 0;
             for (std::uint64_t i = 0; i < size; ++i) computed += At(bytes, body + i);
             if (computed != sum) return Fail(Error::checksum_mismatch, entry);
         }
         at = padded(body + size);
+    }
+}
+
+// libarchive takes the end of the file for the end of the archive even inside a member header.
+Scan ScanAr(Bytes bytes) {
+    Scan scan;
+    std::uint64_t at = 8, entry = 0;
+    while (at < bytes.size()) {
+        const auto left = bytes.size() - at;
+        ++entry;
+        if (left < 60) {
+            for (auto i = at; i < bytes.size(); ++i)
+                if (const auto c = At(bytes, i); c != 0 && c != '\n') return Fail(Error::truncated, entry);
+            --entry;
+            break;
+        }
+        const auto number = [&](std::uint64_t from, std::uint64_t to, std::uint64_t& value) {
+            value = 0;
+            while (from < to && At(bytes, from) == ' ') ++from;
+            const auto first = from;
+            for (; from < to && At(bytes, from) >= '0' && At(bytes, from) <= '9'; ++from) value = value * 10 + At(bytes, from) - '0';
+            const bool digits = from != first;
+            while (from < to && At(bytes, from) == ' ') ++from;
+            return digits && from == to;
+        };
+        std::uint64_t size = 0, nameSize = 0;
+        if (!Has(bytes, at + 58, "`\n") || !number(at + 48, at + 58, size)) return Fail(Error::invalid_header, entry);
+        if (size > left - 60) return Fail(Error::truncated, entry);
+        if (Has(bytes, at, "#1/")) {
+            if (!number(at + 3, at + 16, nameSize) || nameSize > size) return Fail(Error::invalid_header, entry);
+            const auto name = Text(bytes, at + 60, nameSize);
+            if (const auto end = name.find('\0'); end != std::string_view::npos && name.find_first_not_of('\0', end) != std::string_view::npos)
+                return Fail(Error::invalid_header, entry);
+        }
+        at += 60 + size + (size & 1);
+    }
+    scan.entries = entry;
+    return scan;
+}
+
+// Counts file comments, which libarchive skips: text after the name's NUL (Amiga) and the extended
+// headers 0x3f and 0x71. Anything malformed ends the walk; libarchive then rejects the archive.
+void CountLhaComments(Bytes bytes, ReadStatistics& statistics) {
+    std::uint64_t at = 0;
+    while (at < bytes.size() && bytes.size() - at >= 28 && At(bytes, at) && At(bytes, at + 2) == '-' && At(bytes, at + 6) == '-') {
+        const auto level = At(bytes, at + 20);
+        std::uint64_t header = 0, packed = Le32(bytes, at + 7), extended = 0, width = level == 3 ? 4 : 2;
+        if (level < 2) {
+            header = At(bytes, at) + 2;
+            extended = level ? header - 2 : 0;
+            const std::uint64_t nameSize = At(bytes, at + 21);
+            if (header < 24 || header > bytes.size() - at || nameSize > header - 22) return;
+            const auto name = Text(bytes, at + 22, nameSize);
+            if (const auto end = name.find('\0'); end != std::string_view::npos && name.find_first_not_of('\0', end) != std::string_view::npos)
+                ++statistics.commentsDropped;
+        } else if (level == 2) { header = Le16(bytes, at); extended = 24; }
+        else if (level == 3) { header = Le32(bytes, at + 24); extended = 28; }
+        else return;
+        if (header < extended) return;
+        while (extended) {
+            const auto from = at + extended;
+            if (from > bytes.size() || bytes.size() - from < width) return;
+            const std::uint64_t size = width == 4 ? Le32(bytes, from) : Le16(bytes, from);
+            if (!size) break;
+            if (size <= width || size > bytes.size() - from) return;
+            const auto type = At(bytes, from + width);
+            if ((type == 0x3f || type == 0x71) && size > width + 1) ++statistics.commentsDropped;
+            if (type == 0x42 && size == width + 17) packed = Le32(bytes, from + width + 1) | std::uint64_t(Le32(bytes, from + width + 5)) << 32;
+            extended += size;
+        }
+        if (header > bytes.size() - at || packed > bytes.size() - at - header) return;
+        const auto next = at + header + packed;
+        if (next <= at) return;
+        at = next;
     }
 }
 
@@ -271,7 +349,8 @@ Scan ScanContainer(Format format, Bytes bytes, const Limits& limits, ReadStatist
         case Format::cab: return ScanCab(bytes, limits, statistics);
         case Format::cpio: return ScanCpio(bytes);
         case Format::iso: return ScanIso(bytes, statistics);
-        case Format::lha: case Format::ar: break;
+        case Format::ar: return ScanAr(bytes);
+        case Format::lha: CountLhaComments(bytes, statistics); break;
     }
     return {};
 }
