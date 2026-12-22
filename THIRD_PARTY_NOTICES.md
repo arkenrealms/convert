@@ -7,37 +7,101 @@ texts copied verbatim from the pinned sources. The LGPL distribution obligations
 from statically linking libheif, libde265 and LAME are worked through in
 [`LGPL_COMPLIANCE.md`](LGPL_COMPLIANCE.md).
 
-How the set was determined: the root `lib.manifest.json` depends on
-`arken_file_conversion_commands_v1`, whose `standalone` component pulls in
-`arken_image_codecs_v1`, `arken_audio_codecs_v1`, `arken_document_extraction_v1` and
-`arken_markup_conversion_v1`; their `capsule.manifest.json` files name the external package
-recipes, and the root manifest adds the combined libheif recipe. The root `CMakeLists.txt`
-sets `ARKEN_IMAGE_CODECS_V1_HEIF` ON, which links `arken::external_heif_v1` into
-`arken_image_codecs_v1`. A Linux root build's link line for `arken-convert-commands`
-contains `libheif.a`, `libde265.a`, `libaom.a`, `libFLAC.a` and the libwebp, libogg,
-libvorbis, Opus and LAME archives; stb, skcms, minimp3 and nlohmann/json are header or
-single-translation-unit sources compiled into first-party objects.
+How the set was determined: the root `CMakeLists.txt` builds the server from the root
+`lib.manifest.json` and from every `capsule/arken_fmt_*_v1` directory it discovers. Each capsule's
+`capsule.manifest.json` names the external package recipes it links, and the root manifest adds the
+combined libheif recipe (`ARKEN_IMAGE_CODECS_V1_HEIF` ON links `arken::external_heif_v1` into
+`arken_image_codecs_v1`). So the binary contains every recipe named below; none of the format
+capsules is optional in a root build. [`docs/CAPSULES.md`](docs/CAPSULES.md) lists the recipes per capsule.
 
 Digests: every licence file, patch file and vendored file digest below was recomputed with
 SHA-256 against the files themselves (the pinned sources in the SDK package cache and the
 files tracked in this repository). Source archives are not kept in the cache after
 extraction, so an archive digest is the recipe's pin; for each archive the cache receipt
 records the same archive digest and a source-tree digest, and that tree digest was
-recomputed over the extracted tree and matches.
+recomputed over the extracted tree and matches. For the libraries that format capsules
+added, the archive and tree digests are the recipe's pins, which the SDK checks at configure time;
+the licence and replacement file digests were recomputed here.
+
+## Licence audit
+
+For whoever decides about distribution. It lists every component that is **not** plainly MIT,
+BSD-2-Clause, BSD-3-Clause, ISC, Zlib or Apache-2.0, plus those with an additional condition.
+It was compiled from the licence files and source headers of the pinned sources, checked
+against the `license` field of each recipe. It is not legal advice.
+
+**No component is licensed under the GPL or AGPL, so no capsule has to be removed for that reason.**
+One file needs an owner's attention all the same: `libmp3lame/fft.c` in LAME 3.100, compiled for MP3
+encoding, carries the usual LGPL terms of LAME together with this remark by one of its authors: "it is kind
+of a derivative of a routine I once authored and released under the GPL, so it may fall under the free
+software foundation's restrictions". The LAME project distributes the file under the LGPL. If that
+is not acceptable, LAME has to leave `arken_audio_codecs_v1` (`LGPL_COMPLIANCE.md` section 5.2).
+
+How this was checked: the compiler's dependency files of a complete server build list every
+source and header that went into the binary. Each third-party file among them was searched for GPL,
+LGPL, AGPL, MPL, CDDL, unRAR and advertising terms. The matches that concern licensing are libheif, libde265 and LAME (LGPL),
+and the either/or notice in Zstandard's files.
+
+Several pinned archives *contain* GPL or LGPL files that are not compiled: LZ4 (`programs/`,
+`tests/`), XZ Utils (scripts, build system, `lib/`, `extra/`), 7-Zip (everything outside the
+selected `C/` files) and FLAC (programs). They matter only if a recipe's source list is
+extended or if the archives themselves are redistributed, for example as LGPL source material.
+
+| Component | Licence | Where | Obligation |
+| --- | --- | --- | --- |
+| libheif 1.23.7 | LGPL-3.0-or-later | in the binary, static | Relinkable materials, source of the exact modified version, LGPL-3.0 and GPL-3.0 texts and a prominent notice with every copy; see `LGPL_COMPLIANCE.md`. HEVC and AV1 patents are a separate question. |
+| libde265 1.1.3 | LGPL-3.0-or-later | in the binary, static (through libheif) | As libheif. |
+| LAME 3.100 | LGPL-2.0-or-later | in the binary, static (`arken_audio_codecs_v1`) | Relinkable materials, source, licence text and a prominent notice with every copy; no build switch removes it. |
+| libaom 3.15.3 | BSD-2-Clause and AOM Patent License 1.0 | in the binary (through libheif) | Reproduce both texts. The patent licence ends for anyone who starts patent litigation over AV1 implementations. |
+| libwebp 1.6.0 | BSD-3-Clause and a separate patent grant (`PATENTS`) | in the binary | Reproduce the notice. The patent grant ends for anyone who starts patent litigation over it. |
+| Opus 1.5.2 | BSD-3-Clause; `COPYING` points to separate patent licences | in the binary | Reproduce the notice; read the patent references in `COPYING`. |
+| bzip2 1.0.8 | bzip2-1.0.6 (BSD-style) | in the binary | Keep the notice with source; do not claim to have written it; mark changed versions; do not use the author's name for promotion. |
+| liblzma (XZ Utils 5.8.3) | 0BSD | in the binary | None. The archive also holds GPL and LGPL files; none is compiled. |
+| LZMA SDK 26.00 (7-Zip `C/`) | public domain, per file | in the binary | None for the compiled files. The rest of the archive is LGPL, partly with the unRAR restriction: do not add files from it without checking each one. |
+| SQLite 3.50.3 | public domain (SPDX `blessing`) | in the binary | None. |
+| minimp3; SipHash inside ReadStat | CC0-1.0 | in the binary | None. CC0 expressly grants no patent or trademark rights. |
+| Zstandard 1.5.7 | BSD-3-Clause **or** GPL-2.0 | in the binary | Used under BSD-3-Clause; keep that choice stated. |
+| stb | MIT or Unlicense | in the binary | Used under MIT; reproduce the notice. |
+| opencore-amr 0.1.6 | Apache-2.0 with a `NOTICE` file and third-party statements | in the binary | Ship the `NOTICE` text (Apache-2.0 section 4(d)) and mark changed files. The notice itself warns that the codecs may be covered by patents. |
+| Unicode data in generated tables | Unicode License | in the binary, as derived tables | Reproduce the Unicode copyright and permission notice. **Open:** the text is not in this repository; see "Embedded data and test fixtures". |
+| X11 `rgb.txt` colour names | MIT-style X11 terms | in the binary, as a table | Reproduce the notice; no use of the holder's name in advertising without permission. |
+
+No component with a CDDL, MPL or AGPL licence, and no licence with an advertising clause
+(four-clause BSD), was found. "No use of the name in advertising" terms (X11, Unicode, BSD-3-Clause
+clause 3) are a different, weaker condition.
+
+External tools named in capsule notes as test oracles (for example pyhwp, KindleUnpack, GIMP,
+FFmpeg, catdoc, antiword) are run by hand on a development host. They are neither linked nor copied, so their
+licences do not apply to the binary.
 
 ## Summary
 
 | Component | Version | Licence (SPDX) | Used by | Linked into server binary |
 | --- | --- | --- | --- | --- |
-| stb_image / stb_image_write | stb_image 2.30, stb_image_write 1.16 (commit `013ac3be`) | MIT OR Unlicense (recipe: MIT) | image codecs, document extraction | yes |
-| skcms | commit `f0bbebbe` | BSD-3-Clause | image codecs | yes |
+| stb_image / stb_image_write | stb_image 2.30, stb_image_write 1.16 (commit `013ac3be`) | MIT OR Unlicense (recipe: MIT) | image codecs, document extraction and the format capsules named in its entry | yes |
+| skcms | commit `f0bbebbe` | BSD-3-Clause | image codecs, psd | yes |
 | libwebp | 1.6.0 | BSD-3-Clause (+ patent grant) | image codecs | yes |
 | libFLAC | 1.5.0 | BSD-3-Clause | audio codecs | yes |
 | libogg | 1.3.6 | BSD-3-Clause | audio codecs | yes |
 | libvorbis / libvorbisenc | 1.3.7 | BSD-3-Clause | audio codecs | yes |
 | Opus (libopus) | 1.5.2 | BSD-3-Clause | audio codecs | yes |
-| minimp3 | commit `ea99364f` | CC0-1.0 | audio codecs | yes |
+| minimp3 | commit `ea99364f` | CC0-1.0 | audio codecs, mpa, avcontainers | yes |
 | LAME (libmp3lame) | 3.100 | LGPL-2.0-or-later | audio codecs | yes (static) |
+| zlib | 1.3.1 | Zlib | gzip, zip | yes |
+| bzip2 (libbzip2) | 1.0.8 | bzip2-1.0.6 | bzip2 | yes |
+| LZ4 (library) | 1.10.0 | BSD-2-Clause | lz4 | yes |
+| Zstandard (libzstd) | 1.5.7 | BSD-3-Clause | zstd | yes |
+| liblzma (XZ Utils) | 5.8.3 | 0BSD | xz | yes |
+| LZMA SDK (7-Zip C sources) | 26.00 | public domain (LicenseRef) | sevenzip | yes |
+| Brotli | 1.1.0 | MIT | brotli | yes |
+| libyaml | 0.2.5 | MIT | yaml | yes |
+| SQLite | 3.50.3 | public domain (blessing) | sqlite | yes |
+| ReadStat (reader half) | 1.1.9 | MIT | stats | yes |
+| opencore-amr | 0.1.6 | Apache-2.0 | amr | yes |
+| Apple Lossless codec (ALAC) | commit `c38887c5` | Apache-2.0 | alac | yes |
+| WavPack (libwavpack) | 5.9.0 | BSD-3-Clause | wavpack | yes |
+| tinyexr | 1.0.13 | BSD-3-Clause | exr | yes |
+| Generated data tables | see section | Unicode, X11, PSF-2.0 sources | several capsules | yes |
 | nlohmann/json | 3.12.0 (commit `f8eee1bb`) | MIT | MCP protocol, schema runtime | yes |
 | libheif | 1.23.7 | LGPL-3.0-or-later | image codecs (HEIC/AVIF, not admitted) | yes (static) |
 | libde265 | 1.1.3 | LGPL-3.0-or-later | via libheif (HEVC) | yes (static) |
@@ -62,7 +126,8 @@ format value or conversion profile admits them, but the code is present in the b
 - Used by: `arken_image_codecs_v1` (PNG, JPEG, BMP, GIF decoding; PNG, JPEG, BMP and TGA
   encoding; zlib inflation for TIFF Deflate and JPEG for TIFF and BLP) and
   `arken_document_extraction_v1` (memory-only raw-deflate inflation of ZIP members for DOCX,
-  XLSX, ODS, PPTX, ODT, ODP and EPUB).
+  XLSX, ODS, PPTX, ODT, ODP and EPUB). Format capsules compile their own private copies of the
+  same headers, mostly for inflation. All capsules that name the recipe: `arken_document_extraction_v1`, `arken_fmt_avro_v1`, `arken_fmt_exr_v1`, `arken_fmt_hwp_v1`, `arken_fmt_officealias_v1`, `arken_fmt_ora_v1`, `arken_fmt_parquet_v1`, `arken_fmt_shapefile_v1`, `arken_fmt_threemf_v1`, `arken_fmt_woff_v1`, `arken_fmt_xcf_v1`, `arken_fmt_xps_v1`, `arken_image_codecs_v1`.
 - Modified: no. Headers are used as published.
 
 `LICENSE` (sha256 `bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63`):
@@ -116,7 +181,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   `file:<path>:<size>:<sha256>` digest) `42452e2c4f83ccad5e50c99eef00ec5f3a08e847dd373c34c7cbb59ae87896b5`,
   recomputed and matching.
 - Licence: BSD-3-Clause.
-- Used by: `arken_image_codecs_v1` (ICC profile parsing and RGB ICC to sRGB conversion).
+- Used by: ICC profile parsing and conversion to sRGB. All capsules that name the recipe: `arken_fmt_psd_v1`, `arken_image_codecs_v1`.
 - Modified: no recorded patches. The vendored tree is a subset of upstream files
   (`skcms.cc`, `src/skcms_public.h`, `src/skcms_internals.h`, `src/skcms_Transform.h`,
   `src/Transform_inl.h`, `src/skcms_TransformBaseline.cc`, `LICENSE`).
@@ -625,8 +690,9 @@ Gregory Maxwell (greg@xiph.org)
   identity `3c0017c43be58f1415a2bd7095684223369e00be3e68033364c23f282913d025`, recomputed
   and matching.
 - Licence: CC0-1.0.
-- Used by: `arken_audio_codecs_v1` (MP3 Layer III decoding; compiled with
-  `MINIMP3_ONLY_MP3` and `MINIMP3_NO_SIMD` in the first-party `src/minimp3.c`).
+- Used by: MPEG audio decoding. `arken_audio_codecs_v1` compiles it for Layer III with
+  `MINIMP3_ONLY_MP3` and `MINIMP3_NO_SIMD`; format capsules compile private copies, also for
+  Layers I and II. All capsules that name the recipe: `arken_audio_codecs_v1`, `arken_fmt_avcontainers_v1`, `arken_fmt_mpa_v1`.
 - Modified: no.
 
 `sdk/arken_sdk_dev/third_party/minimp3/LICENSE` (sha256 `6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01`):
@@ -1070,7 +1136,1068 @@ Alliance for Open Media Patent License 1.0
 
 ~~~~
 
+## zlib
+
+- Upstream: https://github.com/madler/zlib
+- Version: 1.3.1.
+- Pinned archive: `https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz`,
+  sha256 `9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23`
+  (recipe `zlib-1.3.1-v1`, selected-sources adapter).
+- Licence: Zlib (recipe: `Zlib`).
+- Note: The `LICENSE` text asks for, but does not require, an acknowledgement in the product documentation.
+- Used by: `arken_fmt_gzip_v1`, `arken_fmt_zip_v1` (gzip members and ZIP entries: DEFLATE and CRC-32).
+- Compiled: eight library units; no `gz*` file I/O, no `contrib/`.
+- Modified: no.
+
+`LICENSE` (sha256 `845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243`):
+
+~~~~text
+Copyright notice:
+
+ (C) 1995-2022 Jean-loup Gailly and Mark Adler
+
+  This software is provided 'as-is', without any express or implied
+  warranty.  In no event will the authors be held liable for any damages
+  arising from the use of this software.
+
+  Permission is granted to anyone to use this software for any purpose,
+  including commercial applications, and to alter it and redistribute it
+  freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not
+     claim that you wrote the original software. If you use this software
+     in a product, an acknowledgment in the product documentation would be
+     appreciated but is not required.
+  2. Altered source versions must be plainly marked as such, and must not be
+     misrepresented as being the original software.
+  3. This notice may not be removed or altered from any source distribution.
+
+  Jean-loup Gailly        Mark Adler
+  jloup@gzip.org          madler@alumni.caltech.edu
+~~~~
+
+
+## bzip2 (libbzip2)
+
+- Upstream: https://sourceware.org/bzip2/
+- Version: 1.0.8.
+- Pinned archive: `https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz`,
+  sha256 `ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269`
+  (recipe `bzip2-1.0.8-v1`, selected-sources adapter); fetched first from
+  `https://storage.googleapis.com/bazel-mirror/sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz`, same digest.
+- Licence: bzip2-1.0.6 (recipe: `bzip2-1.0.6`).
+- Note: The SPDX identifier for this text is `bzip2-1.0.6` (the text is unchanged in 1.0.8). It is a BSD-style licence with its own clauses 2 to 4; it has no advertising clause.
+- Used by: `arken_fmt_bzip2_v1` (bzip2 streams).
+- Compiled: seven library units with `BZ_NO_STDIO`; no command-line sources.
+- Modified: no.
+
+`LICENSE` (sha256 `c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3`):
+
+~~~~text
+
+--------------------------------------------------------------------------
+
+This program, "bzip2", the associated library "libbzip2", and all
+documentation, are copyright (C) 1996-2019 Julian R Seward.  All
+rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. The origin of this software must not be misrepresented; you must 
+   not claim that you wrote the original software.  If you use this 
+   software in a product, an acknowledgment in the product 
+   documentation would be appreciated but is not required.
+
+3. Altered source versions must be plainly marked as such, and must
+   not be misrepresented as being the original software.
+
+4. The name of the author may not be used to endorse or promote 
+   products derived from this software without specific prior written 
+   permission.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS
+OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Julian Seward, jseward@acm.org
+bzip2/libbzip2 version 1.0.8 of 13 July 2019
+
+--------------------------------------------------------------------------
+~~~~
+
+
+## LZ4 (library)
+
+- Upstream: https://github.com/lz4/lz4
+- Version: 1.10.0.
+- Pinned archive: `https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz`,
+  sha256 `537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b`
+  (recipe `lz4-1.10.0-v1`, selected-sources adapter).
+- Licence: BSD-2-Clause (recipe: `BSD-2-Clause`).
+- Note: The same archive holds GPL-2.0 programs and tests (`programs/`, `tests/`); none of them is compiled.
+- Used by: `arken_fmt_lz4_v1` (LZ4 block decoding, XXH32 and frame encoding).
+- Compiled: `lib/lz4.c`, `lib/lz4hc.c`, `lib/lz4frame.c`, `lib/xxhash.c` with symbols prefixed `LZ4_`.
+- Modified: no.
+
+`lib/LICENSE` (sha256 `8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c`):
+
+~~~~text
+LZ4 Library
+Copyright (c) 2011-2020, Yann Collet
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice, this
+  list of conditions and the following disclaimer in the documentation and/or
+  other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+~~~~
+
+
+## Zstandard (libzstd)
+
+- Upstream: https://github.com/facebook/zstd
+- Version: 1.5.7.
+- Pinned archive: `https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz`,
+  sha256 `eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3`
+  (recipe `zstd-1.5.7-v1`, selected-sources adapter).
+- Licence: BSD-3-Clause (recipe: `BSD-3-Clause`).
+- Note: Upstream offers the library under BSD-3-Clause **or** GPL-2.0 (source headers: "You may select, at your option, one of the above-listed licenses"). This project uses it under BSD-3-Clause only; the GPL text (`COPYING`) does not apply.
+- Used by: `arken_fmt_zstd_v1` (Zstandard frames).
+- Compiled: 23 selected units of `lib/common`, `lib/compress` and `lib/decompress`; no assembly, intrinsics, threads, dictionary builder or legacy decoders.
+- Modified: no.
+
+`LICENSE` (sha256 `7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8`):
+
+~~~~text
+BSD License
+
+For Zstandard software
+
+Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+ * Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+ * Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+ * Neither the name Facebook, nor Meta, nor the names of its contributors may
+   be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+~~~~
+
+
+## liblzma (XZ Utils)
+
+- Upstream: https://github.com/tukaani-project/xz
+- Version: 5.8.3.
+- Pinned archive: `https://github.com/tukaani-project/xz/releases/download/v5.8.3/xz-5.8.3.tar.gz`,
+  sha256 `3d3a1b973af218114f4f889bbaa2f4c037deaae0c8e815eec381c3d546b974a0`
+  (recipe `xz-5.8.3-v1`, selected-sources adapter).
+- Licence: 0BSD (recipe: `0BSD`).
+- Note: `COPYING` states that liblzma is 0BSD. The same archive holds GPL-2.0/3.0 scripts and build files, LGPL-2.1 `getopt_long` files under `lib/` and other files under `extra/`; none of them is compiled. The recipe declares `COPYING` and `COPYING.0BSD`.
+- Used by: `arken_fmt_xz_v1` (XZ and legacy LZMA streams).
+- Compiled: 53 selected `src/liblzma` units.
+- Modified: no.
+
+`COPYING.0BSD` (sha256 `0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1`):
+
+~~~~text
+Permission to use, copy, modify, and/or distribute this
+software for any purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL
+WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL
+THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
+CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
+NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+~~~~
+
+`COPYING` (sha256 `616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8`):
+
+~~~~text
+
+XZ Utils Licensing
+==================
+
+    Different licenses apply to different files in this package. Here
+    is a summary of which licenses apply to which parts of this package:
+
+      - liblzma is under the BSD Zero Clause License (0BSD).
+
+      - The command line tools xz, xzdec, lzmadec, and lzmainfo are
+        under 0BSD except that, on systems that don't have a usable
+        getopt_long, GNU getopt_long is compiled and linked in from the
+        'lib' directory. The getopt_long code is under GNU LGPLv2.1+.
+
+      - The scripts to grep, diff, and view compressed files have been
+        adapted from GNU gzip. These scripts (xzgrep, xzdiff, xzless,
+        and xzmore) are under GNU GPLv2+. The man pages of the scripts
+        are under 0BSD; they aren't based on the man pages of GNU gzip.
+
+      - Most of the XZ Utils specific documentation that is in
+        plain text files (like README, INSTALL, PACKAGERS, NEWS,
+        and ChangeLog) are under 0BSD unless stated otherwise in
+        the file itself. The files xz-file-format.txt and
+        lzma-file-format.xt are in the public domain but may
+        be distributed under the terms of 0BSD too.
+
+      - Translated messages and man pages are under 0BSD except that
+        some old translations are in the public domain.
+
+      - Test files and test code in the 'tests' directory, and
+        debugging utilities in the 'debug' directory are under
+        the BSD Zero Clause License (0BSD).
+
+      - The GNU Autotools based build system contains files that are
+        under GNU GPLv2+, GNU GPLv3+, and a few permissive licenses.
+        These files don't affect the licensing of the binaries being
+        built.
+
+      - The 'extra' directory contains files that are under various
+        free software licenses. These aren't built or installed as
+        part of XZ Utils.
+
+    The following command may be helpful in finding per-file license
+    information. It works on xz.git and on a clean file tree extracted
+    from a release tarball.
+
+        sh build-aux/license-check.sh -v
+
+    For the files under the BSD Zero Clause License (0BSD), if
+    a copyright notice is needed, the following is sufficient:
+
+        Copyright (C) The XZ Utils authors and contributors
+
+    If you copy significant amounts of 0BSD-licensed code from XZ Utils
+    into your project, acknowledging this somewhere in your software is
+    polite (especially if it is proprietary, non-free software), but
+    it is not legally required by the license terms. Here is an example
+    of a good notice to put into "about box" or into documentation:
+
+        This software includes code from XZ Utils <https://tukaani.org/xz/>.
+
+    The following license texts are included in the following files:
+      - COPYING.0BSD: BSD Zero Clause License
+      - COPYING.LGPLv2.1: GNU Lesser General Public License version 2.1
+      - COPYING.GPLv2: GNU General Public License version 2
+      - COPYING.GPLv3: GNU General Public License version 3
+
+    If you have questions, don't hesitate to ask for more information.
+    The contact information is in the README file.
+~~~~
+
+
+## LZMA SDK (7-Zip C sources)
+
+- Upstream: https://github.com/ip7z/7zip
+- Version: 26.00.
+- Pinned archive: `https://github.com/ip7z/7zip/releases/download/26.00/7z2600-src.tar.xz`,
+  sha256 `3e596155744af055a77fc433c703d54e3ea9212246287b5b1436a6beac060f16`
+  (recipe `lzma-sdk-26.00-v1`, selected-sources adapter).
+- Licence: public domain, by statement in each compiled file (recipe: `LicenseRef-LZMA-SDK-Public-Domain`).
+- Note: **The archive as a whole is not public domain**: `DOC/License.txt` puts every file without its own statement under the GNU LGPL, `CPP/7zip/Compress/Rar*` under the LGPL with the unRAR restriction, and `C/ZstdDec.c` and `C/Xxh64.c` under BSD licences. Each compiled `C/` file and each header it includes carries the statement "Igor Pavlov : Public domain"; `C/Ppmd7*` also name Dmitry Shkarin (PPMd var.H, 2001) and Dmitry Subbotin (carryless range coder, 1999), both "Public domain". There is no licence text to reproduce.
+- Used by: `arken_fmt_sevenzip_v1` (7z archives: LZMA, LZMA2, PPMd, branch filters).
+- Compiled: 18 units of `C/` only.
+- Modified: yes, one exact-file replacement of `C/CpuArch.h`: CPU detection, SIMD and unaligned access are disabled.
+- Replacement files:
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lzma-sdk-26.00/C/CpuArch.h` (sha256 `81ebb3acdc94585b84548a1b08e58a4dc198a25690de3e1a9aa14d49493215ec`) replaces `C/CpuArch.h`.
+
+
+## Brotli
+
+- Upstream: https://github.com/google/brotli
+- Version: 1.1.0 (commit `ed738e842d2fbdf2d6459e39267a633c4a9b2f5d`).
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/brotli` (recipe `brotli-1.1.0-v1`, tracked source).
+  Source-tree identity `657f09204e45d1e3390766ead7d16e49c37204c4ebe88d162ff259da5c92732e`.
+- Licence: MIT (recipe: `MIT`).
+- Note: The vendored tree leaves out `c/common/dictionary.bin` and `dictionary.bin.br`; `dictionary.c` holds the same data.
+- Used by: `arken_fmt_brotli_v1` (Brotli streams).
+- Compiled: `c/common`, `c/dec`, `c/enc`.
+- Modified: no.
+
+`LICENSE` (sha256 `3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94`):
+
+~~~~text
+Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+~~~~
+
+
+## libyaml
+
+- Upstream: https://github.com/yaml/libyaml
+- Version: 0.2.5.
+- Pinned archive: `https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz`,
+  sha256 `c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4`
+  (recipe `libyaml-0.2.5-v1`, selected-sources adapter).
+- Licence: MIT (recipe: `MIT`).
+- Used by: `arken_fmt_yaml_v1` (YAML scanning and event parsing).
+- Compiled: `src/api.c`, `src/reader.c`, `src/scanner.c`, `src/parser.c`.
+- Modified: yes, four exact-file replacements (`include/yaml.h`, `src/yaml_private.h`, `src/scanner.c`, `src/parser.c`) that make the YAML 1.1 parser follow YAML 1.2; the changes are listed in `capsule/arken_fmt_yaml_v1/NOTES.md`.
+- Replacement files:
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libyaml-0.2.5/include/yaml.h` (sha256 `cf108f87005537334cf57bafe30fa5d6b822d95b71ab2cf29aed3a7b4419fe09`) replaces `include/yaml.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libyaml-0.2.5/src/yaml_private.h` (sha256 `698cac11396b123a4b16ec130af1fbec448486f58d6e257b2ff92e236ce98f0f`) replaces `src/yaml_private.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libyaml-0.2.5/src/scanner.c` (sha256 `84a856ef0804fc4de7326db773b4a003fb6ce82eb4d46c31cbe8f5ef043c27ca`) replaces `src/scanner.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libyaml-0.2.5/src/parser.c` (sha256 `b766ebc87eb5b9afa9b1fcd4de57bf29423adebf8effa2641dea39a0346804d2`) replaces `src/parser.c`.
+
+`License` (sha256 `c40112449f254b9753045925248313e9270efa36d226b22d82d4cc6c43c57f29`):
+
+~~~~text
+Copyright (c) 2017-2020 Ingy döt Net
+Copyright (c) 2006-2016 Kirill Simonov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~~
+
+
+## SQLite
+
+- Upstream: https://www.sqlite.org/
+- Version: 3.50.3.
+- Pinned archive: `https://www.sqlite.org/2025/sqlite-amalgamation-3500300.zip`,
+  sha256 `9ad6d16cbc1df7cd55c8b55127c82a9bca5e9f287818de6dc87e04e73599d754`
+  (recipe `sqlite-3.50.3-v1`, selected-sources adapter); fetched first from
+  `https://storage.googleapis.com/mirror.tensorflow.org/www.sqlite.org/2025/sqlite-amalgamation-3500300.zip`, same digest.
+- Licence: public domain (blessing) (recipe: `blessing`).
+- Note: SQLite is dedicated to the public domain. The amalgamation has no licence file; the recipe declares `sqlite3ext.h`, whose header carries the dedication quoted here.
+- Used by: `arken_fmt_sqlite_v1` (SQLite database files).
+- Compiled: the amalgamation `sqlite3.c`, without an operating-system layer, extension loading, ATTACH or threads.
+- Modified: no.
+
+`sqlite3ext.h`, lines 2 to 12 (sha256 of the file `9a91de0d5e5ccc04ec59041275c67972d6f8894f7543a10033e387b69987beb5`):
+
+~~~~text
+** 2006 June 7
+**
+** The author disclaims copyright to this source code.  In place of
+** a legal notice, here is a blessing:
+**
+**    May you do good and not evil.
+**    May you find forgiveness for yourself and forgive others.
+**    May you share freely, never taking more than you give.
+**
+*************************************************************************
+** This header file defines the SQLite interface for use by
+~~~~
+
+
+## ReadStat (reader half)
+
+- Upstream: https://github.com/WizardMac/ReadStat
+- Version: 1.1.9 (commit `104ba03a8da116eb8c094abc18bc2530b733eda9`).
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/readstat` (recipe `readstat-1.1.9-v1`, tracked source).
+  Source-tree identity `c9b0a65355c32508a2129778423a04e397feadab4988b081a1dd13b061a2763b`.
+- Licence: MIT (recipe: `MIT`).
+- Note: `LICENSE` says "except where otherwise noted". One file is noted otherwise: `src/CKHashTable.c` contains the SipHash reference implementation, "Copyright (c) 2012 Jean-Philippe Aumasson, Copyright (c) 2012 Daniel J. Bernstein", dedicated to the public domain under CC0-1.0 (that text is reproduced under [minimp3](#minimp3)). The recipe's single `MIT` identifier omits it.
+- Used by: `arken_fmt_stats_v1` (SPSS, Stata and SAS data files).
+- Compiled: the reader sources; no writers, command line, zlib (`.zsav`) or file-system access.
+- Modified: yes. The files are upstream `master` at commit `dec82a9da87598ac05a3a137b1dfc7155fad82df`, not the tagged release, plus local changes; `sdk/arken_sdk_dev/third_party/readstat/ARKEN_CHANGES.md` lists the origin and every change.
+
+`LICENSE` (sha256 `416b611ef9448b3c7c71f584b1ebf78baff8f553b4b5368f2af732255ca19a3e`):
+
+~~~~text
+Copyright (c) 2013-2016 Evan Miller (except where otherwise noted)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+~~~~
+
+
+## opencore-amr
+
+- Upstream: https://sourceforge.net/projects/opencore-amr/
+- Version: 0.1.6.
+- Pinned archive: `https://downloads.sourceforge.net/project/opencore-amr/opencore-amr/opencore-amr-0.1.6.tar.gz`,
+  sha256 `483eb4061088e2b34b358e47540b5d495a96cd468e361050fae615b1809dc4a1`
+  (recipe `opencore-amr-0.1.6-v1`, selected-sources adapter).
+- Licence: Apache-2.0 (recipe: `Apache-2.0`).
+- Note: Copyright (C) 1998-2010 PacketVideo; portions derived from 3GPP TS 26.073 and TS 26.173, "(C) 2004 [other files: 2007], 3GPP Organizational Partners (ARIB, ATIS, CCSA, ETSI, TTA, TTC)", used by permission stated in the file headers. Apache-2.0 section 4(d) requires the `NOTICE` file to travel with the binary; it is reproduced below in full, including its statements about code that is not compiled here (MPEG-4 video, AAC).
+- Used by: `arken_fmt_amr_v1` (AMR narrowband decoding and encoding, AMR wideband decoding).
+- Compiled: selected AMR-NB and AMR-WB sources.
+- Modified: yes, six exact-file replacements, one in `amr_nb/enc/src` and five in `amr_wb/dec/src`; see `capsule/arken_fmt_amr_v1/NOTES.md`.
+- Replacement files:
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/opencore-amr-0.1.6/opencore/codecs_v2/audio/gsm_amr/amr_nb/enc/src/pitch_fr.cpp` (sha256 `d8f5d4adbbf1ff2bc92be7f42ad894a23fc570779a166fe03fd99f35c43b4aea`) replaces `opencore/codecs_v2/audio/gsm_amr/amr_nb/enc/src/pitch_fr.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/opencore-amr-0.1.6/opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/agc2_amr_wb.cpp` (sha256 `e51b76c41225ed2a84d894aefd523fbe18fb47036678351c24fa4484697a7e1d`) replaces `opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/agc2_amr_wb.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/opencore-amr-0.1.6/opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/pred_lt4.cpp` (sha256 `b72cb02663ff0b5b57cd14adf6a82df150d6296995bee012ea46f46d1e531a8e`) replaces `opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/pred_lt4.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/opencore-amr-0.1.6/opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/pvamrwbdecoder_basic_op_cequivalent.h` (sha256 `98158ef1eba5db2675954da57bf241f574283d1f6cbc380d2aca6acd0bda2753`) replaces `opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/pvamrwbdecoder_basic_op_cequivalent.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/opencore-amr-0.1.6/opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/voice_factor.cpp` (sha256 `21d499c5996745f8948062e1daae09d04b226174b252709a3e8eccd938ad3564`) replaces `opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/voice_factor.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/opencore-amr-0.1.6/opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/wb_syn_filt.cpp` (sha256 `9a03229d5c74c26b45b078eacc26a1e6b9e6ab6a19c4b9484f0d90f2df8f224c`) replaces `opencore/codecs_v2/audio/gsm_amr/amr_wb/dec/src/wb_syn_filt.cpp`.
+
+`LICENSE` (sha256 `8b3f1762349248d444ab9acbafe73941254e36e1064954da56bb9ddbd5873ddb`) is the Apache License 2.0; its text is reproduced once in
+[Apache License, version 2.0](#apache-license-version-20).
+
+`opencore/NOTICE` (sha256 `d106802b5e406073c1d10fbe9f638234c6973ebce37df71773179642085eb489`):
+
+~~~~text
+/* ------------------------------------------------------------------
+ * Copyright (C) 2009 PacketVideo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied.
+ * See the License for the specific language governing permissions
+ * and limitations under the License.
+ * -------------------------------------------------------------------
+ */
+
+Portions of the PacketVideo supplied code contain contributions which may be
+covered by the following copyright statements:
+
+
+/*     -------------------------------------------------------------------       *
+ *                    MPEG-4 Simple Profile Video Decoder
+ *     -------------------------------------------------------------------       *
+ *
+ * This software module was originally developed and/or edited by
+ *
+ *   Paulo Nunes (IST / ACTS-MoMuSyS)
+ *   Robert Danielsen (Telenor / ACTS-MoMuSyS)
+ *   Luis Ducla-Soares (IST / ACTS-MoMuSys).
+ *   Cor Quist (KPN / ACTS-MoMuSys).
+ *   Minhua Zhou (HHI / ACTS-MoMuSys).
+ *
+ * in the course of development of the MPEG-4 Video (ISO/IEC 14496-2) standard.
+ * This software module is an implementation of a part of one or more MPEG-4
+ * Video (ISO/IEC 14496-2) tools as specified by the MPEG-4 Video (ISO/IEC
+ * 14496-2) standard.
+ *
+ * ISO/IEC gives users of the MPEG-4 Video (ISO/IEC 14496-2) standard free
+ * license to this software module or modifications thereof for use in hardware
+ * or software products claiming conformance to the MPEG-4 Video (ISO/IEC
+ * 14496-2) standard.
+ *
+ * Those intending to use this software module in hardware or software products
+ * are advised that its use may infringe existing patents. The original
+ * developer of this software module and his/her company, the subsequent
+ * editors and their companies, and ISO/IEC have no liability for use of this
+ * software module or modifications thereof in an implementation. Copyright is
+ * not released for non MPEG-4 Video (ISO/IEC 14496-2) Standard conforming
+ * products.
+ *
+ * ACTS-MoMuSys partners retain full right to use the code for his/her own
+ * purpose, assign or donate the code to a third party and to inhibit third
+ * parties from using the code for non MPEG-4 Video (ISO/IEC 14496-2) Standard
+ * conforming products. This copyright notice must be included in all copies or
+ * derivative works.
+ *
+ * Copyright (c) 1996, 1997
+ *
+ *****************************************************************************/
+
+
+
+/****************************************************************************
+
+SC 29 Software Copyright Licencing Disclaimer:
+
+This software module was originally developed by
+  Coding Technologies
+
+and edited by
+  -
+
+in the course of development of the ISO/IEC 13818-7 and ISO/IEC 14496-3 
+standards for reference purposes and its performance may not have been 
+optimized. This software module is an implementation of one or more tools as 
+specified by the ISO/IEC 13818-7 and ISO/IEC 14496-3 standards.
+ISO/IEC gives users free license to this software module or modifications 
+thereof for use in products claiming conformance to audiovisual and 
+image-coding related ITU Recommendations and/or ISO/IEC International 
+Standards. ISO/IEC gives users the same free license to this software module or 
+modifications thereof for research purposes and further ISO/IEC standardisation.
+Those intending to use this software module in products are advised that its 
+use may infringe existing patents. ISO/IEC have no liability for use of this 
+software module or modifications thereof. Copyright is not released for 
+products that do not conform to audiovisual and image-coding related ITU 
+Recommendations and/or ISO/IEC International Standards.
+The original developer retains full right to modify and use the code for its 
+own purpose, assign or donate the code to a third party and to inhibit third 
+parties from using the code for products that do not conform to audiovisual and 
+image-coding related ITU Recommendations and/or ISO/IEC International Standards.
+This copyright notice must be included in all copies or derivative works.
+Copyright (c) ISO/IEC 2003.
+
+*******************************************************************************/
+
+
+/**************************************************************************
+
+This software module was originally developed by
+
+Mikko Suonio (Nokia)
+
+in the course of development of the MPEG-2 NBC/MPEG-4 Audio standard
+ISO/IEC 13818-7, 14496-1,2 and 3. This software module is an
+implementation of a part of one or more MPEG-2 NBC/MPEG-4 Audio tools
+as specified by the MPEG-2 NBC/MPEG-4 Audio standard. ISO/IEC gives
+users of the MPEG-2 NBC/MPEG-4 Audio standards free license to this
+software module or modifications thereof for use in hardware or
+software products claiming conformance to the MPEG-2 NBC/ MPEG-4 Audio
+standards. Those intending to use this software module in hardware or
+software products are advised that this use may infringe existing
+patents. The original developer of this software module and his/her
+company, the subsequent editors and their companies, and ISO/IEC have
+no liability for use of this software module or modifications thereof
+in an implementation. Copyright is not released for non MPEG-2
+NBC/MPEG-4 Audio conforming products. The original developer retains
+full right to use the code for his/her own purpose, assign or donate
+the code to a third party and to inhibit third party from using the
+code for non MPEG-2 NBC/MPEG-4 Audio conforming products. This
+copyright notice must be included in all copies or derivative works.
+
+Copyright (c) 1997.
+
+***************************************************************************/
+
+
+/**************************************************************************
+
+This software module was originally developed by
+Nokia in the course of development of the MPEG-2 AAC/MPEG-4 
+Audio standard ISO/IEC13818-7, 14496-1, 2 and 3.
+This software module is an implementation of a part
+of one or more MPEG-2 AAC/MPEG-4 Audio tools as specified by the
+MPEG-2 aac/MPEG-4 Audio standard. ISO/IEC  gives users of the
+MPEG-2aac/MPEG-4 Audio standards free license to this software module
+or modifications thereof for use in hardware or software products
+claiming conformance to the MPEG-2 aac/MPEG-4 Audio  standards. Those
+intending to use this software module in hardware or software products
+are advised that this use may infringe existing patents. The original
+developer of this software module, the subsequent
+editors and their companies, and ISO/IEC have no liability for use of
+this software module or modifications thereof in an
+implementation. Copyright is not released for non MPEG-2 aac/MPEG-4
+Audio conforming products. The original developer retains full right to
+use the code for the developer's own purpose, assign or donate the code to a
+third party and to inhibit third party from using the code for non
+MPEG-2 aac/MPEG-4 Audio conforming products. This copyright notice
+must be included in all copies or derivative works.
+Copyright (c)1997.  
+
+***************************************************************************/
+
+
+------------------------------------------------------------------------------
+
+MPEG-2 NBC Audio Decoder
+   "This software module was originally developed by AT&T, Dolby
+   Laboratories, Fraunhofer Gesellschaft IIS in the course of development
+   of the MPEG-2 NBC/MPEG-4 Audio standard ISO/IEC 13818-7, 14496-1,2 and
+   3. This software module is an implementation of a part of one or more
+   MPEG-2 NBC/MPEG-4 Audio tools as specified by the MPEG-2 NBC/MPEG-4
+   Audio standard. ISO/IEC gives users of the MPEG-2 NBC/MPEG-4 Audio
+   standards free license to this software module or modifications thereof
+   for use in hardware or software products claiming conformance to the
+   MPEG-2 NBC/MPEG-4 Audio  standards. Those intending to use this software
+   module in hardware or software products are advised that this use may
+   infringe existing patents. The original developer of this software
+   module and his/her company, the subsequent editors and their companies,
+   and ISO/IEC have no liability for use of this software module or
+   modifications thereof in an implementation. Copyright is not released
+   for non MPEG-2 NBC/MPEG-4 Audio conforming products.The original
+   developer retains full right to use the code for his/her own purpose,
+   assign or donate the code to a third party and to inhibit third party
+   from using the code for non MPEG-2 NBC/MPEG-4 Audio conforming products.
+   This copyright notice must be included in all copies or derivative
+   works." 
+   Copyright(c)1996.
+
+------------------------------------------------------------------------------
+
+
+/*
+ * snprintf.c - a portable implementation of snprintf
+ *
+ * AUTHOR
+ *   Mark Martinec <mark.martinec@ijs.si>, April 1999.
+ *
+ *   Copyright 1999, Mark Martinec. All rights reserved.
+ *
+ * TERMS AND CONDITIONS
+ *   This program is free software; you can redistribute it and/or modify
+ *   it under the terms of the "Frontier Artistic License" which comes
+ *   with this Kit.
+ *
+ *   This program is distributed in the hope that it will be useful,
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty
+ *   of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *   See the Frontier Artistic License for more details.
+ *
+ *
+ */
+
+The "Frontier Artistic License" may be found at
+ http://www.spinwardstars.com/frontier/fal.html
+
+
+/*---------------------------------------------------------------------------*/
+
+/*
+ * Copyright (c) 2005 The Khronos Group Inc.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to
+ * permit persons to whom the Software is furnished to do so, subject
+ * to the following conditions:
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ * CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ */
+
+/*---------------------------------------------------------------------------*/
+
+/**@@@+++@@@@****************************************************************** 
+** 
+** Microsoft Windows Media 
+** Copyright (C) Microsoft Corporation. All rights reserved. 
+** 
+***@@@---@@@@****************************************************************** 
+*/ 
+
+
+-------------------------------------------------------------------------------
+Portions of this file are derived from the following 3GPP standard:
+ 
+    3GPP TS 26.073
+    ANSI-C code for the Adaptive Multi-Rate (AMR) speech codec
+    Available from http://www.3gpp.org
+ 
+(C) 2004, 3GPP Organizational Partners (ARIB, ATIS, CCSA, ETSI, TTA, TTC)
+Permission to distribute, modify and use this file under the standard license
+terms listed above has been obtained from the copyright holder.
+-------------------------------------------------------------------------------
+
+
+-------------------------------------------------------------------------------
+Portions of this file are derived from the following 3GPP standard:
+ 
+    3GPP TS 26.173
+    ANSI-C code for the Adaptive Multi-Rate - Wideband (AMR-WB) speech codec
+    Available from http://www.3gpp.org
+ 
+(C) 2007, 3GPP Organizational Partners (ARIB, ATIS, CCSA, ETSI, TTA, TTC)
+Permission to distribute, modify and use this file under the standard license
+terms listed above has been obtained from the copyright holder.
+-------------------------------------------------------------------------------
+~~~~
+
+
+## Apple Lossless codec (ALAC)
+
+- Upstream: https://github.com/macosforge/alac
+- Version: commit `c38887c5c5e64a4b31108733bd79ca9b2496d987`.
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/alac` (recipe `alac-c38887c-v1`, tracked source).
+  Source-tree identity `dd38b0dd71db1d9ab96a2df4708fa7a209f3e5030b573385eb5d679e2ff9dcf3`.
+- Licence: Apache-2.0 (recipe: `Apache-2.0`).
+- Note: Copyright (c) 2011 Apple Inc. All rights reserved. Upstream has no `NOTICE` file. Upstream's older `codec/APPLE_LICENSE.txt` is not vendored; every vendored source and the repository `LICENSE` say Apache-2.0.
+- Used by: `arken_fmt_alac_v1` (ALAC in MP4, M4A, QuickTime).
+- Compiled: ten codec units.
+- Modified: yes: bounds checks, validation and portability. The changed files carry a "Modified" notice (Apache-2.0 section 4(b)); `sdk/arken_sdk_dev/third_party/alac/ARKEN_CHANGES.md` lists them.
+
+`LICENSE` (sha256 `a337314dd82d26791112c1e5a85725b2eb92f5b7e6f9102fa4eaa2903f77518f`) is the Apache License 2.0; its text is reproduced once in
+[Apache License, version 2.0](#apache-license-version-20).
+
+
+## WavPack (libwavpack)
+
+- Upstream: https://github.com/dbry/WavPack
+- Version: 5.9.0.
+- Pinned archive: `https://github.com/dbry/WavPack/releases/download/5.9.0/wavpack-5.9.0.tar.xz`,
+  sha256 `b5291bc4e6d69ebbd3da3800c5bf4a70f19bb92679b23e09b3b612c1e648d1ff`
+  (recipe `wavpack-5.9.0-v1`, selected-sources adapter).
+- Licence: BSD-3-Clause (recipe: `BSD-3-Clause`).
+- Used by: `arken_fmt_wavpack_v1` (WavPack decoding and lossless encoding).
+- Compiled: 15 library units; no command-line tools, assembly, threads, DSD, pre-4.0 decoder, file access or tags.
+- Modified: yes, one exact-file replacement of `src/pack.c`: channel information always stores at least one mask byte.
+- Replacement files:
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/wavpack-5.9.0/src/pack.c` (sha256 `0b9ce71c4a7c78127c18872d499a71ce9fa7ff98e4ce73b96594c60749ad779c`) replaces `src/pack.c`.
+
+`COPYING` (sha256 `1703dd391c9b422910287add8483a27d9bead0b0b5ccd6d5017e995a7192b3e2`):
+
+~~~~text
+                  Copyright (c) 1998 - 2025 David Bryant
+                          All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice,
+      this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of the copyright holder nor the names of its
+      contributors may be used to endorse or promote products derived from
+      this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+~~~~
+
+
+## tinyexr
+
+- Upstream: https://github.com/syoyo/tinyexr
+- Version: 1.0.13 (commit `4946b5d92e13bcc8102ac2c8efd129596a90bf75`).
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/tinyexr` (recipe `tinyexr-1.0.13-v1`, tracked source).
+  Source-tree identity `ce2318230a72f944eb87dc974ca8cd9756a901bd2e9c207ad08b43a9631dba99`.
+- Licence: BSD-3-Clause (recipe: `BSD-3-Clause`).
+- Note: `tinyexr.h` also contains code from OpenEXR under BSD-3-Clause: "Copyright (c) 2002" and "Copyright (c) 2004, Industrial Light & Magic, a division of Lucas Digital Ltd. LLC". `LICENSE` does not repeat that notice, so it is quoted from the header after it.
+- Used by: `arken_fmt_exr_v1` (OpenEXR chunk codecs: RLE, PIZ wavelet, B44, half floats).
+- Compiled: `tinyexr.h` with the two headers it includes; miniz, threads and ZFP off.
+- Modified: no.
+
+`LICENSE` (sha256 `b90388aaadc2b6f77a5c01278697a2a0539eab471a3befc6a081728becdc3390`):
+
+~~~~text
+BSD 3-Clause License
+
+Copyright (c) 2014 - 2021, Syoyo Fujita and many contributors.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+~~~~
+
+`tinyexr.h`, lines 30 to 66 (sha256 of the file `56e041e8ca7e76748d1730790b11c5f5daa5fe03c18cf371ded1e672bec49dbb`):
+
+~~~~text
+// TinyEXR contains some OpenEXR code, which is licensed under ------------
+
+///////////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2002, Industrial Light & Magic, a division of Lucas
+// Digital Ltd. LLC
+//
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are
+// met:
+// *       Redistributions of source code must retain the above copyright
+// notice, this list of conditions and the following disclaimer.
+// *       Redistributions in binary form must reproduce the above
+// copyright notice, this list of conditions and the following disclaimer
+// in the documentation and/or other materials provided with the
+// distribution.
+// *       Neither the name of Industrial Light & Magic nor the names of
+// its contributors may be used to endorse or promote products derived
+// from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+///////////////////////////////////////////////////////////////////////////
+
+// End of OpenEXR license -------------------------------------------------
+~~~~
+
+## Embedded data and test fixtures
+
+A search of every file under `capsule/` for copyright and licence headers found no third-party
+source file: capsule code is first-party. These capsules embed data derived from other works.
+
+### Unicode data
+
+- `capsule/arken_fmt_json_v1/src/identifier_ranges.hpp`: code point ranges computed from the Unicode
+  15.1.0 general categories through Python's `unicodedata`.
+- `capsule/arken_fmt_biblio_v1/src/accents.inc`: letter compositions from the decomposition mappings
+  of the Unicode Character Database.
+- Licence: the Unicode License (the JSON capsule's notes name version 3), a permissive licence that
+  requires its copyright and permission notice to accompany copies of the data.
+- **Open item:** the licence text is published at https://www.unicode.org/license.txt. That host was not
+  reachable when this file was prepared, and no copy is in this repository, so the text is not
+  reproduced here. Add it before distribution.
+
+### Character set tables
+
+- `capsule/arken_document_extraction_v1/src/code_pages.inc`, `capsule/arken_fmt_fb2_v1/src/tables.inc`,
+  `capsule/arken_fmt_msg_v1/src/code_pages.inc`, the code page tables of `arken_fmt_dbf_v1` and
+  `arken_fmt_tnef_v1`, and `capsule/arken_fmt_textenc_v1/src/tables.inc` and `names.inc`: byte-to-character
+  mappings computed by running the codecs of CPython. No CPython source text is included.
+- HTML character names (`entities.inc` in `arken_fmt_eml_v1` and `arken_fmt_mobi_v1`, and a table in
+  `arken_fmt_fb2_v1`) are the names of the HTML 4.01 and HTML5 specifications.
+- `capsule/arken_fmt_textenc_v1/src/models.inc`: letter-pair and character statistics computed from Django's
+  translation catalogues (BSD-3-Clause), the Universal Declaration of Human Rights as published in
+  wooorm/udhr (MIT) and stopwords-iso (MIT), as its notes state. Only numbers are stored.
+
+### X11 colour names
+
+`capsule/arken_fmt_legacyimg_v1/src/x11_colors.hpp` holds the names and values of the X Consortium
+`rgb.txt`. The notice of the X.Org `rgb` application, which distributes that file, quoted from the
+Debian and Ubuntu package `x11-xserver-utils`:
+
+~~~~text
+Copyright 1985, 1989, 1998  The Open Group
+
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of The Open Group shall
+not be used in advertising or otherwise to promote the sale, use or
+other dealings in this Software without prior written authorization
+from The Open Group.
+
+Copyright (c) 1994, 2008, Oracle and/or its affiliates. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Test fixtures and samples
+
+Small files that the tests, and some registry samples, embed. They were made for this project by
+running other software on synthetic input, as each file's header or generator script says: FFmpeg,
+TwoLAME, opencore-amr and vo-amrwbenc (audio), Pillow and the OpenEXR library (images), pyarrow
+(Parquet), the zip, 7-Zip, xz, bzip2, lz4, zstd, tar and brotli tools (archives). No third-party
+sample file was found. `capsule/arken_fmt_textenc_v1/tests/oracle.inc` (test only) contains articles 1 to 5 of the
+Universal Declaration of Human Rights in several languages. Corpora named in the notes are not in the
+repository.
+
 ## Shared licence texts
+
+### Apache License, version 2.0
+
+Used by the components above whose entry says Apache-2.0. `sdk/arken_sdk_dev/third_party/alac/LICENSE` (sha256 `a337314dd82d26791112c1e5a85725b2eb92f5b7e6f9102fa4eaa2903f77518f`):
+
+~~~~text
+Apache License
+
+Version 2.0, January 2004
+
+http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+"License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.
+
+"Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.
+
+"Legal Entity" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, "control" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.
+
+"You" (or "Your") shall mean an individual or Legal Entity exercising permissions granted by this License.
+
+"Source" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.
+
+"Object" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.
+
+"Work" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).
+
+"Derivative Works" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.
+
+"Contribution" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, "submitted" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as "Not a Contribution."
+
+"Contributor" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:
+
+You must give any other recipients of the Work or Derivative Works a copy of this License; and
+
+You must cause any modified files to carry prominent notices stating that You changed the files; and
+
+You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and
+
+If the Work includes a "NOTICE" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License. You may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.
+
+8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
+~~~~
 
 ### GNU Lesser General Public License, version 3 (libheif and libde265)
 
