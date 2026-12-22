@@ -16,7 +16,7 @@ enum class Error : std::uint32_t {
 struct Limits {
     std::uint64_t maximumOutputBytes = 64ull * 1024 * 1024;
     std::uint64_t maximumItems = 1'000'000;     // blocks, runs, rows and cells together
-    std::uint32_t maximumTableColumns = 1024;
+    std::uint32_t maximumTableColumns = 1024;  // LaTeX: never more than 256
 };
 struct Options {
     std::string documentClass = "article";      // LaTeX: article, report or book

@@ -41,6 +41,9 @@ std::string_view Ascii(char32_t c) {
     default: return {};
     }
 }
+// The Latin Extended-A letters T1 and TS1 lack: H and T with stroke, kra, l with middle dot,
+// n preceded by apostrophe, long s.
+constexpr char32_t missing[] = {0x0126, 0x0127, 0x0138, 0x013F, 0x0140, 0x0149, 0x0166, 0x0167, 0x017F};
 // Beyond Latin-1 and Latin Extended-A: what LaTeX's own utf8 tables for T1, TS1 and OMS define
 // (t1enc.dfu, ts1enc.dfu, omsenc.dfu of the 2023 release).
 constexpr char32_t known[][2] = {
@@ -57,7 +60,7 @@ constexpr char32_t known[][2] = {
     {0x3008, 0x3009}, {0xFB00, 0xFB06},
 };
 bool PdfTexKnows(char32_t c) {
-    if (c < 0x180) return true;
+    if (c < 0x180) return !std::binary_search(std::begin(missing), std::end(missing), c);
     const auto* at = std::upper_bound(std::begin(known), std::end(known), c, [](char32_t v, const char32_t (&range)[2]) { return v < range[0]; });
     return at != std::begin(known) && c <= at[-1][1];
 }
@@ -87,7 +90,9 @@ protected:
             auto plain = text;
             for (auto& span : plain.spans) span.style.link = -1;
             out_.put("[{");
+            const auto counted = counts_.unicodeEngineCharacters; // the same characters follow once more
             inlines(plain, " ");
+            counts_.unicodeEngineCharacters = counted;
             out_.put("}]");
         }
         out_.put('{');
@@ -125,8 +130,14 @@ protected:
         if (!language.empty()) ++counts_.codeLanguagesDropped;
         const auto text = ExpandTabs(source, limits_.maximumOutputBytes, counts_);
         // The environment ends at the first \end{verbatim}, so code that holds one is typeset
-        // as escaped typewriter lines instead.
-        if (text.find("\\end{verbatim}") == std::string::npos) {
+        // as escaped typewriter lines instead; so is code with lines beyond TeX's input buffer.
+        std::size_t longest = 0;
+        for (std::size_t at = 0; at < text.size();) {
+            const auto end = std::min(text.find('\n', at), text.size());
+            longest = std::max(longest, end - at);
+            at = end + 1;
+        }
+        if (longest <= 60000 && text.find("\\end{verbatim}") == std::string::npos) {
             verbatim_ = true;
             for (std::size_t at = 0; at < text.size();) {
                 const auto c = Next(text, at);
@@ -158,6 +169,7 @@ protected:
         out_.put("\n\\end{flushleft}\n");
     }
     void table(const Table& t) override {
+        if (t.columns > 256) throw Abort{Error::table_limit}; // a fatal error in every TeX engine
         std::vector<std::uint64_t> widths(t.columns, 0);
         std::uint64_t total = 0, characters = 0;
         bool breaks = false;
@@ -193,7 +205,7 @@ protected:
             const auto& row = t.rows[r];
             for (std::size_t c = 0; c < t.columns; ++c) {
                 if (c) out_.put(" & ");
-                if (c < row.size()) inlines(row[c], "\\newline\n");
+                if (c < row.size()) inlines(row[c], "\\newline{}\n");
             }
             out_.put(" \\\\\n");
             if (r == 0 && t.header) out_.put(pages ? "\\hline\n\\endhead\n" : "\\hline\n");
