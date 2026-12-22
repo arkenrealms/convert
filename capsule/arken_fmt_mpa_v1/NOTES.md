@@ -77,7 +77,7 @@ Agreement means equal length and an SNR of at least 70 dB, or no sample more tha
   over-allocated frames (`l2-nonstandard-test32-size`) and one with data after its only frame
   (`ILL2_overalloc2`).
 - FFmpeg's demuxer skips frames until two in a row have the same mode, so on five of those files it
-  drops the first one to four frames that this capsule decodes. They are compared from the next
+  drops the first one or two frames that this capsule decodes. They are compared from the next
   frame on; the reference decodes cover the start.
 - TwoLAME 0.4: 192 encodes at six rates (stereo, joint, dual, mono; VBR, CRC, energy levels,
   padding, both emphases) plus one more run all agree with FFmpeg, lowest SNR 96.1 dB.
@@ -89,3 +89,8 @@ Agreement means equal length and an SNR of at least 70 dB, or no sample more tha
 1. No encoder. 2. Free format. 3. Trailing non-zero data (for example Lyrics3 or "TAG+" blocks) rejects
 the file. 4. The multichannel extension is dropped, not decoded. 5. MPEG audio inside WAV,
 program or transport streams is not unwrapped.
+
+## Integration
+
+In a root build `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass with this capsule.
+`ConvertFormats.Catalogue` needs `docs/FORMATS.md` regenerated at merge; this branch leaves that shared file alone.
