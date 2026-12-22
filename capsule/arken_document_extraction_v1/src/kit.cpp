@@ -153,6 +153,12 @@ TextResult ZipReader::ReadText(const ZipMember& member) noexcept {
     if(!archive_||member.index>=members_.size()||members_[member.index].name!=member.name) {
         result.error=Error::invalid_options;return result;
     }
+    // The archive reader allocates the declared size before expanding. Deflate yields
+    // at most 1032 bytes per input byte, so a larger claim is false and costs nothing.
+    const auto& declared=archive_->Entries()[member.index];
+    if(declared.method==8&&declared.expanded/1032>declared.compressed) {
+        result.error=Error::zip_corrupt_data;return result;
+    }
     result.error=detail::Guard([&] {result.text=archive_->Read(archive_->Entries()[member.index]);});
     if(!result)result.text.clear();
     return result;

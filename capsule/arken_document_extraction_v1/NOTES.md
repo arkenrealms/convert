@@ -1230,6 +1230,9 @@ auto archive=out.Finish();                           // {error, bytes}
   archive), spanning, encryption, other methods, prefixed or trailing data,
   unsafe names, non-UTF-8 names, overlaps and case-insensitive duplicates are
   typed failures. Every `Read` charges the total expansion budget again.
+  A deflate member that declares more than 1032 times its compressed size is
+  `zip_corrupt_data`, refused before that size is allocated. Info-ZIP Unicode
+  Path extra fields (0x7075) are ignored: the header name is the member name.
 - **ZIP writing**: members in call order, stored or deflate, timestamp
   1980-01-01 00:00:00, no extra fields, comments or data descriptors, UTF-8 name
   flag (bit 11) exactly for non-ASCII names, made-by 2.0/FAT. Names the reader
@@ -1251,7 +1254,9 @@ auto archive=out.Finish();                           // {error, bytes}
 - **XML**: UTF-8 only, no DOCTYPE, predefined entities only. XHTML files that
   carry a DOCTYPE need the preparation `src/epub.cpp` applies. Prefixes are
   resolved and not kept, so a QName inside an attribute value cannot be resolved
-  through the tree.
+  through the tree. Prefix lookup is linear in the declarations in scope, so a
+  hostile part can cost up to `maximumDepth` x `maximumAttributes` comparisons
+  per element; lower those limits where a format allows it.
 
 ### Verification
 
