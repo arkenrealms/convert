@@ -160,9 +160,9 @@ void AppendFlatFacts(const FlatFacts& f, Application application, registry::Repo
     report.insert(report.end(), {{"source_media_type", f.mediaType.empty() ? std::string("missing") : f.mediaType},
         {"macros_present", Flag(f.macroModules > 0)}, {"macro_parts_dropped", Number(f.macroModules)},
         {"embedded_binary_objects", Number(f.binaryObjects)}, {"embedded_binary_text_bytes", Number(f.binaryTextBytes)},
-        {"excluded_headers_footers", Number(f.headersFooters)}});
+        {"excluded_headers_footers", Number(f.headersFooters)}, {"content_controls", Number(f.contentControls)}});
     if (application == Application::excel)
-        report.insert(report.end(), {{"excluded_frames", Number(f.frames)}, {"excluded_annotations", Number(f.annotations)}});
+        report.insert(report.end(), {{"repaired_cells", Number(f.repairedCells)}, {"excluded_frames", Number(f.frames)}, {"excluded_annotations", Number(f.annotations)}});
 }
 }
 
@@ -187,16 +187,28 @@ Decoded Decode(const Variant& variant, Bytes source, const registry::Options& op
     };
     const Budgets standard{sourceLimit, 16 * MiB};
     if (variant.container == Container::flat_odf) {
-        const auto wrapped = WrapFlat(source, variant.application);
+        auto wrapped = WrapFlat(source, variant.application);
         if (!wrapped) return DecodeFailure(wrapped.failure->code, wrapped.failure->message);
         auto attempt = extract(wrapped.bytes, {wrapped.bytes.size(), wrapped.bytes.size()});
+        const bool assume = !attempt.decoded && attempt.decoded.failure->code == "xml_malformed";
+        if (assume) {
+            // The file's own failure stands unless undeclared conventional prefixes were the reason.
+            wrapped = WrapFlat(source, variant.application, true);
+            if (wrapped) {
+                auto second = extract(wrapped.bytes, {wrapped.bytes.size(), wrapped.bytes.size()});
+                if (second.decoded) attempt = std::move(second);
+            }
+        }
+        if (attempt.decoded) attempt.decoded.report.push_back({"namespace_prefixes_assumed", Flag(assume)});
         if (attempt.decoded) AppendFlatFacts(wrapped.facts, variant.application, attempt.decoded.report);
         return std::move(attempt.decoded);
     }
     auto attempt = extract(source, standard);
+    std::uint64_t moduleSheets = 0;
     if (attempt.macroRefusal) {
         const auto adapted = AdaptMacroPackage(source, variant.application);
         if (!adapted) return DecodeFailure(adapted.failure->code, adapted.failure->message);
+        moduleSheets = adapted.moduleSheets;
         attempt = extract(adapted.bytes, {std::max<std::uint64_t>(adapted.bytes.size(), 1), standard.member});
         if (attempt.macroRefusal)
             return DecodeFailure("unsupported_variant", "The package declares its macro-enabled content in a form that is not supported.");
@@ -209,6 +221,7 @@ Decoded Decode(const Variant& variant, Bytes source, const registry::Options& op
     const auto inspection = InspectPackage(source, variant.application);
     if (!inspection) return DecodeFailure(inspection.failure->code, inspection.failure->message);
     AppendPackageFacts(inspection.facts, variant, attempt.decoded.report);
+    if (variant.application == Application::excel) attempt.decoded.report.push_back({"module_sheets_dropped", Number(moduleSheets)});
     return std::move(attempt.decoded);
 }
 }

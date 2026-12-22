@@ -17,6 +17,7 @@ struct Directory {
 };
 inline constexpr std::uint32_t maximumMembers = 4096;
 inline constexpr std::uint64_t maximumContentTypesBytes = 4ull * 1024 * 1024;
+inline constexpr std::uint64_t maximumWorkbookBytes = 16ull * 1024 * 1024; // xl/workbook.xml, the extractors' member bound
 
 [[nodiscard]] bool ReadDirectory(Bytes, Directory&);
 [[nodiscard]] const Member* Find(const Directory&, std::string_view name); // ASCII case-insensitive

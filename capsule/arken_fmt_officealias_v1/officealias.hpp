@@ -50,10 +50,12 @@ struct Inspection {
 struct Adapted {
     std::optional<registry::Failure> failure;
     std::vector<std::byte> bytes;
+    std::uint64_t moduleSheets = 0; // Excel sheet entries without a part (Excel 95 module sheets), removed
     explicit operator bool() const noexcept { return !failure; }
 };
 // The same package as the extractors accept it: the main part's macro-enabled content type
-// becomes the plain one and the VBA members leave the directory. Every other member keeps
+// becomes the plain one, the VBA members leave the directory and workbook entries that name no
+// part (Excel 95 module sheets, which the extractor refuses) are removed. Every other member keeps
 // its bytes, headers and CRC, so the extractor's own checks still apply to all of them.
 [[nodiscard]] Adapted AdaptMacroPackage(Bytes, Application) noexcept;
 
@@ -64,6 +66,8 @@ struct FlatFacts {
     std::uint64_t binaryTextBytes = 0;    // their base64 text
     std::uint64_t headersFooters = 0;     // non-empty master-page headers and footers, not extracted
     std::uint64_t frames = 0, annotations = 0; // inside the body
+    std::uint64_t repairedCells = 0;      // see Flattener::repairCell: typed cells LibreOffice reads but the extractor refuses
+    std::uint64_t contentControls = 0;    // loext:content-control tags removed around their text, which stays
 };
 struct Wrapped {
     std::optional<registry::Failure> failure;
@@ -71,7 +75,9 @@ struct Wrapped {
     FlatFacts facts;
     explicit operator bool() const noexcept { return !failure; }
 };
-[[nodiscard]] Wrapped WrapFlat(Bytes, Application) noexcept;
+// bindKnownPrefixes declares the conventional OpenDocument prefixes the root leaves undeclared,
+// for files that LibreOffice opens although they are not namespace-well-formed.
+[[nodiscard]] Wrapped WrapFlat(Bytes, Application, bool bindKnownPrefixes = false) noexcept;
 
 // Extension check on content: the exact variant for packages and OpenDocument templates,
 // the root element and media type for flat files.

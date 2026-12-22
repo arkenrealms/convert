@@ -107,6 +107,20 @@ void Packages() {
         options.set("sheet_index", "9");
         Rejects(id, book, "sheet_not_found", options);
     }
+    // An Excel 95 module sheet kept by a converted workbook: an entry without a part. Same-length
+    // edits, so only the CRC fields of the stored member have to follow.
+    auto module = pf::Xlsx({{"One", "", sheet}, {"Two", "", sheet}}, {"a"}, "application/vnd.ms-excel.sheet.macroEnabled.main+xml");
+    const std::string before = "<sheet name=\"One\" sheetId=\"1\" r:id=\"rId1\"/>", after = "<sheet name=\"One\" sheetId=\"1\" r:id=\"\"    />";
+    {
+        const auto start = module.find("<workbook"), head = module.rfind("PK\x03\x04", start), text = module.rfind("<?xml", start);
+        const auto length = module.find("</workbook>") + 11 - text;
+        const auto old = docx_fixture::StoredZip({{"m", module.substr(text, length)}}).substr(14, 4);
+        module.replace(module.find(before), before.size(), after);
+        const auto fresh = docx_fixture::StoredZip({{"m", module.substr(text, length)}}).substr(14, 4);
+        Check(module.substr(head + 14, 4) == old, "fixture CRC not found");
+        for (auto at = module.find(old); at != std::string::npos; at = module.find(old, at + 4)) module.replace(at, 4, fresh);
+    }
+    Expect("xlsm", module, "a,2\n", {{"module_sheets_dropped", "1"}, {"sheet_count", "1"}, {"sheet_names", "Two"}});
     Rejects("xlsm", pf::Xlsx({{"One", "", sheet}}, {"a"}, "application/vnd.ms-excel.addin.macroEnabled.main+xml"), "unsupported_variant");
     Rejects("xlsm", pf::Xlsx({{"One", "", sheet}}, {"a"}, "application/vnd.ms-excel.sheet.binary.macroEnabled.main"), "not_spreadsheet");
     Rejects("xlsm", pf::Xlsx({{"One", "", sheet}}, {"a"}, "application/vnd.ms-excel.sheet.macroEnabled.main&#43;xml"), "unsupported_variant");
@@ -234,6 +248,12 @@ void Flat() {
     Expect("fods", FlatFile("spreadsheet", "<table:table table:name=\"S\"><table:table-row><table:table-cell office:value-type=\"string\"><office:annotation><text:p>n</text:p></office:annotation>"
         "<text:p>v</text:p></table:table-cell><table:table-cell office:value-type=\"date\" office:date-value=\"2024-02-29\"><text:p>29.2.</text:p></table:table-cell></table:table-row></table:table>"),
         "v,2024-02-29\n", {{"sheet_count", "1"}, {"excluded_annotations", "1"}});
+    // Typed cells as LibreOffice wrote and reads them: a number under a boolean type, in either
+    // attribute order, and a type without a value.
+    Expect("fods", FlatFile("spreadsheet", "<table:table table:name=\"S\"><table:table-row><table:table-cell office:value-type=\"boolean\" office:boolean-value=\"17.75\"/>"
+        "<table:table-cell office:boolean-value=\"-1\" office:value-type=\"boolean\"/><table:table-cell office:value-type=\"float\"><text:p>shown</text:p></table:table-cell>"
+        "<table:table-cell office:value-type=\"boolean\" office:boolean-value=\"true\"/></table:table-row></table:table>"), "17.75,-1,shown,TRUE\n", {{"repaired_cells", "3"}});
+    Rejects("fods", FlatFile("spreadsheet", "<table:table table:name=\"S\"><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"abc\"/></table:table-row></table:table>"), "ods_malformed");
     Expect("fodp", FlatFile("presentation", "<draw:page><draw:frame presentation:class=\"title\"><draw:text-box><text:p>T</text:p></draw:text-box></draw:frame></draw:page>"), "# Slide 1\n\n## T\n");
     Expect("fodt", FlatFile("text", "<text:p>t</text:p>", "", "application/vnd.oasis.opendocument.text-template"), "t\n");
     Expect("fodt", FlatFile("text", "<text:p>t</text:p>", "", "none"), "t\n", {{"source_media_type", "missing"}});
@@ -242,6 +262,12 @@ void Flat() {
     Expect("fodt", "<!-- c --><document xmlns=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:t=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"><body><text><t:p>d</t:p></text></body></document >\n", "d\n");
     Expect("fodt", "<o:document xmlns:o='urn:oasis:names:tc:opendocument:xmlns:office:1.0' xmlns:t='urn:oasis:names:tc:opendocument:xmlns:text:1.0' o:mimetype='application/vnd.oasis.opendocument.text'>"
         "<o:body><o:text><t:p>e</t:p></o:text></o:body></o:document>", "e\n");
+
+    Expect("fodt", Replace(FlatFile("text", "<text:p>a <loext:content-control><text:span>field</text:span></loext:content-control> b</text:p>"), " xmlns:ooo",
+        " xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:ooo"), "a field b\n", {{"content_controls", "1"}, {"namespace_prefixes_assumed", "false"}});
+    // Conventional prefixes left undeclared (LibreOffice opens such files); unknown ones stay errors.
+    Expect("fodt", FlatFile("text", "<text:p loext:x=\"1\">u</text:p>", styles), "u\n", {{"namespace_prefixes_assumed", "true"}});
+    Rejects("fodt", FlatFile("text", "<text:p mine:x=\"1\">u</text:p>"), "xml_malformed");
 
     const auto good = FlatFile("text", "<text:p>x</text:p>");
     Rejects("fodt", Replace(good, "?>\n", "?>\n<!DOCTYPE office:document>"), "xml_doctype");
