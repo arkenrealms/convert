@@ -36,6 +36,28 @@ bool MagicPrefix(Bytes b) {
     }
     return false;
 }
+// The format calls a match offset of zero a corrupt block, but the library accepts it and writes zero
+// bytes. Walks the sequences of a block that already decoded.
+bool ValidOffsets(Bytes block) {
+    std::size_t at = 0;
+    const auto length = [&](std::size_t nibble) {
+        if (nibble != 15) return nibble;
+        unsigned next = 255;
+        while (next == 255 && at < block.size()) nibble += next = Byte(block, at++);
+        return nibble;
+    };
+    while (at < block.size()) {
+        const unsigned token = Byte(block, at++);
+        const std::size_t literals = length(token >> 4);
+        if (block.size() - at < literals) return false;
+        at += literals;
+        if (at == block.size()) return true; // the last sequence has no match
+        if (block.size() - at < 2 || (Byte(block, at) | Byte(block, at + 1)) == 0) return false;
+        at += 2;
+        (void)length(token & 15);
+    }
+    return false;
+}
 struct FreeState {
     void operator()(XXH32_state_t* state) const noexcept { XXH32_freeState(state); }
 };
@@ -99,7 +121,7 @@ private:
         needScratch(maximum);
         const int size = LZ4_decompress_safe_usingDict(reinterpret_cast<const char*>(block.data()), reinterpret_cast<char*>(scratch_.get()),
             static_cast<int>(block.size()), static_cast<int>(maximum), reinterpret_cast<const char*>(history.data()), static_cast<int>(history.size()));
-        if (size < 0) return Error::invalid_block;
+        if (size < 0 || !ValidOffsets(block)) return Error::invalid_block;
         out = Bytes(scratch_.get(), static_cast<std::size_t>(size));
         return Error::none;
     }
@@ -188,8 +210,13 @@ private:
             const auto word = Le32(source_, at_);
             const std::size_t size = result_.bytes.size() - start;
             // The Linux build appends the uncompressed size to `lz4 -l` output. Only a frame whose
-            // blocks are all full can go on, so elsewhere the value is not another block's size.
-            if (size && word == size && (left() == 4 || size % legacyBlockBytes != 0)) {
+            // blocks are all full should go on, but some writers flush short blocks: when the value is
+            // also the size of a valid block, it is that block and not a size.
+            Bytes data;
+            const bool matches = size && word == size && (left() == 4 || size % legacyBlockBytes != 0);
+            const bool block = matches && word <= legacyBound && left() - 4 >= word
+                && decode(source_.subspan(at_ + 4, word), legacyBlockBytes, {}, data) == Error::none;
+            if (matches && !block) {
                 at_ += 4;
                 ++result_.legacySizeTrailers;
                 afterSize_ = true;
@@ -198,8 +225,7 @@ private:
             if (word == 0 || word > legacyBound) break;
             at_ += 4;
             if (left() < word) return Error::truncated;
-            Bytes data;
-            auto error = decode(source_.subspan(at_, word), legacyBlockBytes, {}, data);
+            auto error = block ? Error::none : decode(source_.subspan(at_, word), legacyBlockBytes, {}, data);
             if (error == Error::none) error = append(data);
             if (error != Error::none) return error;
             at_ += word;
