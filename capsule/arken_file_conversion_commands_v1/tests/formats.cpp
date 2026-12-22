@@ -318,6 +318,110 @@ void bad(R::Registry& r) {
  r.addSample({"wraith","w",{std::byte{1}}});r.addSample({"png","hollow",{}});
 }
 void nothing(R::Registry&) {}
+std::string field(const R::Report& report,std::string_view name) {
+ for(const auto& [key,value]:report)if(key==name)return value;
+ return {};
+}
+Buffer chars(std::string_view text){const auto* p=reinterpret_cast<const std::byte*>(text.data());return {p,p+text.size()};}
+// HEIC and AVIF: signatures, pixels, collections and options.
+void heifFormats(const R::Registry& r,Failures& f) {
+ using I=C::image::Format;
+ const auto* heic=r.format("heic");const auto* avif=r.format("avif");check(heic&&avif,"heic and avif must be built in");
+ f.expect(r.formatForFileName("IMG_0001.HEIC")==heic&&r.formatForFileName("a.heif")==heic&&r.formatForFileName("a.hif")==heic&&r.formatForFileName("a.avif")==avif,"HEIC/AVIF extensions");
+ f.expect(!r.canConvert("png","heic")&&r.canConvert("heic","avif")&&r.canConvert("avif","jpeg"),"HEIC is read only; AVIF is read and written");
+ const auto ftyp=[](std::string_view brands){std::string box;const auto size=8+brands.size();for(int shift=24;shift>=0;shift-=8)box.push_back(char(size>>shift&255));return box.append("ftyp").append(brands);};
+ const auto sniffed=[&](std::string_view brands,bool isHeic,bool isAvif) {
+  const auto bytes=chars(ftyp(brands));
+  f.expect(heic->sniff(bytes)==isHeic&&avif->sniff(bytes)==isAvif,"ftyp brands "+std::string(brands));
+  // Exact-size heap copies: a read past any truncation is visible to a memory checker.
+  for(std::size_t n=0;n<bytes.size();++n){const Buffer cut(bytes.begin(),bytes.begin()+std::ptrdiff_t(n));f.expect(!heic->sniff(cut)&&!avif->sniff(cut),"truncated ftyp matches: "+std::string(brands));}
+ };
+ for(const char* brand:{"heic","heix","hevc","hevx","heim","heis"}){sniffed(brand+std::string(4,'\0'),true,false);sniffed("mif1"+std::string(4,'\0')+"miaf"+brand,true,false);}
+ sniffed("mif1"+std::string(4,'\0')+"mif1miaf",false,false);sniffed("msf1"+std::string(4,'\0')+"msf1iso8",false,false);sniffed("msf1"+std::string(4,'\0')+"hevc",true,false);
+ sniffed("avif"+std::string(4,'\0')+"mif1miaf",false,true);sniffed("avis"+std::string(4,'\0'),false,true);sniffed("mif1"+std::string(4,'\0')+"avif",false,true);
+ sniffed("isom"+std::string(4,'\0')+"mp42",false,false);
+ auto oversized=chars(ftyp("heic"+std::string(4,'\0')));oversized[0]=std::byte{0x7f};f.expect(!heic->sniff(oversized),"ftyp larger than the file");
+
+ const auto decode=[&](const Buffer& bytes,I format){auto decoded=C::image::DecodeImage(format,bytes);check(bool(decoded),"proof decode");return decoded.image;};
+ std::size_t heics=0;
+ for(const auto& s:r.samples())if(s.format=="heic") {
+  const auto png=r.convert("heic","png",s.bytes,{},R::FamilyLimits("image"));
+  if(!png){f.add("heic sample "+s.name+": "+png.failure->message);continue;}
+  const auto pixels=decode(png.bytes,I::png);++heics;
+  constexpr int quadrants[4][3]={{220,40,40},{40,200,60},{40,70,220},{235,235,235}};
+  for(int q=0;q<4;++q)for(int c=0;c<3;++c) {
+   const auto got=int(pixels.rgba8[std::size_t(((q/2?48:16)*64+(q%2?48:16))*4+c)]);
+   f.expect(pixels.width==64&&pixels.height==64&&std::abs(got-quadrants[q][c])<=3,"heic sample "+s.name+" quadrant "+std::to_string(q)+" channel "+std::to_string(c)+" is "+std::to_string(got));
+  }
+  const bool collection=s.name.starts_with("two-");
+  f.expect(field(png.report,"top_level_images")==(collection?"2":"")&&field(png.report,"source_frames")==(collection?"2":"1")&&field(png.report,"source_bits_per_channel")=="8","heic report of "+s.name);
+  const auto exact=r.convert("heic","avif",s.bytes,{},R::FamilyLimits("image"));
+  f.expect(exact&&decode(exact.bytes,I::avif).rgba8==pixels.rgba8&&field(exact.report,"lossy_output")=="false","heic to lossless avif");
+  f.expect(!r.convert("avif","png",s.bytes,{},R::FamilyLimits("image")),"HEIC bytes accepted as AVIF");
+ }
+ f.expect(heics==2,"two HEIC samples");
+ // Transparent RGBA survives lossless AVIF exactly, and its alpha survives lossy AVIF.
+ std::vector<std::uint8_t> rgba;for(unsigned y=0;y<48;++y)for(unsigned x=0;x<64;++x)for(const auto v:{x*4,y*5,x*y%256,(x+y)*2})rgba.push_back(std::uint8_t(v));
+ const auto png=C::image::EncodeImage(I::png,64,48,rgba);const auto lossless=r.convert("png","avif",png.bytes,{},R::FamilyLimits("image"));
+ f.expect(lossless&&decode(lossless.bytes,I::avif).rgba8==rgba,"lossless AVIF is not exact");
+ R::Options options;options.set("avif_lossless","false");options.set("avif_quality","50");const auto lossy=r.convert("png","avif",png.bytes,options,R::FamilyLimits("image"));
+ bool alpha=bool(lossy);if(alpha){const auto pixels=decode(lossy.bytes,I::avif).rgba8;for(std::size_t i=3;i<rgba.size();i+=4)alpha=alpha&&pixels[i]==rgba[i];}
+ f.expect(alpha&&field(lossy.report,"lossy_output")=="true"&&lossy.bytes.size()<lossless.bytes.size(),"lossy AVIF");
+}
+// Images beyond the typed tool's limits, and both sides of each registry limit. Everything is
+// generated in memory: run-length coded grey TGA describes 64 megapixels in 1 MiB.
+Buffer greyTga(std::uint32_t width,std::uint32_t height) {
+ std::string out(18,'\0');out[2]=11;out[12]=char(width&255);out[13]=char(width>>8);out[14]=char(height&255);out[15]=char(height>>8);out[16]=8;out[17]=0x20;
+ std::uint64_t left=std::uint64_t{width}*height;
+ for(unsigned value=0;left;value+=7){const auto run=std::min<std::uint64_t>(left,128);out.push_back(char(0x80|(run-1)));out.push_back(char(value&255));left-=run;}
+ return chars(out);
+}
+void largeImages(const R::Registry& r,Failures& f) {
+ using I=C::image::Format;const auto& limits=R::FamilyLimits("image");
+ const auto to=[&](const std::string& from,const std::string& target,const Buffer& bytes){return r.convert(from,target,bytes,{},limits);};
+ const auto fails=[&](const std::string& target,const Buffer& bytes,const std::string& code,const std::string& bound,const std::string& label) {
+  const auto result=to("tga",target,bytes);
+  f.expect(!result&&result.failure->code==code&&result.failure->message.find(bound)!=std::string::npos,label+": "+(result?"accepted":result.failure->message+" ("+result.failure->code+")"));
+ };
+ // A 12-megapixel photograph: rejected by the typed tool, converted by the registry.
+ constexpr std::uint32_t width=4032,height=3024;std::vector<std::uint8_t> photo(std::size_t{width}*height*4);
+ for(std::uint32_t y=0;y<height;++y)for(std::uint32_t x=0;x<width;++x) {
+  auto* p=photo.data()+(std::size_t{y}*width+x)*4;p[0]=std::uint8_t(x*255/width);p[1]=std::uint8_t(y*255/height);p[2]=std::uint8_t((x/63+y/63)%2*200+(x*y>>9&15));p[3]=255;
+ }
+ C::image::EncodeOptions encode;encode.maximumPixels=R::registryImagePixels;encode.resourceProfile=C::image::RasterProfile::photographic;
+ const auto jpeg=C::image::EncodeImage(I::jpeg,width,height,photo,encode);check(bool(jpeg),"12 megapixel JPEG");
+ f.expect(!C::ConvertStandaloneImage(jpeg.bytes,{I::jpeg,I::png}),"the typed image tool admits 12 megapixels");
+ const auto png=to("jpeg","png",jpeg.bytes);
+ if(png) {
+  C::image::DecodeOptions decode;decode.maximumPixels=R::registryImagePixels;decode.resourceProfile=C::image::RasterProfile::photographic;
+  const auto pixels=C::image::DecodeImage(I::png,png.bytes,decode);double error=0;
+  if(pixels&&pixels.image.rgba8.size()==photo.size())for(std::size_t i=0;i<photo.size();++i){const double d=double(photo[i])-pixels.image.rgba8[i];error+=d*d;}
+  f.expect(pixels&&pixels.image.width==width&&pixels.image.height==height&&error/double(photo.size())<20,"12 megapixel JPEG to PNG: mean squared error "+std::to_string(error/double(photo.size())));
+ }else f.add("12 megapixel JPEG to PNG: "+png.failure->message);
+ // The widest side through every writer, and back exactly through the lossless ones.
+ const auto wide=greyTga(16384,24);const auto reference=to("tga","tga",wide);f.expect(bool(reference),"16384 pixels wide TGA");
+ for(const char* id:{"png","bmp","tiff"}) {
+  const auto there=to("tga",id,wide);const auto back=there?to(id,"tga",there.bytes):there;
+  f.expect(back&&reference&&back.bytes==reference.bytes,std::string("16384 pixels wide through ")+id+(back?"":": "+back.failure->message));
+ }
+ const auto wideJpeg=to("tga","jpeg",wide);f.expect(wideJpeg&&field(to("jpeg","tga",wideJpeg.bytes).report,"width")=="16384","16384 pixels wide through jpeg");
+ // Exactly 64 megapixels, one row more, one column more.
+ const auto full=greyTga(16384,4096);const auto admitted=to("tga","tga",full);
+ f.expect(admitted&&field(admitted.report,"height")=="4096","67,108,864 pixels: "+(admitted?std::string("report"):admitted.failure->message));
+ fails("tga",greyTga(16384,4097),"invalid_dimensions","67108864 pixels in total","one row above the pixel limit");
+ fails("tga",greyTga(16385,1),"invalid_dimensions","16384 pixels per side","one column above the side limit");
+ // Bounds of the output format, and of the output file.
+ fails("webp",greyTga(16384,1),"invalid_dimensions","16383","WebP wider than its size field");
+ f.expect(bool(to("tga","webp",greyTga(16383,1))),"WebP at its own bound");
+ fails("avif",greyTga(8193,1),"invalid_dimensions","8192","AVIF wider than one coded image");
+ {const auto atBound=greyTga(8192,16);const auto there=to("tga","avif",atBound);const auto back=there?to("avif","tga",there.bytes):there;const auto same=to("tga","tga",atBound);
+  f.expect(back&&same&&back.bytes==same.bytes,"AVIF at its own bound"+(back?std::string():": "+back.failure->message));}
+ fails("ico",greyTga(257,1),"invalid_dimensions","256x256","icon larger than 256");
+ f.expect(bool(to("tga","ico",greyTga(256,256))),"icon at its own bound");
+ fails("bmp",full,"output_limit","268435456","uncompressed 64 megapixels plus a header");
+ auto oversized=greyTga(16,16);oversized.resize(R::registryImageSourceBytes);f.expect(bool(to("tga","png",oversized)),"64 MiB source");
+ oversized.push_back(std::byte{});fails("png",oversized,"source_limit","","source above 64 MiB");
+}
 void throwing(R::Registry&) {throw std::runtime_error("boom");}
 void composition() {
  Failures f;
@@ -334,9 +438,12 @@ void composition() {
  constexpr std::uint64_t MiB=1024*1024;
  const auto limit=[&](const char* family,std::uint64_t source,std::uint64_t output){const auto& l=R::FamilyLimits(family);
   f.expect(l.maximumSourceBytes==source*MiB&&l.maximumOutputBytes==output*MiB,std::string("limits of ")+family);};
- limit("image",8,8);limit("audio",64,64);limit("document",32,32);limit("table",32,32);limit("markup",8,8);limit("subtitle",8,8);
+ limit("image",64,256);limit("audio",64,64);limit("document",32,32);limit("table",32,32);limit("markup",8,8);limit("subtitle",8,8);
  limit("archive",256,256);limit("font",32,32);limit("some_new_family",64,64);
  f.expect(R::FamilyLimits("archive").maximumModelBytes==512*MiB&&R::MaximumFamilySourceBytes()==256*MiB,"archive model limit");
+ f.expect(R::FamilyLimits("image").maximumModelBytes==67'108'864ull*4&&R::registryImageDimension==16384,"image model limit");
+ // The typed tools and the hosted service share these; the registry's larger limits must not leak into them.
+ f.expect(C::maximumSourceBytes==8*MiB&&C::maximumOutputBytes==8*MiB&&C::maximumPixels==MiB&&C::maximumDimension==4096,"typed image limits changed");
 
  // Built-ins alone, so an extra decoder or encoder from a capsule cannot change the comparison.
  R::Registry r;R::RegisterBuiltInFormats(r);
@@ -391,7 +498,9 @@ void composition() {
  refuses("docx","txt",{{"include_notes","true"}});refuses("pptx","txt",{{"include_notes","1"}});
  refuses("csv","json",{{"delimiter","pipe"}});refuses("csv","json",{{"sheet_index","0"}});refuses("xlsx","csv",{{"sheet_index","0"},{"sheet_name","Data"}});refuses("xlsx","csv",{{"sheet_name",""}});
  refuses("html","markdown",{{"full_document","true"}});refuses("markdown","html",{{"full_document","1"}});
- for(const char* absent:{"heif","heic","avif"})f.expect(!r.format(absent),"HEIF/AVIF must not be admitted by the built-ins");
+ refuses("png","avif",{{"avif_quality","80"}});refuses("png","avif",{{"avif_quality","0"},{"avif_lossless","false"}});refuses("png","avif",{{"avif_lossless","1"}});refuses("png","webp",{{"avif_lossless","false"}});
+ f.expect(!C::SupportsStandaloneInput(I::heif)&&!C::SupportsStandaloneInput(I::avif)&&!C::SupportsStandaloneOutput(I::avif),"HEIF/AVIF must not be admitted by the typed image tool");
+ heifFormats(r,f);largeImages(r,f);
  for(const auto& s:r.samples())if(const auto found=R::SniffFormats(r,s.bytes);r.format(s.format)->sniff&&s.format!="tga")
   f.expect(found==std::vector<std::string>{s.format},"built-in signatures do not identify the "+s.format+" sample alone");
 

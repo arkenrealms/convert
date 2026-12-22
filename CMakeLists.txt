@@ -6,8 +6,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BUILD_TESTING OFF)
 set(ARKEN_SCHEMA_CPP_V1_RUNTIME_ONLY OFF)
 set(ARKEN_IMAGE_CODECS_V1_RASTER_TESTS ON)
-# Development qualification of the HEIC and still-AVIF wrappers (handoff: native wrapper before any admission).
-# They are reachable only through DecodeImage/EncodeImage(Format::heif/avif); no MCP tool admits them.
+# The HEIC and still-AVIF codecs. Only the format registry (convert_file) admits them; the typed image tool
+# does not. They link LGPL libraries into the server: see LGPL_COMPLIANCE.md. OFF removes both formats.
 set(ARKEN_IMAGE_CODECS_V1_HEIF ON)
 include("${ARKEN_SOURCE_ROOT}/capsule/cmake/arken_native_defaults.cmake")
 include("${ARKEN_SOURCE_ROOT}/sdk/arken_sdk_dev/cmake/ArkenPinnedNlohmannJson.cmake")

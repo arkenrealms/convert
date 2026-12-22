@@ -7,7 +7,7 @@
 // symbols are static per translation unit (STB_IMAGE_STATIC), so this mirrors
 // blp_jpeg.cpp rather than reaching into raster.cpp's instance.
 namespace {
-constexpr std::size_t maximum_tiff_jpeg_allocation=64u*1024u*1024u+8192u;
+constexpr std::size_t maximum_tiff_jpeg_allocation=256u*1024u*1024u+8192u; // The frame size is checked against the admitted chunk before loading.
 void* tiff_jpeg_allocate(std::size_t size){return size<=maximum_tiff_jpeg_allocation?std::malloc(size):nullptr;}
 [[maybe_unused]] void* tiff_jpeg_reallocate(void* pointer,std::size_t size){return size<=maximum_tiff_jpeg_allocation?std::realloc(pointer,size):nullptr;}
 }
@@ -18,7 +18,7 @@ void* tiff_jpeg_allocate(std::size_t size){return size<=maximum_tiff_jpeg_alloca
 #define STBI_NO_LINEAR
 #define STBI_NO_THREAD_LOCALS
 #define STBI_NO_FAILURE_STRINGS
-#define STBI_MAX_DIMENSIONS 8192
+#define STBI_MAX_DIMENSIONS 16384
 #define STBI_MALLOC(size) tiff_jpeg_allocate(size)
 #define STBI_REALLOC(pointer,size) tiff_jpeg_reallocate(pointer,size)
 #define STBI_FREE(pointer) std::free(pointer)
