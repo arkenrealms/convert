@@ -58,12 +58,16 @@ std::vector<std::byte> SampleBytes() {
     models::ArchiveEntry directory;
     directory.path = "docs"; directory.kind = models::ArchiveEntryKind::directory; directory.mode = 0755;
     models::ArchiveEntry file;
-    file.path = "docs/hello.txt"; file.mode = 0644; file.hasModified = true; file.modifiedUnixSeconds = 1700000000;
+    file.path = "docs/hello.txt"; file.mode = 0644;
     for (int i = 0; i < 8; ++i)
         for (const char c : std::string_view("Hello, zip.\n")) file.data.push_back(static_cast<std::byte>(c));
     models::ArchiveEntry link;
     link.path = "latest"; link.kind = models::ArchiveEntryKind::symlink; link.linkTarget = "docs/hello.txt"; link.mode = 0777;
     archive.entries = {std::move(directory), std::move(file), std::move(link)};
+    for (auto& entry : archive.entries) {
+        entry.hasModified = true;
+        entry.modifiedUnixSeconds = 1700000000;
+    }
     return zip::ZipWrite(archive).bytes;
 }
 }
