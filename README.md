@@ -137,8 +137,10 @@ and can be lower. For images the family also bounds the decoded pixels; see
 
 - **Video.** No video is decoded, encoded or transcoded. From MP4, M4V, MOV, 3GP, MKV, WebM, AVI,
   FLV and MPEG-TS/PS files only an audio track is read, where that format is listed above.
-- **PDF page rendering.** PDF support extracts text, writes new files from documents and images and selects, rotates and rewrites pages. Pages are never drawn, so
-  PDF to PNG or any other image is not available, and scanned pages are not read (no OCR).
+- **PDF page rendering.** PDF support
+  extracts text, writes new files from documents and images and selects, rotates and rewrites pages.
+  Pages are never drawn, so PDF to PNG or any other image is not available, and scanned pages are
+  not read (no OCR).
 - **Camera RAW** files (CR2, NEF, ARW, DNG and similar).
 - **WMA, AC-3, E-AC-3 and DTS audio**, alone or inside a container; DSD.
 - **Protected files.** DRM-protected books and media and password-protected or encrypted documents,
