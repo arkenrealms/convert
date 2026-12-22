@@ -74,7 +74,7 @@ no integrity data, so a truncated file reads as the shorter document it is.
 
 ## Evidence
 
-`tests/markupr_tests.cpp`: 21 documents with the exact model and exact counts (`tests/cases.inc`,
+`tests/markupr_tests.cpp`: 22 documents with the exact model and exact counts (`tests/cases.inc`,
 regenerate with `--print` and review), the same with CRLF and BOM; what the writers write comes back
 unchanged for a tour and 23 look-alike paragraphs in every syntax; 3000 hostile texts through every
 reader twice; every prefix and 200 mutations of every case; about 100 pathological inputs of 200 kB
