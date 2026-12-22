@@ -64,7 +64,7 @@ public:
         auto lines = split(b, text);
         for (auto& line : lines) {
             line = trimRight(line);
-            if (line.size() > 3 && line[0] == '[' && !space(line[1])) { // "[name]address"
+            if (line.size() > 3 && line[0] == '[' && alnum(line[1])) { // "[name]address"
                 const auto end = line.find(']');
                 if (end != npos && end > 1 && end + 1 < line.size() && (scheme(line, end + 1) || line[end + 1] == '/') && line.find(' ') == npos) {
                     aliases_.try_emplace(std::string(line.substr(1, end - 1)), line.substr(end + 1));

@@ -112,9 +112,24 @@ void Asciidoc::preprocess(const Lines& lines, Region& out) {
         return all;
     };
     const auto saved = values_;
+    bool continued = false;
     for (const auto raw : lines) {
-        const auto line = trimRight(raw);
+        auto line = trimRight(raw);
         b.work(line.size() + 1);
+        if (continued) { // ":name: value \\" goes on here
+            auto& entry = joined_.back();
+            entry.pop_back();
+            b.text(line.size());
+            entry += trim(line);
+            continued = entry.ends_with(" \\") && !line.empty();
+            if (continued) continue;
+            line = entry;
+        } else if (sv name, value; !verbatim && !skipping && line.ends_with(" \\") && entryName(line, name, value)) {
+            b.text(line.size());
+            joined_.emplace_back(line);
+            continued = true;
+            continue;
+        }
         const bool ifdef = begins(line, "ifdef::"), ifndef = begins(line, "ifndef::"), ifeval = begins(line, "ifeval::");
         if ((ifdef || ifndef || ifeval) && line.back() == ']') {
             const auto open = line.find('[');
@@ -165,6 +180,7 @@ void Asciidoc::preprocess(const Lines& lines, Region& out) {
         if (begins(line, "\\include::") || begins(line, "\\ifdef::") || begins(line, "\\ifndef::") || begins(line, "\\endif::") || begins(line, "\\ifeval::")) out.add(line.substr(1));
         else out.add(line);
     }
+    if (continued) out.add(joined_.back());
     values_ = saved;
 }
 void Asciidoc::read(sv text) {
