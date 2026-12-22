@@ -1,0 +1,1582 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "libjxl-0.11.2-v1",
+  "packageId": "libjxl",
+  "upstreamVersion": "0.11.2",
+  "dependencyClass": "tracked-source",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "tracked-source",
+    "root": "sdk",
+    "path": "third_party/libjxl",
+    "commit": "332feb17d17311c748445f7ee75c4fb55cc38530",
+    "treeSha256": "bf0ca6113acd3e6d974cccf4ed63d6cae0789f61f9158ff79df31eca1a441f7e",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "sha256": "00be88a8e3275f8f52a147ecede84c11900fd3180f88478d7cc9f55acabf3a35"
+      },
+      {
+        "path": "LICENSE",
+        "sha256": "8405932022a556380c2d8c272eff154a923feb197233f348ce5f7334fb0a5ede"
+      },
+      {
+        "path": "PATENTS",
+        "sha256": "91915f8ae056a68a3c5bdf05d9f6f78bb6903e27a8ca3a8434c9e4ac87300575"
+      },
+      {
+        "path": "arken/include/arken_jxl_srgb.h",
+        "sha256": "0a4c01ae3bf927bfaf675e858b898ddac83bab045b2d7dae7aa11a943ced7dad"
+      },
+      {
+        "path": "arken/include/jxl/jxl_cms_export.h",
+        "sha256": "f555f838cf35aa619364fc1567ea9c5c818831fa2184573a5eced4f91fe50539"
+      },
+      {
+        "path": "arken/include/jxl/jxl_export.h",
+        "sha256": "df19d6cc2434d4619816c598efca3f9d5c92de7ec31c007fd7207e1edbc8b622"
+      },
+      {
+        "path": "arken/include/jxl/version.h",
+        "sha256": "3f83840d7bdcdeb61add049cadb36d5e6d8caca0f870d4fcc2fd35de4296de6e"
+      },
+      {
+        "path": "arken/include/skcms.h",
+        "sha256": "7c3ca883cf1d77ace34c004c80b0200039c3f13a27a43711b00ebbcfa6bd185d"
+      },
+      {
+        "path": "arken/skcms_instance.cc",
+        "sha256": "2da321b65abfb0bd2cf881330d722e7fac752cb7bbb4b6b5a0eac9015b970758"
+      },
+      {
+        "path": "arken/srgb_profile.cc",
+        "sha256": "8ea40fa3a3258ccb4411dd7a04ec7bb9f57f52ec1415bdb7f3b087dbfde1581b"
+      },
+      {
+        "path": "lib/include/jxl/cms.h",
+        "sha256": "f9fab00a2ad226eada1eb25e398516dd8a653039e775e764beaf3b0697743f4a"
+      },
+      {
+        "path": "lib/include/jxl/cms_interface.h",
+        "sha256": "8babe9fee6a4434f3562490ed4d5cbf8b445431ac640e92e9e55f2ac984850bf"
+      },
+      {
+        "path": "lib/include/jxl/codestream_header.h",
+        "sha256": "559260da655df819f226825021767df061605da57c3adf3a8f7a706997cb6e70"
+      },
+      {
+        "path": "lib/include/jxl/color_encoding.h",
+        "sha256": "c08460784dd671a83e199c434aafddae032c531aa219ad87d1739dc00963d6ea"
+      },
+      {
+        "path": "lib/include/jxl/compressed_icc.h",
+        "sha256": "13202b4f19baa60141d991790e4ccfeb9bfa888e8a3b5bfef5ab328911c34630"
+      },
+      {
+        "path": "lib/include/jxl/decode.h",
+        "sha256": "4aaf05b3ff83b0cbc0a511539286da9187615119c17eeb7fb8ddde910c429a7d"
+      },
+      {
+        "path": "lib/include/jxl/decode_cxx.h",
+        "sha256": "04176846ccdc45bcf04e1b1fd08280f05910cde46dba14a9b8023adbd5b75b27"
+      },
+      {
+        "path": "lib/include/jxl/encode.h",
+        "sha256": "4a0e4c816a16d3cd559bc9cf9d5c0c21546b3bd7a1e4615635bac7115813edbe"
+      },
+      {
+        "path": "lib/include/jxl/encode_cxx.h",
+        "sha256": "02973e315fc7127840ed868cdfdcfdbda9d86f4a62fab5f4c314164a1aa67439"
+      },
+      {
+        "path": "lib/include/jxl/gain_map.h",
+        "sha256": "5e6f189b485c635618d3515e1b5c506e356515fbc52e2dfb04e39840e3b5f614"
+      },
+      {
+        "path": "lib/include/jxl/memory_manager.h",
+        "sha256": "82967b8fd6b827f3e9be839d648ac6cc29e107a9ac048808e9a472adf64c5302"
+      },
+      {
+        "path": "lib/include/jxl/parallel_runner.h",
+        "sha256": "88cc126a10a72c781f9b731ed3a841560d452405c78b90ce4816b1eab978275b"
+      },
+      {
+        "path": "lib/include/jxl/stats.h",
+        "sha256": "168334907755225e021742c93ab68585b47ec5ccbf6e324d444c7761e2b95e0a"
+      },
+      {
+        "path": "lib/include/jxl/types.h",
+        "sha256": "317bf87d55b133c073b7fa48436c8e2ab3a7c48a2263f26f4eaa407090f93f6d"
+      },
+      {
+        "path": "lib/jxl/ac_context.h",
+        "sha256": "2d79ca26a1e6e5816a67130ae376edcc120da75f295f38afad49447a28bc54eb"
+      },
+      {
+        "path": "lib/jxl/ac_strategy.cc",
+        "sha256": "68eebf806bffe173070349f356202e0e68da9d9120adb052b69e5c38e540beac"
+      },
+      {
+        "path": "lib/jxl/ac_strategy.h",
+        "sha256": "ce8c15eddf2b21f794befac3151fa6690e080854d67377e3afce2e465616db2f"
+      },
+      {
+        "path": "lib/jxl/alpha.cc",
+        "sha256": "c041c5751c7daeb2fc780adbe605a44d05c95478f0e0ba9f4f8c537a30870ed7"
+      },
+      {
+        "path": "lib/jxl/alpha.h",
+        "sha256": "0fe483c1a7281d8bf85df58dbe545373448272aed130bf7f09003514793e6f2f"
+      },
+      {
+        "path": "lib/jxl/ans_common.cc",
+        "sha256": "900da59739af296cac8c789ce0716a0a77b3fa4d01f777e97008535b439eddb9"
+      },
+      {
+        "path": "lib/jxl/ans_common.h",
+        "sha256": "f1656884327d08f0fe4f5a05f61234ceda2d0fb47c5b8eed1d26a8d58035e9f2"
+      },
+      {
+        "path": "lib/jxl/ans_params.h",
+        "sha256": "ee18194eb76d7c4ce6cc194a4404bbce1996f45dbdc525a1900dc66ea7037d50"
+      },
+      {
+        "path": "lib/jxl/base/arch_macros.h",
+        "sha256": "9e48222aa0eaf240594ce53c7114ca0b8397fb2589fd35cdbd728469aea6c99d"
+      },
+      {
+        "path": "lib/jxl/base/bits.h",
+        "sha256": "10a3c4ac1424e2e770fd5eae361c335fea9fb48d95000f9912febc3e759ab204"
+      },
+      {
+        "path": "lib/jxl/base/byte_order.h",
+        "sha256": "8245ac875798533d1faaf026520a87a2def0097da4f4f22608e2de943f83db81"
+      },
+      {
+        "path": "lib/jxl/base/c_callback_support.h",
+        "sha256": "be472ba2b523f04b57d11e9d51580c727d093069d074aacbe20027f469833953"
+      },
+      {
+        "path": "lib/jxl/base/common.h",
+        "sha256": "dbd9ecec307480b7005458a47db0fa16bf2ad1c3401623939c7dafebb3e29be7"
+      },
+      {
+        "path": "lib/jxl/base/compiler_specific.h",
+        "sha256": "b4d36b2e767b0567ad070cce66f299be6c981d1825306803f40ceeb10834fb53"
+      },
+      {
+        "path": "lib/jxl/base/data_parallel.h",
+        "sha256": "0d2e3d3544c33bc2a4efba4307d50c49d4fa4df1fa05c4d7dd44222ea89a1710"
+      },
+      {
+        "path": "lib/jxl/base/exif.h",
+        "sha256": "c8069898a5f2b55d6a2a60ff5680fcfb3cf1a6f6ac3242e2bbcb735e28cd6e48"
+      },
+      {
+        "path": "lib/jxl/base/fast_math-inl.h",
+        "sha256": "af872898615f1f4febe73408ac763dec83703b9c72cbae764799e107e8d00574"
+      },
+      {
+        "path": "lib/jxl/base/float.h",
+        "sha256": "cc49b933d4e40c6cddae4ab0cceca28eb541d8e403a535f81c1de719787e6eb3"
+      },
+      {
+        "path": "lib/jxl/base/iaca.h",
+        "sha256": "95ad55dbd17f1a24704ada0c07bf1db89a933830a582743b36fcb94cf5d850af"
+      },
+      {
+        "path": "lib/jxl/base/include_jpeglib.h",
+        "sha256": "3cbbd08f046b995e6aa9bc05cc605cb542a241e9bab4abcd5632d8ca04f01121"
+      },
+      {
+        "path": "lib/jxl/base/matrix_ops.h",
+        "sha256": "9fd26e8b20a0bd29ee0a33cbedc69cea07264fe725ccb27e927c707046e3b190"
+      },
+      {
+        "path": "lib/jxl/base/os_macros.h",
+        "sha256": "588699c1207bb8f2d25c3089692862f0e54a1e6a70e24da268dd6aadf086fa7a"
+      },
+      {
+        "path": "lib/jxl/base/override.h",
+        "sha256": "47fe74f83d7e21e1457eb75de2dc2da3d4260068cd2903ed1a6df623afaa290a"
+      },
+      {
+        "path": "lib/jxl/base/printf_macros.h",
+        "sha256": "d51c1bd9936944591a72d7488a5551d8c565f2adf86b58bb47d0f594c71803ef"
+      },
+      {
+        "path": "lib/jxl/base/random.h",
+        "sha256": "bebaef0f40b3e377697e0865e76c6e53cf1d3af77b914a6165029df50646aa5e"
+      },
+      {
+        "path": "lib/jxl/base/rational_polynomial-inl.h",
+        "sha256": "a20edf1b817527303a57dae679d23424b75a1f4a97f80cff236b5de1fbb2709c"
+      },
+      {
+        "path": "lib/jxl/base/rect.h",
+        "sha256": "6d9d423c46e1f93b7d4c3223bda373c918005b5abdecc6254ec3a40d4d37b218"
+      },
+      {
+        "path": "lib/jxl/base/sanitizer_definitions.h",
+        "sha256": "5c0c691e1575dba140baf23f93a650755d2322b00e66a61efe2ea4130c0e6142"
+      },
+      {
+        "path": "lib/jxl/base/sanitizers.h",
+        "sha256": "0627e0b4acbdf709e8ac8f258f1d3531c8bdf56fd32f2b674edd45fdd0b44c86"
+      },
+      {
+        "path": "lib/jxl/base/scope_guard.h",
+        "sha256": "e3d7463726565ad4d9bbca41bffebe1991d7cb99a50304ec88e5d997535fb47c"
+      },
+      {
+        "path": "lib/jxl/base/span.h",
+        "sha256": "964a3a264c126c780826bc060755f256ce8ebb05e9d7291afe09ef41c6ea8e0c"
+      },
+      {
+        "path": "lib/jxl/base/status.h",
+        "sha256": "1746fad226832a81348ce865309e4ec1d4b0f88040fc04df6cfdb41b93657691"
+      },
+      {
+        "path": "lib/jxl/blending.cc",
+        "sha256": "62e6581e2553409fd793566de04f2dae83b3c4d5284e61af6901a8826fe1b116"
+      },
+      {
+        "path": "lib/jxl/blending.h",
+        "sha256": "bad408408747e156aaf960c738949c919336c18237c305b79159946e56deec77"
+      },
+      {
+        "path": "lib/jxl/box_content_decoder.h",
+        "sha256": "4da64166a25ef4f6c44a7c0e2b2a5b50a5e7aefda202edeb281a0d1a9426531d"
+      },
+      {
+        "path": "lib/jxl/butteraugli/butteraugli.cc",
+        "sha256": "4b47b9ff13d10ed6a73a259d87696790d5cd9f390d40f1a450942e5237a24f57"
+      },
+      {
+        "path": "lib/jxl/butteraugli/butteraugli.h",
+        "sha256": "08e84d886b81869e9f62e891b564103bfbc613754f8b2260df6826b7e22baba3"
+      },
+      {
+        "path": "lib/jxl/chroma_from_luma.cc",
+        "sha256": "36c066d724275182c3593e74342cbdc91048432629506e6bdd346e44cb8457c0"
+      },
+      {
+        "path": "lib/jxl/chroma_from_luma.h",
+        "sha256": "e8759759c2d88d039f43094e36282050e83085398d06e46e38af7edfd6fe3f46"
+      },
+      {
+        "path": "lib/jxl/cms/color_encoding_cms.h",
+        "sha256": "65b2ff5e68e72df9fb2a6112755832f43e4dde24ec69d27c710042befa41ee5e"
+      },
+      {
+        "path": "lib/jxl/cms/jxl_cms.cc",
+        "sha256": "2144421a58577ea7023613b7d031904e41701b731201d89c26f694838353fbc2"
+      },
+      {
+        "path": "lib/jxl/cms/jxl_cms_internal.h",
+        "sha256": "d1a074194dd2c2ca7330c53ca285b92cc009190bb92a247f38ef6b90bbb0a717"
+      },
+      {
+        "path": "lib/jxl/cms/opsin_params.h",
+        "sha256": "6e425e4470fb74efbb8091f3cc333be9ad78135937cd4e25d606863d45f723af"
+      },
+      {
+        "path": "lib/jxl/cms/tone_mapping-inl.h",
+        "sha256": "d667727bb51c15aaf31762094f23709273cb5dcf9949ece3c74d7a8034b878ee"
+      },
+      {
+        "path": "lib/jxl/cms/tone_mapping.h",
+        "sha256": "1f80afe13b44c4ead9d6761c0e086ca126a7bcb0992b07a6252c7ad75ffef08d"
+      },
+      {
+        "path": "lib/jxl/cms/transfer_functions-inl.h",
+        "sha256": "ac991053db045917cc670ebfa744794d99cb4d75ce990496b2a6ced0353c6b2a"
+      },
+      {
+        "path": "lib/jxl/cms/transfer_functions.h",
+        "sha256": "a93615460bbd682ed8a706c141c826aac11d8d9f10f839f10fa0b246affda38f"
+      },
+      {
+        "path": "lib/jxl/codec_in_out.h",
+        "sha256": "e74b350c39e3deb50e5d5e3fc76985d458b05ac6700dfd0c0f1fbf966f98fdaa"
+      },
+      {
+        "path": "lib/jxl/coeff_order.cc",
+        "sha256": "9a58cbd715c14d9b5ca845f379e476fbcb3fd4f576361c03d6090c75089f2341"
+      },
+      {
+        "path": "lib/jxl/coeff_order.h",
+        "sha256": "e948d93dad53693808ddbc4472469f8eb1d5be604a3539457e76125877d46d3d"
+      },
+      {
+        "path": "lib/jxl/coeff_order_fwd.h",
+        "sha256": "228fc32dc60c0f64c541fcf8f0cc219b2039cf33c005fd339d6d3562f8b4f565"
+      },
+      {
+        "path": "lib/jxl/color_encoding_internal.cc",
+        "sha256": "32473d7e7db4c5750895206733654d802dfe2627c2a354ef9041eb4dd7cf2d68"
+      },
+      {
+        "path": "lib/jxl/color_encoding_internal.h",
+        "sha256": "9c13ad3ae0ba3083c010c7dae34ad26441d7151f25a3f809110a49e1386a64fa"
+      },
+      {
+        "path": "lib/jxl/common.h",
+        "sha256": "037a7ceb26fd0ef91759c7df89c51a9fa2c5a461dd653b0e7f0977d43a52df78"
+      },
+      {
+        "path": "lib/jxl/compressed_dc.cc",
+        "sha256": "e51085211af5969d667105af270f2942cff88af6ffcea61313b34ef53b4e7f7f"
+      },
+      {
+        "path": "lib/jxl/compressed_dc.h",
+        "sha256": "dc100029850f5ed7286fbdc9c4e372ea39bcc0ae245c0ac6b66172a93b3cbf91"
+      },
+      {
+        "path": "lib/jxl/convolve-inl.h",
+        "sha256": "e4ee424c60a03fd7dc20a6139174b89406de1f7bc28738ad4b46a52c9ca7225b"
+      },
+      {
+        "path": "lib/jxl/convolve.h",
+        "sha256": "cfce96172f45cd4a43605b3a1ec00da6ced6cb3fe2face5e3e9855729a252c44"
+      },
+      {
+        "path": "lib/jxl/convolve_separable5.cc",
+        "sha256": "da295016a4f9196280fba0db83fff56dd714a45d84f0af4881e95c9c4e495680"
+      },
+      {
+        "path": "lib/jxl/convolve_slow.cc",
+        "sha256": "ecfe6b71284d6c852ad620f77aa10a6583c4cf8b6016e8f5675d816ae0471754"
+      },
+      {
+        "path": "lib/jxl/convolve_symmetric3.cc",
+        "sha256": "074bac952fb4e1806a10e2d3ce444ece73a46d88a09873a53f0cafdc328f66ad"
+      },
+      {
+        "path": "lib/jxl/convolve_symmetric5.cc",
+        "sha256": "c34bcb6b1f240d71220dbd8165a32b1d0ffa1e556c7e766d1eac5d87a38283ac"
+      },
+      {
+        "path": "lib/jxl/dct-inl.h",
+        "sha256": "7d031e844a1ba20115f73341063bd956af75e82bdc9c692003ce67b12894b3c9"
+      },
+      {
+        "path": "lib/jxl/dct_block-inl.h",
+        "sha256": "fcc8d670362c22fd1383fae81e537c08bc523875cd87cc7b623deb4e3d38b75c"
+      },
+      {
+        "path": "lib/jxl/dct_scales.cc",
+        "sha256": "3e0c9cb14582f6a2e1f5b0c46fe5955b0a418f6932908ffd13a4a40ea14782f6"
+      },
+      {
+        "path": "lib/jxl/dct_scales.h",
+        "sha256": "a092ad88f8cf8247b094c63abfdc190584cb6b7562453a93e2af602ea5fd6fdb"
+      },
+      {
+        "path": "lib/jxl/dct_util.h",
+        "sha256": "957a220438b665b90ff82656663e1d1ec89160cfa339691ab7ce859fa433d05e"
+      },
+      {
+        "path": "lib/jxl/dec_ans.cc",
+        "sha256": "bc5c14019387a9f0e6962332e5b585f85f5eaef0030ab33cf1a408e6c8b7dd8c"
+      },
+      {
+        "path": "lib/jxl/dec_ans.h",
+        "sha256": "71d6421d875ce7f8c19c08be2a71b7bedfad0caa235a03ebf8bd40a46583d9ea"
+      },
+      {
+        "path": "lib/jxl/dec_bit_reader.h",
+        "sha256": "c71b07ce7d914bde9489baad1edacb7ede7eeb8fa893fbbcc0bd8e18a6a236d2"
+      },
+      {
+        "path": "lib/jxl/dec_cache.cc",
+        "sha256": "d253d9c0805445bb916da3b768d81ca40d8ace4bac328005f685852603617420"
+      },
+      {
+        "path": "lib/jxl/dec_cache.h",
+        "sha256": "b36f44cadf673a0e6ce568cfae539b3689543d415726f851363437ef709253da"
+      },
+      {
+        "path": "lib/jxl/dec_context_map.cc",
+        "sha256": "6461ff2565fc92617b3b2d6517091c4fc409ad23498168d09d7387349031ea78"
+      },
+      {
+        "path": "lib/jxl/dec_context_map.h",
+        "sha256": "17067eac52040a6168e79c82a8b33efea15632c0c5d203fa6a0c1a51acd4989e"
+      },
+      {
+        "path": "lib/jxl/dec_external_image.cc",
+        "sha256": "fe98d8d6647f824ad457eb0ddb8025b6c8bce60b1ff3aefa9de48fa12d514cde"
+      },
+      {
+        "path": "lib/jxl/dec_external_image.h",
+        "sha256": "7cf708d4415890241075001e8ed505924eca808f71d81b63a65865fec51a3731"
+      },
+      {
+        "path": "lib/jxl/dec_frame.cc",
+        "sha256": "38162b804fa92b372461a5bc8b32b3a7c3bfcb3bf58c3c5aae11e0c32b9d7e63"
+      },
+      {
+        "path": "lib/jxl/dec_frame.h",
+        "sha256": "a1d85935ee900cd53233513d5996b64a7f0e15385878f6939e1310cab7ac925a"
+      },
+      {
+        "path": "lib/jxl/dec_group.cc",
+        "sha256": "bbd36ec7dcf3f3c1465388610b5e6df39d22df89abfb777057dce7d4a74085d5"
+      },
+      {
+        "path": "lib/jxl/dec_group.h",
+        "sha256": "e01fcd150b9c8ad4f9090568591ecb326f48b6002d4a1bac523516f907fdc8db"
+      },
+      {
+        "path": "lib/jxl/dec_group_border.cc",
+        "sha256": "40e5b2db4f757b99655edd962f3f9bf273e7b9cdd23f9f0655cb49b01f3678cd"
+      },
+      {
+        "path": "lib/jxl/dec_group_border.h",
+        "sha256": "717dfa76bceeeb52b8152ff585c62e1adff1c596ca5ff902de67e2e9a3ac32c5"
+      },
+      {
+        "path": "lib/jxl/dec_huffman.cc",
+        "sha256": "f41ce069bb1eac0fc4e36453e6d987c9145dc2a78e65c211232d7d75e811a13e"
+      },
+      {
+        "path": "lib/jxl/dec_huffman.h",
+        "sha256": "6f316613f64af6466a7955f7a8b5110a5f3956398d448f79d8140dd3e3414b61"
+      },
+      {
+        "path": "lib/jxl/dec_modular.cc",
+        "sha256": "56008f8a274a05625df95ec0116e4ee9536fdda47e2bf8fc5e3202a07b7d54fd"
+      },
+      {
+        "path": "lib/jxl/dec_modular.h",
+        "sha256": "e74e631c810935745389ebfea16055219913d2b8421defa6326155c21bd4c15e"
+      },
+      {
+        "path": "lib/jxl/dec_noise.cc",
+        "sha256": "e30992145910ca565f1d29660f8eabbf7c90958469ea32b7f4baab4ad5d39d0a"
+      },
+      {
+        "path": "lib/jxl/dec_noise.h",
+        "sha256": "690dbfa8f831912ec5de8483a80ad10a045d3ddf22e40b431e5416e6deca94c0"
+      },
+      {
+        "path": "lib/jxl/dec_patch_dictionary.cc",
+        "sha256": "1d1e7b83ea9078feb27ae938c9eceaa5e72bfec2029907d6f262387c1810aa0a"
+      },
+      {
+        "path": "lib/jxl/dec_patch_dictionary.h",
+        "sha256": "d872846acf8a5b0c47b26373a58de8711ef2eec5a0d82e2094dbe0e16a26377e"
+      },
+      {
+        "path": "lib/jxl/dec_transforms-inl.h",
+        "sha256": "e844a9b8a99e1dd188245e189bc224a4570f88f54080914dc5f1b37af0f0e63f"
+      },
+      {
+        "path": "lib/jxl/dec_xyb-inl.h",
+        "sha256": "218c1e58a271c19baa142616526fc4d7e048f190fc93f864f6ac5ab50bb65284"
+      },
+      {
+        "path": "lib/jxl/dec_xyb.cc",
+        "sha256": "85bbd1b05f9a87656d5788078ca76c56938e6a022018659b699499911549eb0e"
+      },
+      {
+        "path": "lib/jxl/dec_xyb.h",
+        "sha256": "417a62ce892554b6eb4a7dc2c1f5a7ffd7e1e5d1756c82153efa6682e625a9eb"
+      },
+      {
+        "path": "lib/jxl/decode.cc",
+        "sha256": "aa336c5a367a45dfebba460f5bd532c74d71ccf6e0a7272865266b0b084eebf2"
+      },
+      {
+        "path": "lib/jxl/decode_to_jpeg.h",
+        "sha256": "18aa513a46683ee3b998b9a26fa692b46aaa852113567ce3b9aa9a3940e2a575"
+      },
+      {
+        "path": "lib/jxl/enc_ac_strategy.cc",
+        "sha256": "388dded51112a03f45e3f1d290ef46389758ce9946c432325c3cc13c93e9da3c"
+      },
+      {
+        "path": "lib/jxl/enc_ac_strategy.h",
+        "sha256": "0e8536bdbc17e3e0cdfab4e81e48e16afd3ed79bec7712ce60ec9f193c2a00d6"
+      },
+      {
+        "path": "lib/jxl/enc_adaptive_quantization.cc",
+        "sha256": "9467b8fc4593a1c7874b37dec6e235f3f9239aecb7256c70fa86234c75b46888"
+      },
+      {
+        "path": "lib/jxl/enc_adaptive_quantization.h",
+        "sha256": "cf59015db7c5d1d426c34c74027b175fd4736798d697120ce0ccb31d8162dbc6"
+      },
+      {
+        "path": "lib/jxl/enc_ans.cc",
+        "sha256": "7a1c9ba24f2039f8161d9c66632cfbb00b9aac9ecb2c2addfc3ffb418b8abc03"
+      },
+      {
+        "path": "lib/jxl/enc_ans.h",
+        "sha256": "9832a022d086300f2b11a14bd45b486ff7c201fe113e4c989488347eccb2bb7e"
+      },
+      {
+        "path": "lib/jxl/enc_ans_params.h",
+        "sha256": "f3dbf9ec90ece6378dd873c41e552be59dfc9f336f24e16d7fc75e404f0b9e35"
+      },
+      {
+        "path": "lib/jxl/enc_aux_out.cc",
+        "sha256": "e427f5083d4ffc66251ef8c38022d4629e31c44ac5a44e278b093580655126d1"
+      },
+      {
+        "path": "lib/jxl/enc_aux_out.h",
+        "sha256": "6babd8214e8344b4924184731dd4a0e6064d950a27a1b9aa7c647524412cb67a"
+      },
+      {
+        "path": "lib/jxl/enc_bit_writer.cc",
+        "sha256": "9899faeb97f9631051a1ee714ffd9217b4b33c53b1aebb0f92ca8f37a0060248"
+      },
+      {
+        "path": "lib/jxl/enc_bit_writer.h",
+        "sha256": "0a962236af0666e14a9970017806e73b709efa36773bd577da080c5a32b81aea"
+      },
+      {
+        "path": "lib/jxl/enc_butteraugli_comparator.cc",
+        "sha256": "2eb39465db67b907820b5f988d82899c13b06a7f02caab5724c98c6282c6e6a8"
+      },
+      {
+        "path": "lib/jxl/enc_butteraugli_comparator.h",
+        "sha256": "4659cb24df2f8376ffc826985aa1242456682f9c13aa461d32d951fd922a6351"
+      },
+      {
+        "path": "lib/jxl/enc_cache.cc",
+        "sha256": "565a32d4731944181f9ec5edbc596f1a8fb40290581c79d7fbfd426103525c75"
+      },
+      {
+        "path": "lib/jxl/enc_cache.h",
+        "sha256": "1bc64ccb1ac60701a901ca9f6f6833d4cff84f54324e2d87f363198a6ae1c85c"
+      },
+      {
+        "path": "lib/jxl/enc_chroma_from_luma.cc",
+        "sha256": "70de590965392f13d437b8014a984b6a090488d0b6d46080f8c6ed2ae107d2c5"
+      },
+      {
+        "path": "lib/jxl/enc_chroma_from_luma.h",
+        "sha256": "39c77c547d8884fbf95d4d6d0dae6bccc2eecab1e6fe3b7a0758a30cae1619c8"
+      },
+      {
+        "path": "lib/jxl/enc_cluster.cc",
+        "sha256": "f06be1ee57482ae1879f5a844ff43fd2782a605f60565e8d971463b7a3bda517"
+      },
+      {
+        "path": "lib/jxl/enc_cluster.h",
+        "sha256": "57cd79c57b05e63288f394dfc60a955de91d057682462ea131d6239595e1e294"
+      },
+      {
+        "path": "lib/jxl/enc_coeff_order.cc",
+        "sha256": "4589143f501221d9ee56ed8ebd578f673866d8630e145b1fd2e5111d025d067e"
+      },
+      {
+        "path": "lib/jxl/enc_coeff_order.h",
+        "sha256": "52166f73b2379a5f7de059704fc107e130a77c1dce7264dd366bbcad6a188480"
+      },
+      {
+        "path": "lib/jxl/enc_comparator.cc",
+        "sha256": "4076667e3bf5c66391c8ff214c8f0f15aa517612e34affd7b44a8dd406333154"
+      },
+      {
+        "path": "lib/jxl/enc_comparator.h",
+        "sha256": "1e3f7d4976d2b440d6b0bf39b5507125bc56a84a3fce500f394f6a46d39571eb"
+      },
+      {
+        "path": "lib/jxl/enc_context_map.cc",
+        "sha256": "01a01f38920667316344002c2d2d8bb190fd17b20281da9f88c4a872c7ce8d2e"
+      },
+      {
+        "path": "lib/jxl/enc_context_map.h",
+        "sha256": "90f566e1bd370a66d8938488875cfc64ed9d80be7352dffa7a1c02dcbec1d735"
+      },
+      {
+        "path": "lib/jxl/enc_debug_image.cc",
+        "sha256": "2299999482623b8a47ef3e0c3017aaf626e08bd63d93df26ce77a02c7faac3f6"
+      },
+      {
+        "path": "lib/jxl/enc_debug_image.h",
+        "sha256": "43632e70c71923e103fccf62c40346bf7ccfb13639d631250a01f0b2928fe4bb"
+      },
+      {
+        "path": "lib/jxl/enc_detect_dots.cc",
+        "sha256": "c9b2b700710dec0c2b132d709342d4efad922d787705c442bb73b9a553506a8e"
+      },
+      {
+        "path": "lib/jxl/enc_detect_dots.h",
+        "sha256": "5db42cc7636e23e4184575e98e9bb792bde3bce6ef203519fe84b4db0cddeb43"
+      },
+      {
+        "path": "lib/jxl/enc_dot_dictionary.cc",
+        "sha256": "8540ea13f88695b3c799019c005c2770303d453caddbcc547370d9253367fb2e"
+      },
+      {
+        "path": "lib/jxl/enc_dot_dictionary.h",
+        "sha256": "c3f07322877521c3c5783f4daa79c8264e4cc96dfbbeac2cfcabb13db6b176da"
+      },
+      {
+        "path": "lib/jxl/enc_entropy_coder.cc",
+        "sha256": "2f070d8a464cf7a9c30a9e7c5521bff68a48871967d73c30b84214c01ac117c1"
+      },
+      {
+        "path": "lib/jxl/enc_entropy_coder.h",
+        "sha256": "848d460b4162fc4fbc6a886a409ab28dd7c49436c1456b35a2c0b3ef06cc1329"
+      },
+      {
+        "path": "lib/jxl/enc_external_image.cc",
+        "sha256": "f06feb29e14f059e3ccad0738e79c15ebf864f15e45190244097971717e9d246"
+      },
+      {
+        "path": "lib/jxl/enc_external_image.h",
+        "sha256": "ce0dd981ec3cceb46ebd59fbadf4216e4c388486fa9cec24e9aca079264c7829"
+      },
+      {
+        "path": "lib/jxl/enc_fast_lossless.cc",
+        "sha256": "4ad5b5faaef9e75dd3201359cdb14602b0152ce0af6160076767401cf7d8cf60"
+      },
+      {
+        "path": "lib/jxl/enc_fast_lossless.h",
+        "sha256": "fa28c157bbccc1abaf16773e844e5b66ffd9fb4207fd436860168bb28ef3dacd"
+      },
+      {
+        "path": "lib/jxl/enc_fields.cc",
+        "sha256": "31d0d03f31d99c8d3dbcecba87de25ab710e0e1f02d6aed977baadcc2ee80d96"
+      },
+      {
+        "path": "lib/jxl/enc_fields.h",
+        "sha256": "b1291325482a9a15211068187df7e400a7ad47facf8be0685ec3e32603ccd81b"
+      },
+      {
+        "path": "lib/jxl/enc_frame.cc",
+        "sha256": "1601f957e2e64c2dcb2a3b623b0b9744a90cc1395cbca27585a55f771c78e21c"
+      },
+      {
+        "path": "lib/jxl/enc_frame.h",
+        "sha256": "d6700086f90cad64eee6274c58c185de9311d5732027ff387020522c579e2913"
+      },
+      {
+        "path": "lib/jxl/enc_gaborish.cc",
+        "sha256": "1ded3a77ae7a14125a77201a10d4791f870b33c66e5aa55e381766fe70a08078"
+      },
+      {
+        "path": "lib/jxl/enc_gaborish.h",
+        "sha256": "a8fb568899c052d64eae9ecc81059489f6643090eb8ab1ba0e42f7b3c0b53369"
+      },
+      {
+        "path": "lib/jxl/enc_gamma_correct.h",
+        "sha256": "c62aa37a568fbd444db556569d425095ba43387e39396826bbee069e2b841c6e"
+      },
+      {
+        "path": "lib/jxl/enc_group.cc",
+        "sha256": "aaa2ed75f3a3e524f409ab992669db8a4d8d6265d23f7083a1e90db556f8ae39"
+      },
+      {
+        "path": "lib/jxl/enc_group.h",
+        "sha256": "8fa155d9b7f81ba111384d343fc0fc5ef71375c5ffb6c9f92e5fa6e75882c9fc"
+      },
+      {
+        "path": "lib/jxl/enc_heuristics.cc",
+        "sha256": "544728b8f4c6f3a79f8cf32045c755084ab3678bac7c73aed2f86a2992b8c91a"
+      },
+      {
+        "path": "lib/jxl/enc_heuristics.h",
+        "sha256": "5229bc3279cc28023a2ed09ee9948ddbe4e187c203e9c29a338ef79285646a08"
+      },
+      {
+        "path": "lib/jxl/enc_huffman.cc",
+        "sha256": "4cae8e84c1868cb526c532845e383f5b21d479729bf1d1da9ce08cb42688e918"
+      },
+      {
+        "path": "lib/jxl/enc_huffman.h",
+        "sha256": "c19f16cb48dac623bbf9be63959e594490e8944b57c94625fa8804bf3a736573"
+      },
+      {
+        "path": "lib/jxl/enc_huffman_tree.cc",
+        "sha256": "4ceffe10712cf67074b7e41c554fb148e3f610991d489ebf88126df6fcf58e68"
+      },
+      {
+        "path": "lib/jxl/enc_huffman_tree.h",
+        "sha256": "4f43f814d66530389c005c8ceb094bd8f4c01ed2f1386f44cfbcb8b37626029f"
+      },
+      {
+        "path": "lib/jxl/enc_icc_codec.cc",
+        "sha256": "aab89d620eb1f0f883a8e3f3ef04cf0edd954bed04bf9e468fc8a98fde6ed170"
+      },
+      {
+        "path": "lib/jxl/enc_icc_codec.h",
+        "sha256": "3e7c3f30a9cb640d633000d7918c79870924cb944ca49b6a30b39edf80776fe7"
+      },
+      {
+        "path": "lib/jxl/enc_image_bundle.cc",
+        "sha256": "9768b2a0f998294ec594f201d9cd2cc78b10edf2de9daff969b09856b8d4dc4a"
+      },
+      {
+        "path": "lib/jxl/enc_image_bundle.h",
+        "sha256": "ae669e31fd14dffc55d9c223691ab924080c2aa832c76c915dc7240ce9f0dc46"
+      },
+      {
+        "path": "lib/jxl/enc_linalg.cc",
+        "sha256": "f0749ebbe395d0fc7066c3a144584eaf4c8ec325a2eae42a7bdfd9658134b07d"
+      },
+      {
+        "path": "lib/jxl/enc_linalg.h",
+        "sha256": "dc889775426e8a58fe967f27a7637b1fa62825d19e111f1bbc6757f3f064aa81"
+      },
+      {
+        "path": "lib/jxl/enc_modular.cc",
+        "sha256": "9b32132188936029a4a78a6a3547347ddd595d298caf4b132415a01620e2b651"
+      },
+      {
+        "path": "lib/jxl/enc_modular.h",
+        "sha256": "4f4009fcb761ffd9fc4102011e9b9134fc6de38e905921a7a74beb6d0019f70f"
+      },
+      {
+        "path": "lib/jxl/enc_noise.cc",
+        "sha256": "f4375a04843c36c081c11d078947aeee334b0fe4c8ae07c76b27091f8aa4ba62"
+      },
+      {
+        "path": "lib/jxl/enc_noise.h",
+        "sha256": "7f4176acf21be2d630ccba9043ac935b072a77dbff54d31580facabfd17e915d"
+      },
+      {
+        "path": "lib/jxl/enc_optimize.h",
+        "sha256": "5c8c3303ecd21bcabb4735710a0640572c9226857a0e1105d035ad9081b5f01d"
+      },
+      {
+        "path": "lib/jxl/enc_params.h",
+        "sha256": "357fa445365354c89ba351eeaa7d511f3370502f3400178c13441e635eadc2e1"
+      },
+      {
+        "path": "lib/jxl/enc_patch_dictionary.cc",
+        "sha256": "39c4acf6293ea3f9fdfee526e38846e4f0435f646c347af5d70c31ba1681d503"
+      },
+      {
+        "path": "lib/jxl/enc_patch_dictionary.h",
+        "sha256": "5064dcaf5b95a81f12035823c079d36d2020497a264b0602399ccc80f3ac1eae"
+      },
+      {
+        "path": "lib/jxl/enc_photon_noise.cc",
+        "sha256": "66d9b209d1b45fb39c8b288ae4f09dbb483e1c014b9762a81180c2d1145b3dd6"
+      },
+      {
+        "path": "lib/jxl/enc_photon_noise.h",
+        "sha256": "83122105d6a20c618255f2e225d1180a1dcc958871ea5561d3e0af7e8d2d22f3"
+      },
+      {
+        "path": "lib/jxl/enc_progressive_split.cc",
+        "sha256": "02305133f7b3b25be5c1be907e81124b4e3660ca4969089b79005b9f97548814"
+      },
+      {
+        "path": "lib/jxl/enc_progressive_split.h",
+        "sha256": "51820391c1da5294a03acb3f34f788e3fa793b93c70f7514f111bdec42b3ff2e"
+      },
+      {
+        "path": "lib/jxl/enc_quant_weights.cc",
+        "sha256": "b587282dd22697306c1e63fffb57b3eaa008e09e64da7a7032e2c949d1102155"
+      },
+      {
+        "path": "lib/jxl/enc_quant_weights.h",
+        "sha256": "29a4fe88baf5ca6efe6585f2f931a79929be31dcfb07eebb556de3a458bea266"
+      },
+      {
+        "path": "lib/jxl/enc_splines.cc",
+        "sha256": "466eb57ec8a2c36f58d4267937df63c19ef4e19d2d12eb01226e2108de46c9f7"
+      },
+      {
+        "path": "lib/jxl/enc_splines.h",
+        "sha256": "fa427ded8e88c5d695b61c2811b124320350ea5d3fb2c8a2107574e9c481516b"
+      },
+      {
+        "path": "lib/jxl/enc_toc.cc",
+        "sha256": "6a92df24cba214d41d199276e6e2c5dfeeb3de315039dd1e37753696a9034ed6"
+      },
+      {
+        "path": "lib/jxl/enc_toc.h",
+        "sha256": "25c5d175cef6d0d11c91e404c1e898eb643da143725b957bbe87b0bcc988477e"
+      },
+      {
+        "path": "lib/jxl/enc_transforms-inl.h",
+        "sha256": "fe145f9f6002185c31b0cb7cbda3d64b77d825a08f42e3296c2db9cc221d7e83"
+      },
+      {
+        "path": "lib/jxl/enc_transforms.cc",
+        "sha256": "1de4e3650815e26052af43cc195014b3f3f97eda8d82aa4459b5b496bb2fd30c"
+      },
+      {
+        "path": "lib/jxl/enc_transforms.h",
+        "sha256": "b9ff309e24239940619fa8603d44222c5693d09214171c378ab91ac8ce7a4b24"
+      },
+      {
+        "path": "lib/jxl/enc_xyb.cc",
+        "sha256": "47443d4cbdc810bb2072701334e5696d149e600a8784276e4a1da4cd81526e85"
+      },
+      {
+        "path": "lib/jxl/enc_xyb.h",
+        "sha256": "7c2bee143e842264ed5ba600cf1ad444b239d723b9383bb585ae431d419afd7e"
+      },
+      {
+        "path": "lib/jxl/encode.cc",
+        "sha256": "18bdbfe2f15fb8779b20c2c105a42b0194946e9b7b5e305dbd550b527096ad52"
+      },
+      {
+        "path": "lib/jxl/encode_internal.h",
+        "sha256": "d95927b02ac253ce0c5a113aba420642acb8e43dbe0bb1310b45ae07bf695260"
+      },
+      {
+        "path": "lib/jxl/entropy_coder.cc",
+        "sha256": "780064f7bbb5f9697bc870c74f2695bca6be36e3b368b976a5df982fe65e1e40"
+      },
+      {
+        "path": "lib/jxl/entropy_coder.h",
+        "sha256": "10de7e6488eb53f7ea90580be1990defb69daaa457df4c743e53c8b3be674efe"
+      },
+      {
+        "path": "lib/jxl/epf.cc",
+        "sha256": "828542fb20e62e2e7eb4472dee77dc183cca276356086e2a9be3d0d95b880bc5"
+      },
+      {
+        "path": "lib/jxl/epf.h",
+        "sha256": "477d5737fa2dffcc6c01cfdd1f00bef2bb3ded4eeaa1bbea674613cbdafb5c28"
+      },
+      {
+        "path": "lib/jxl/field_encodings.h",
+        "sha256": "afa553a74fb65c7b958bea0ae24f464a23ca0d3903e06750bc349c5b5c258080"
+      },
+      {
+        "path": "lib/jxl/fields.cc",
+        "sha256": "45706f870df2c6da99c5b3e0f0bbaddeb72ce22b58247407bfdd52b565b7b5b8"
+      },
+      {
+        "path": "lib/jxl/fields.h",
+        "sha256": "962248f13977d14afa19f617d9cce2655c1b7799972846fa498cd2942092fcfe"
+      },
+      {
+        "path": "lib/jxl/frame_dimensions.h",
+        "sha256": "695b31969b476686748a62723ab058a63752fd2e1692dc17317cd8fc63a81433"
+      },
+      {
+        "path": "lib/jxl/frame_header.cc",
+        "sha256": "fc687683e08242ff03aa6b5b9a8c236328e7d3167fb94395890193b3192962af"
+      },
+      {
+        "path": "lib/jxl/frame_header.h",
+        "sha256": "63c250ad8bafb71504ab70dd07e8de42ff6b2c29a12b21401d5faa888b323d12"
+      },
+      {
+        "path": "lib/jxl/headers.cc",
+        "sha256": "d420e11b6fe78aba8b387382754fb8fdfd66638431931a4b89aa5b067b34228b"
+      },
+      {
+        "path": "lib/jxl/headers.h",
+        "sha256": "92de8549944ee9cbb2e3697f8e58af96fed1c31df2165dafc00895f5e1888098"
+      },
+      {
+        "path": "lib/jxl/huffman_table.cc",
+        "sha256": "3d284881132f53fb12951b2f08d6fa2cf3f74757594cefefd506b9112974d03f"
+      },
+      {
+        "path": "lib/jxl/huffman_table.h",
+        "sha256": "34a89677619dc8323f49f736b4c25d89ef51d2aa07babce5122157927ee60af7"
+      },
+      {
+        "path": "lib/jxl/icc_codec.cc",
+        "sha256": "1f8795d844077d8cabe8e5cc1d7bd440a84f16f9f67ada8c02ff2bc1c8c9ac71"
+      },
+      {
+        "path": "lib/jxl/icc_codec.h",
+        "sha256": "a3f78c604ab26b6935eb9da6b831022e38d7eeef4720d4ce3354459f1ca0a3d5"
+      },
+      {
+        "path": "lib/jxl/icc_codec_common.cc",
+        "sha256": "7ab321165dfafded9f15b66a40e15ace039a34b200feafc091bc2db94bc5292a"
+      },
+      {
+        "path": "lib/jxl/icc_codec_common.h",
+        "sha256": "04d34760e70c56603e02b7ce44d8f7a5d0fa63b366d2052ffa4e1be95fc25f40"
+      },
+      {
+        "path": "lib/jxl/image.cc",
+        "sha256": "b4179fc3fb64d24ee4ae324968aa3fac6196b7eaff72689d3ec3c9b07450bb4c"
+      },
+      {
+        "path": "lib/jxl/image.h",
+        "sha256": "194d61ffc07715462dad5b420d1025c003b2f50c985e6407a411b2b3b3fe7387"
+      },
+      {
+        "path": "lib/jxl/image_bundle.cc",
+        "sha256": "4cce9601df72cb581f85017ad0f683d549363035c03d4ad9e99fc3d537d6a3e9"
+      },
+      {
+        "path": "lib/jxl/image_bundle.h",
+        "sha256": "577348d6d344c3730095c72c28fd3b804c07d409a7075f09d8de497035b3fa3e"
+      },
+      {
+        "path": "lib/jxl/image_metadata.cc",
+        "sha256": "09d396828e24196d465d2c32f248fc03673f4ea6345f037f5d4dd4fa7b10e32e"
+      },
+      {
+        "path": "lib/jxl/image_metadata.h",
+        "sha256": "af48b2ed745426da88ebbcf7e40512c77dd614365228034374b53c481088604c"
+      },
+      {
+        "path": "lib/jxl/image_ops.cc",
+        "sha256": "1ab8bc1635799b5fa1eeb2b8927fffb5f15d0dc760aaf993cdc89ac9ad4a7e92"
+      },
+      {
+        "path": "lib/jxl/image_ops.h",
+        "sha256": "d58fd30d76cdea7429a68a223bcb5cd0f7e7658d472b1e7021a314cff68604cf"
+      },
+      {
+        "path": "lib/jxl/inverse_mtf-inl.h",
+        "sha256": "3c22b80c84cbdc57b81220a46313ff626bb1345a6c1940a63d2d01c63ba904fc"
+      },
+      {
+        "path": "lib/jxl/jpeg/dec_jpeg_data.h",
+        "sha256": "42cd8b561d616ba9de3e12074b86bb58de9b39df21fdbf479db0abd0bdd179d0"
+      },
+      {
+        "path": "lib/jxl/jpeg/dec_jpeg_data_writer.h",
+        "sha256": "106134cf17ff30f89ef7b4e5d5bbef97778e09a03b1b1bc6eea02e227eeb1316"
+      },
+      {
+        "path": "lib/jxl/jpeg/dec_jpeg_output_chunk.h",
+        "sha256": "04f7d36e7a78bbe42b11f7db3653a41e9cf3fed633ddc80703dfae27fa1cad8d"
+      },
+      {
+        "path": "lib/jxl/jpeg/dec_jpeg_serialization_state.h",
+        "sha256": "7ef31b26ed3ebb27e07298b574c15f1d461cd45502750a1ad8e7b194350ad226"
+      },
+      {
+        "path": "lib/jxl/jpeg/enc_jpeg_data.cc",
+        "sha256": "4e0f9a846c2414d3ffe5fe2632d1712023ef53b054b79d56bad40e6aaf077fb5"
+      },
+      {
+        "path": "lib/jxl/jpeg/enc_jpeg_data.h",
+        "sha256": "6ff71fbb64c867b03285faa8658947ec3e1d339f5d20d40b9960a7fbf53ec984"
+      },
+      {
+        "path": "lib/jxl/jpeg/enc_jpeg_data_reader.cc",
+        "sha256": "bf55dea177dff069600775107b93392622b16d1e792f7854a788c358ebbbee32"
+      },
+      {
+        "path": "lib/jxl/jpeg/enc_jpeg_data_reader.h",
+        "sha256": "ee36f749df276a8916e2def105a63fb941300e088fe5ce41f366efeb8af387aa"
+      },
+      {
+        "path": "lib/jxl/jpeg/enc_jpeg_huffman_decode.cc",
+        "sha256": "7779086ec92b17272f645d8b6813576c95142ba00b0365b10414aedc7d347546"
+      },
+      {
+        "path": "lib/jxl/jpeg/enc_jpeg_huffman_decode.h",
+        "sha256": "9274b7197c000fdb9e6016d7d2732c41cb4f50fa189ef0fdbb8d525d9331c75b"
+      },
+      {
+        "path": "lib/jxl/jpeg/jpeg_data.cc",
+        "sha256": "0f44e79eed53dd4ffbf72265b592bd37062c45d9d95b05f8095341643f72f696"
+      },
+      {
+        "path": "lib/jxl/jpeg/jpeg_data.h",
+        "sha256": "3d0c4ccff7aa81c96503087da5e7e8d3ae03f9759212a0778e312d7103c51052"
+      },
+      {
+        "path": "lib/jxl/lehmer_code.h",
+        "sha256": "f66430e9b2c6dece737b304e2750cc8bab7501a56f09683d30805625a9d72e12"
+      },
+      {
+        "path": "lib/jxl/loop_filter.cc",
+        "sha256": "89d36b94ccb403883767fde7802b18116742cf2c47f05acfd73266d25f55d800"
+      },
+      {
+        "path": "lib/jxl/loop_filter.h",
+        "sha256": "ad994fe07c1c89ebbc545fbd9ba5f221b84b2955ba641a2757e945786276e680"
+      },
+      {
+        "path": "lib/jxl/luminance.cc",
+        "sha256": "fec79995dd1f6ba68358334a03f699c54437d6c25d7356ab74db6d6b9bb79b3b"
+      },
+      {
+        "path": "lib/jxl/luminance.h",
+        "sha256": "525d53f7fbb908e0f50a7c060bae40a2db353cc62f68b6e33efcefa46d66c0e3"
+      },
+      {
+        "path": "lib/jxl/memory_manager_internal.cc",
+        "sha256": "a8d27ffe643a711f346b50489fef2a9420dde344e22dd0a930839b0cf61fa3a8"
+      },
+      {
+        "path": "lib/jxl/memory_manager_internal.h",
+        "sha256": "d7eddbe702ddb302e9c2d603d7f3263a91876aaae2d3b33397fcafe31908188e"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/context_predict.h",
+        "sha256": "50178c275ae999cc8384722d928397f72f89d2da7a9a69606776f7b0931cb391"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/dec_ma.cc",
+        "sha256": "2e6c6fc0323b52c8ddbb7ee86aae9d33669b67e643d60bdcb1ee5143a9511e3d"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/dec_ma.h",
+        "sha256": "870e208a03392a3bd3047788d631530dae9f00a6d6c1ae947ed6d8bc6c3c4996"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/enc_debug_tree.cc",
+        "sha256": "18e0bd6c2b0fd725c3a4bcc2ccabdc0eb56347ed1b784ef3fb3bda9f74f411af"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/enc_debug_tree.h",
+        "sha256": "b08994a351dc2b56730aff0d5a21ab7000f4174a9fd467e3f631d0a95b3a754a"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/enc_encoding.cc",
+        "sha256": "e76334f0561df0c85c9375829e53a6a5ec2f06217125d8ad092de56c408ef0f1"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/enc_encoding.h",
+        "sha256": "aeb5087d26ded1507d1c37ae704e7265503dc4b3cf863c46754cf8f3049adee1"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/enc_ma.cc",
+        "sha256": "f9df65313011405b91ab7324a9df45f7cfa432032db6762acaf1ba3227e888fd"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/enc_ma.h",
+        "sha256": "7c39eb3f37101ffeb442baaa4cc6bbdad3984340eb3bf0902d321fa3c135c799"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/encoding.cc",
+        "sha256": "b8c83652f2a768328f53ca00053949be6a6f4e94d1cdd975819a4f86c78e5b6d"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/encoding.h",
+        "sha256": "5559faee00d69561435810c163a62f32a13fd60e24079506e1051691fb467477"
+      },
+      {
+        "path": "lib/jxl/modular/encoding/ma_common.h",
+        "sha256": "91cc030e426e1927bd3573619eb6a1d3f46b847fb4b6404ebcff2e9e774fc0b0"
+      },
+      {
+        "path": "lib/jxl/modular/modular_image.cc",
+        "sha256": "7a37025c590e8077be8df9ab815fcf06b36e059c088151c2b49643de3dc176f1"
+      },
+      {
+        "path": "lib/jxl/modular/modular_image.h",
+        "sha256": "83ad96a571af1034ef50b3f579024f6d6e23bfdcb325eb4d6b2e98226c4315df"
+      },
+      {
+        "path": "lib/jxl/modular/options.h",
+        "sha256": "15252818bfbd8e4267cafa2a1b1de31b75bbad498cf66c51f1e0878736ae8981"
+      },
+      {
+        "path": "lib/jxl/modular/transform/enc_palette.cc",
+        "sha256": "9d04dbcf0fa72ab2e1887f4c5b5a9cf207f421d61b3b0b7327b1aba56a4c2cd3"
+      },
+      {
+        "path": "lib/jxl/modular/transform/enc_palette.h",
+        "sha256": "b3bb067284b51edd03799cf1916d91c8effc0c5da8d60c1bfb59ab1a2d1708c2"
+      },
+      {
+        "path": "lib/jxl/modular/transform/enc_rct.cc",
+        "sha256": "44947708054e80553f31f4aea37a6f9553d3112c6904f30d4768f85f5572bf0b"
+      },
+      {
+        "path": "lib/jxl/modular/transform/enc_rct.h",
+        "sha256": "97242029aaabb417fa64f85aff9364a14f7aa791c6c6f8cf978def94f6e0869a"
+      },
+      {
+        "path": "lib/jxl/modular/transform/enc_squeeze.cc",
+        "sha256": "778c447c73e670218ddcf7afa67269d6a7c427b31da7f51d69b3778e264fc9ca"
+      },
+      {
+        "path": "lib/jxl/modular/transform/enc_squeeze.h",
+        "sha256": "eed050b2a3f2c38f6979070dfb34def1f2ad36138156a4e5a8a842ce0a696e5e"
+      },
+      {
+        "path": "lib/jxl/modular/transform/enc_transform.cc",
+        "sha256": "c3e5f55d54dec9cd6967709751d6fc4273935b320c21031e52734ec139af64ce"
+      },
+      {
+        "path": "lib/jxl/modular/transform/enc_transform.h",
+        "sha256": "ee3926e8720cb99f06b7c46bf428807b8772e100356ae20f3eef8cf8c474f5a7"
+      },
+      {
+        "path": "lib/jxl/modular/transform/palette.cc",
+        "sha256": "736299f2914dcd14efe0cb2446e63eefdaf63a84c00185af151c77d44a20bec7"
+      },
+      {
+        "path": "lib/jxl/modular/transform/palette.h",
+        "sha256": "8868a588e001381346510edb68ff950a1cc4274a7acc78c4b17f031a03dd39a7"
+      },
+      {
+        "path": "lib/jxl/modular/transform/rct.cc",
+        "sha256": "1ee8feb3897978c1d79ee0a66283e8486d8b22eeb103639160adb94d31cc5d48"
+      },
+      {
+        "path": "lib/jxl/modular/transform/rct.h",
+        "sha256": "07f7bc1d2b438b6c564054822de701cc7e48933e85c5c4626b983c0d3359130f"
+      },
+      {
+        "path": "lib/jxl/modular/transform/squeeze.cc",
+        "sha256": "5ce03b45ec6f3152f0f728e9e14ea0ffd7462b41bd058a4e323019ddad8e1963"
+      },
+      {
+        "path": "lib/jxl/modular/transform/squeeze.h",
+        "sha256": "52fce7bbf8d2d7dad5241ed4f4263b2d923ea1f47708c4041214980e885167c1"
+      },
+      {
+        "path": "lib/jxl/modular/transform/transform.cc",
+        "sha256": "3aa0ca7690568b33f0b7b7bb9bf633753b343e0dc8396030e6d9cc0b254c1975"
+      },
+      {
+        "path": "lib/jxl/modular/transform/transform.h",
+        "sha256": "4df89ce0ed5eb2af92ada920a78889222c165ef3c4141ea0642c8ea497ec51f2"
+      },
+      {
+        "path": "lib/jxl/noise.h",
+        "sha256": "c410ccacd36d3c4e91e9a30d0a97cf0454872570624eff4ab1cf07e54cc23fc2"
+      },
+      {
+        "path": "lib/jxl/opsin_params.cc",
+        "sha256": "9050aab9f7d6fa44fee9df326031be5c0f7f2d4c1b49f7f086538a18c5e3419b"
+      },
+      {
+        "path": "lib/jxl/opsin_params.h",
+        "sha256": "e84015bb8ccb8cab8a0cefdd996105efe970a5ef9c51669bf7c15d2c1dbe8814"
+      },
+      {
+        "path": "lib/jxl/pack_signed.h",
+        "sha256": "0ab11893a81543f4827876f5bedc16325582105b6ac3b9102b435175fcdfdae8"
+      },
+      {
+        "path": "lib/jxl/padded_bytes.h",
+        "sha256": "5f9216e1bfdcd6631a5bb5e0b8cdd2c20b085663585a69095a8bba958773db0d"
+      },
+      {
+        "path": "lib/jxl/passes_state.cc",
+        "sha256": "5a19a6ea375d8bcbfe4e12ded2549510a7e97de58cf47edf11d995e40b1306bc"
+      },
+      {
+        "path": "lib/jxl/passes_state.h",
+        "sha256": "7be200ee7c7b93b4912e024a7f3d082a63caf1b251ec9e8390a32772bb49d660"
+      },
+      {
+        "path": "lib/jxl/patch_dictionary_internal.h",
+        "sha256": "56f5864504f2b879f82f90f88c3c4f3422ab0079cbffd1ddace235573dffb9e6"
+      },
+      {
+        "path": "lib/jxl/quant_weights.cc",
+        "sha256": "c1c63ad1eaaa1b9ad6b75c2d568fe06504cd7e957acc3078aa64417fbb3fe911"
+      },
+      {
+        "path": "lib/jxl/quant_weights.h",
+        "sha256": "0ca90fc8fcd875b12831a1b12edbb1dd955d52cc0f4a7d4fa4c9150acc0ece92"
+      },
+      {
+        "path": "lib/jxl/quantizer-inl.h",
+        "sha256": "ec4359698d8a6255afd4df5ee421434401336286a0172230542a6b9987c69055"
+      },
+      {
+        "path": "lib/jxl/quantizer.cc",
+        "sha256": "4e0a3c9e7a78eb13a17b0b8ff0180e1011fed7ecfd6d6a09f8deecedfd9fc742"
+      },
+      {
+        "path": "lib/jxl/quantizer.h",
+        "sha256": "7a39e5b239c102d8fc4d6159f6f5c3836151ffe9c8c0eb8dbd2b76fcac3a3f5c"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/low_memory_render_pipeline.cc",
+        "sha256": "fe2442b46f2d91ecb21c23f713316f11fd2c7e33bf58080c472d22ee7f98e227"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/low_memory_render_pipeline.h",
+        "sha256": "e9873e20ca6d9fb20c6fb1f74af8bdb52d9be4b416fb76bf112f2963368608c6"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/render_pipeline.cc",
+        "sha256": "75f4ceadbce6fae9cc3e82705fb397d5d74596114a660b1746f733265b93999a"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/render_pipeline.h",
+        "sha256": "9844cda0911442b09e9cad734f607a9af9dfb4e1bb761bec8d913164debc544c"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/render_pipeline_stage.h",
+        "sha256": "4dab91f914d3ac83bf6a5b2afaa7e3b5c1a19fe6c1d66db5ea5fcc15a3050693"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/simple_render_pipeline.cc",
+        "sha256": "8a623253f7395e90ea4d631294e0d91153d4f99532dc710fbfac56b593f19483"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/simple_render_pipeline.h",
+        "sha256": "d4d368da0d0ca8ba98909fb8dbd747f43d1c99c1b19efdd0d2f4b210a034aa75"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_blending.cc",
+        "sha256": "d38d26243c87fbbb84b41a66c01e57fdf8fa0930ce1da7a53f06326c32ddb8c0"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_blending.h",
+        "sha256": "62825da41806549ca61d041cd0b163d670f7e47d0559394a36b453f293ea470f"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_chroma_upsampling.cc",
+        "sha256": "9f3497889724950a1b28cad71ca1e247df678c9516c393583b1ef274e0adcfa8"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_chroma_upsampling.h",
+        "sha256": "2e95d8c945bb10c6afdabd864e1bfbff7bdec1785e273afd25fc096f39c9735f"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_cms.cc",
+        "sha256": "cf841d0d64c861c2026c465506089ab899774fa448987b6e6130d5feb08a1f8a"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_cms.h",
+        "sha256": "dfc4d129a33dcb284035b2d15bc4aa14f2c1065d28928fc464d5f19466fce665"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_epf.cc",
+        "sha256": "3280528f75a15d87c600f90dfd197fd50c235acd8f8669a493457bf9a9ae4268"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_epf.h",
+        "sha256": "fc54fe37a80d14290f4dc1559398a8660a23f64db918ce4682bd7cc5e316c54c"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_from_linear.cc",
+        "sha256": "2be9271c57354d601fb0a01777b7d136e6933aaffd9066c6a71327104d74c03f"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_from_linear.h",
+        "sha256": "3adbb2fcbee30e2070b80287b4e47bc31d903cc65f2eecb34687bc888cdc6122"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_gaborish.cc",
+        "sha256": "325438da38d647782590182c724976b5e415e0d622f8546ce725d91726913796"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_gaborish.h",
+        "sha256": "d8076dc55dce3d3387f757402c40b027e6392ce274eb0f2fd80bf6bf854ae5ee"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_noise.cc",
+        "sha256": "8fadc4557b6b5c786f99557c0e030babbe0010f40816293626c1441a9772a86b"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_noise.h",
+        "sha256": "1b0488502a34d8f1484344bb925ebcb6d0df6a3f51ef90fb6ca29762465b96e8"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_patches.cc",
+        "sha256": "db599194bd6357994986063470a5e3ee6f1b02ed8eeadb033389709e81d4da24"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_patches.h",
+        "sha256": "7e0b6785d19c3ac33d4d2dfe28674f87e7e2aff99c79de87db793ef73d2b9cf3"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_splines.cc",
+        "sha256": "22c036c9abacaae39386174e8e447d280e646ff3dabb80f86432824fc7156f1e"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_splines.h",
+        "sha256": "833502148ef84457822e4c24699a79542020aa5fd6d1a34e809a24e89633accf"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_spot.cc",
+        "sha256": "f06aa577e7b0da81b1f41fdf67423878fcf221767253b0b349886a2d40c682d8"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_spot.h",
+        "sha256": "2a557fc910f3e36c2d91d0943ec2fb913c84d19fce3e15f12e42be3a0fd8097f"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_to_linear.cc",
+        "sha256": "11280c290cac0772bbbdfab691aba6bd18aedfb0f657d9018e6ab829f57d7e78"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_to_linear.h",
+        "sha256": "548f4db4950a9f0d48758504e8b17f0fedbed8e330d53e8d115954b7c3d01be3"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_tone_mapping.cc",
+        "sha256": "508ad796566b5d8c26b5fe8a64b513fb651454ff600168afb79410b5680e306d"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_tone_mapping.h",
+        "sha256": "1dc113a8d6ef1c06078bd6c47c4327289b4d51c1dd100c2b8eb24f097c61803b"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_upsampling.cc",
+        "sha256": "1abf31be228ecd5ced46cf2258d6cb477a7be977c0dedc368332fb393e50ae22"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_upsampling.h",
+        "sha256": "73b686151cc310300d2d74e6c428b5146aad66a0167feff00696eb24db8f57dd"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_write.cc",
+        "sha256": "60bc45df384426523bf1c2c2bfbc387ef2419d748e70c0653b6050554f41ace7"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_write.h",
+        "sha256": "ab35be48d446425e194ddd2ec9f8c641221d3f537cc8c44f2ac15638c3c929b8"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_xyb.cc",
+        "sha256": "89a8046ebe491147045abf3240fd843b752c2f3b01cbd35224fc6dcbb73941ea"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_xyb.h",
+        "sha256": "fa323c80bc0844ec45469f40d04927cf5f7ebc849880e43e0260d3df6015f2e2"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_ycbcr.cc",
+        "sha256": "0942f3aff5d2591cbbf798762330c8ca8907e8fc4133477972caddab47c61b30"
+      },
+      {
+        "path": "lib/jxl/render_pipeline/stage_ycbcr.h",
+        "sha256": "ea4e8339f2c860183122f90ce93b94c9b1462cd3d4b77cc98f8273ca2e2cd166"
+      },
+      {
+        "path": "lib/jxl/simd_util-inl.h",
+        "sha256": "550a5387ef5db5c17e3fe845a21d2591a01dcc78f4d83237a86a5b0d53e2f06c"
+      },
+      {
+        "path": "lib/jxl/simd_util.cc",
+        "sha256": "a9b24203b4e32827c706eec5df5087917930c39d6644bf0db0c79f54a1d5bbcd"
+      },
+      {
+        "path": "lib/jxl/simd_util.h",
+        "sha256": "b14a425abb93ab61086616316dc74b0122a000dae1d7054164d6f0290a6c8589"
+      },
+      {
+        "path": "lib/jxl/splines.cc",
+        "sha256": "68cd51ab7790e4aa1a4f3199405837fff07a1478bfd0282fe70809f5dbdee041"
+      },
+      {
+        "path": "lib/jxl/splines.h",
+        "sha256": "1e28ddca76590a93becf01968d3da72d66434072f22d7160071801afa1848cc0"
+      },
+      {
+        "path": "lib/jxl/toc.cc",
+        "sha256": "cc79d6c1f88ef191951cbc250cbe80b5c500440ae3fc5a521c12709814f2ceae"
+      },
+      {
+        "path": "lib/jxl/toc.h",
+        "sha256": "a8822d2a5744b1a402c4ff8736c6dbc1904525230e99b88b899f801a2f99d38f"
+      },
+      {
+        "path": "lib/jxl/transpose-inl.h",
+        "sha256": "c27fa271fe10a569c9b64e5d4a36709618d60c0cbfbc42afb6d5e639db02afc5"
+      },
+      {
+        "path": "lib/jxl/xorshift128plus-inl.h",
+        "sha256": "b64ec87b99de34240d0a1dfae259ced0d3d3f5d6060535aa65e6cee6300402fa"
+      }
+    ]
+  },
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "BSD-3-Clause",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "8405932022a556380c2d8c272eff154a923feb197233f348ce5f7334fb0a5ede"
+      },
+      {
+        "path": "PATENTS",
+        "sha256": "91915f8ae056a68a3c5bdf05d9f6f78bb6903e27a8ca3a8434c9e4ac87300575"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "codec",
+      "target": "arken::external_jxl_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "arken/include",
+        "lib/include"
+      ],
+      "includeDirectories": [
+        "."
+      ],
+      "sources": [
+        "lib/jxl/ac_strategy.cc",
+        "lib/jxl/alpha.cc",
+        "lib/jxl/ans_common.cc",
+        "lib/jxl/blending.cc",
+        "lib/jxl/chroma_from_luma.cc",
+        "lib/jxl/coeff_order.cc",
+        "lib/jxl/color_encoding_internal.cc",
+        "lib/jxl/compressed_dc.cc",
+        "lib/jxl/convolve_separable5.cc",
+        "lib/jxl/convolve_slow.cc",
+        "lib/jxl/convolve_symmetric3.cc",
+        "lib/jxl/convolve_symmetric5.cc",
+        "lib/jxl/dct_scales.cc",
+        "lib/jxl/dec_ans.cc",
+        "lib/jxl/dec_cache.cc",
+        "lib/jxl/dec_context_map.cc",
+        "lib/jxl/dec_external_image.cc",
+        "lib/jxl/dec_frame.cc",
+        "lib/jxl/dec_group.cc",
+        "lib/jxl/dec_group_border.cc",
+        "lib/jxl/dec_huffman.cc",
+        "lib/jxl/dec_modular.cc",
+        "lib/jxl/dec_noise.cc",
+        "lib/jxl/dec_patch_dictionary.cc",
+        "lib/jxl/dec_xyb.cc",
+        "lib/jxl/decode.cc",
+        "lib/jxl/entropy_coder.cc",
+        "lib/jxl/epf.cc",
+        "lib/jxl/fields.cc",
+        "lib/jxl/frame_header.cc",
+        "lib/jxl/headers.cc",
+        "lib/jxl/huffman_table.cc",
+        "lib/jxl/icc_codec.cc",
+        "lib/jxl/icc_codec_common.cc",
+        "lib/jxl/image.cc",
+        "lib/jxl/image_bundle.cc",
+        "lib/jxl/image_metadata.cc",
+        "lib/jxl/image_ops.cc",
+        "lib/jxl/loop_filter.cc",
+        "lib/jxl/luminance.cc",
+        "lib/jxl/memory_manager_internal.cc",
+        "lib/jxl/modular/encoding/dec_ma.cc",
+        "lib/jxl/modular/encoding/encoding.cc",
+        "lib/jxl/modular/modular_image.cc",
+        "lib/jxl/modular/transform/palette.cc",
+        "lib/jxl/modular/transform/rct.cc",
+        "lib/jxl/modular/transform/squeeze.cc",
+        "lib/jxl/modular/transform/transform.cc",
+        "lib/jxl/opsin_params.cc",
+        "lib/jxl/passes_state.cc",
+        "lib/jxl/quant_weights.cc",
+        "lib/jxl/quantizer.cc",
+        "lib/jxl/render_pipeline/low_memory_render_pipeline.cc",
+        "lib/jxl/render_pipeline/render_pipeline.cc",
+        "lib/jxl/render_pipeline/simple_render_pipeline.cc",
+        "lib/jxl/render_pipeline/stage_blending.cc",
+        "lib/jxl/render_pipeline/stage_chroma_upsampling.cc",
+        "lib/jxl/render_pipeline/stage_cms.cc",
+        "lib/jxl/render_pipeline/stage_epf.cc",
+        "lib/jxl/render_pipeline/stage_from_linear.cc",
+        "lib/jxl/render_pipeline/stage_gaborish.cc",
+        "lib/jxl/render_pipeline/stage_noise.cc",
+        "lib/jxl/render_pipeline/stage_patches.cc",
+        "lib/jxl/render_pipeline/stage_splines.cc",
+        "lib/jxl/render_pipeline/stage_spot.cc",
+        "lib/jxl/render_pipeline/stage_to_linear.cc",
+        "lib/jxl/render_pipeline/stage_tone_mapping.cc",
+        "lib/jxl/render_pipeline/stage_upsampling.cc",
+        "lib/jxl/render_pipeline/stage_write.cc",
+        "lib/jxl/render_pipeline/stage_xyb.cc",
+        "lib/jxl/render_pipeline/stage_ycbcr.cc",
+        "lib/jxl/simd_util.cc",
+        "lib/jxl/splines.cc",
+        "lib/jxl/toc.cc",
+        "lib/jxl/butteraugli/butteraugli.cc",
+        "lib/jxl/enc_ac_strategy.cc",
+        "lib/jxl/enc_adaptive_quantization.cc",
+        "lib/jxl/enc_ans.cc",
+        "lib/jxl/enc_aux_out.cc",
+        "lib/jxl/enc_bit_writer.cc",
+        "lib/jxl/enc_butteraugli_comparator.cc",
+        "lib/jxl/enc_cache.cc",
+        "lib/jxl/enc_chroma_from_luma.cc",
+        "lib/jxl/enc_cluster.cc",
+        "lib/jxl/enc_coeff_order.cc",
+        "lib/jxl/enc_comparator.cc",
+        "lib/jxl/enc_context_map.cc",
+        "lib/jxl/enc_debug_image.cc",
+        "lib/jxl/enc_detect_dots.cc",
+        "lib/jxl/enc_dot_dictionary.cc",
+        "lib/jxl/enc_entropy_coder.cc",
+        "lib/jxl/enc_external_image.cc",
+        "lib/jxl/enc_fast_lossless.cc",
+        "lib/jxl/enc_fields.cc",
+        "lib/jxl/enc_frame.cc",
+        "lib/jxl/enc_gaborish.cc",
+        "lib/jxl/enc_group.cc",
+        "lib/jxl/enc_heuristics.cc",
+        "lib/jxl/enc_huffman.cc",
+        "lib/jxl/enc_huffman_tree.cc",
+        "lib/jxl/enc_icc_codec.cc",
+        "lib/jxl/enc_image_bundle.cc",
+        "lib/jxl/enc_linalg.cc",
+        "lib/jxl/enc_modular.cc",
+        "lib/jxl/enc_noise.cc",
+        "lib/jxl/enc_patch_dictionary.cc",
+        "lib/jxl/enc_photon_noise.cc",
+        "lib/jxl/enc_progressive_split.cc",
+        "lib/jxl/enc_quant_weights.cc",
+        "lib/jxl/enc_splines.cc",
+        "lib/jxl/enc_toc.cc",
+        "lib/jxl/enc_transforms.cc",
+        "lib/jxl/enc_xyb.cc",
+        "lib/jxl/encode.cc",
+        "lib/jxl/jpeg/enc_jpeg_data.cc",
+        "lib/jxl/jpeg/enc_jpeg_data_reader.cc",
+        "lib/jxl/jpeg/enc_jpeg_huffman_decode.cc",
+        "lib/jxl/modular/encoding/enc_debug_tree.cc",
+        "lib/jxl/modular/encoding/enc_encoding.cc",
+        "lib/jxl/modular/encoding/enc_ma.cc",
+        "lib/jxl/modular/transform/enc_palette.cc",
+        "lib/jxl/modular/transform/enc_rct.cc",
+        "lib/jxl/modular/transform/enc_squeeze.cc",
+        "lib/jxl/modular/transform/enc_transform.cc",
+        "lib/jxl/cms/jxl_cms.cc",
+        "lib/jxl/jpeg/jpeg_data.cc",
+        "arken/skcms_instance.cc",
+        "arken/srgb_profile.cc"
+      ],
+      "compileFeatures": [
+        "cxx_std_17"
+      ],
+      "compileDefinitions": [
+        "HWY_COMPILE_ONLY_EMU128",
+        "HWY_STATIC_DEFINE",
+        "NDEBUG",
+        "JXL_STATIC_DEFINE",
+        "JXL_CMS_STATIC_DEFINE",
+        "JXL_INTERNAL_LIBRARY_BUILD",
+        "JPEGXL_ENABLE_SKCMS=1",
+        "JPEGXL_ENABLE_TRANSCODE_JPEG=0",
+        "JPEGXL_ENABLE_BOXES=0",
+        "FJXL_ENABLE_AVX2=0",
+        "FJXL_ENABLE_AVX512=0",
+        "FJXL_ENABLE_NEON=0"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off",
+        "-fno-associative-math",
+        "-fno-reciprocal-math",
+        "-fvisibility=hidden"
+      ],
+      "linkLibraries": [
+        "arken::external_hwy_v1",
+        "arken::external_brotli_enc_v1",
+        "arken::external_brotli_dec_v1",
+        "arken::external_brotli_common_v1",
+        "arken::external_skcms_v1"
+      ]
+    }
+  ],
+  "dependencies": [
+    "highway-1.2.0-v1",
+    "brotli-1.1.0-v1",
+    "skcms-f0bbebb-v1"
+  ]
+}
