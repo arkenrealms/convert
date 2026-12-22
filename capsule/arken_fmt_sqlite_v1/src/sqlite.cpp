@@ -365,7 +365,9 @@ Result Read(std::span<const std::byte> source, const ReadOptions& options, const
         if (error == Error::none) {
             const auto catalogue = result.summary;
             error = fill(session, selection, options, limits, result);
-            if (error == Error::cell_size_limit && catalogue.selectedIsView) { // tiles in MBTiles files, for example
+            // Tiles in MBTiles files, or one long value in a table that also has a generated column.
+            const bool bounded = std::any_of(selection.names.begin(), selection.names.end(), [](const Name* name) { return name->kind == Name::Kind::view || name->computed; });
+            if (error == Error::cell_size_limit && bounded) {
                 session.allowLongValues();
                 result = Result{};
                 result.summary = catalogue;

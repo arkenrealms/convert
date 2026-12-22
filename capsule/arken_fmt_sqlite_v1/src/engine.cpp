@@ -48,6 +48,9 @@ extern "C" int sqlite3_os_end(void) { return SQLITE_OK; }
 namespace arken::fmt::sqlite::engine {
 namespace {
 constexpr int progressInterval = 1000;
+// While an expression stored in the file runs, one instruction can visit every page (a count, a long
+// overflow chain), so the work is looked at more often.
+constexpr int restrictedInterval = 20;
 // Longest value a view or a generated column may compute, unless the table is small.
 constexpr std::uint64_t expressionBytes = 65'536;
 
@@ -118,8 +121,17 @@ Session::~Session() {
 
 int Session::Progress(void* context) noexcept {
     auto& self = *static_cast<Session*>(context);
-    self.steps_ += progressInterval;
-    if (self.restricted_) self.viewSteps_ += progressInterval;
+    std::uint64_t work = progressInterval;
+    if (self.restricted_) {
+        // Pages visited count as instructions, pages copied into the cache as more.
+        int hits = 0, misses = 0, ignored = 0;
+        (void)sqlite3_db_status(self.db_.get(), SQLITE_DBSTATUS_CACHE_HIT, &hits, &ignored, 1);
+        (void)sqlite3_db_status(self.db_.get(), SQLITE_DBSTATUS_CACHE_MISS, &misses, &ignored, 1);
+        work = restrictedInterval + static_cast<std::uint64_t>(std::max(hits, 0))
+            + static_cast<std::uint64_t>(std::max(misses, 0)) * (1 + self.pageSize_ / 512);
+        self.viewSteps_ += work;
+    }
+    self.steps_ += work;
     if (self.steps_ > self.limits_.maximumSteps || (self.restricted_ && self.viewSteps_ > self.viewAllowance_)) self.stepsExceeded_ = true;
     return self.stepsExceeded_ ? 1 : 0;
 }
@@ -270,7 +282,12 @@ void Session::restrict(bool restricted, std::uint64_t bytes) {
     const auto length = restricted ? std::min(limits_.maximumCellBytes, bytes) : limits_.maximumCellBytes;
     // Steps times bytes per step stays the same whichever length is chosen.
     viewAllowance_ = limits_.maximumViewSteps / std::max<std::uint64_t>(bytes / expressionBytes, 1);
-    for (auto* connection : {db_.get(), helper_.get()}) sqlite3_limit(connection, SQLITE_LIMIT_LENGTH, Clamp(length));
+    int ignored = 0;
+    for (const int counter : {SQLITE_DBSTATUS_CACHE_HIT, SQLITE_DBSTATUS_CACHE_MISS}) (void)sqlite3_db_status(db_.get(), counter, &ignored, &ignored, 1);
+    for (auto* connection : {db_.get(), helper_.get()}) {
+        sqlite3_limit(connection, SQLITE_LIMIT_LENGTH, Clamp(length));
+        sqlite3_progress_handler(connection, restricted ? restrictedInterval : progressInterval, Progress, this);
+    }
 }
 
 Error Session::check(Summary& summary) {
@@ -278,7 +295,10 @@ Error Session::check(Summary& summary) {
     const bool computed = std::any_of(names_.begin(), names_.end(), [](const Name& name) { return name.computed; });
     restrict(computed, expressionBytes);
     Statement statement;
+    // When the check does not compile (a NOT NULL generated column calls an unknown function) no page was
+    // verified. Counting the rows of a tree with cycles would not end, so nothing of the file is read.
     auto error = prepare("PRAGMA main.quick_check(1000000)", statement);
+    if (error != Error::none) return error;
     for (bool done = false; error == Error::none;) {
         error = step(statement.get(), done);
         if (error != Error::none || done) break;
@@ -391,7 +411,7 @@ Error Session::open(std::span<const std::byte> source, Summary& summary) {
     } else if (source.size() % pageSize) {
         return Error::truncated;
     }
-    summary.pageSize = pageSize;
+    summary.pageSize = pageSize_ = pageSize;
     summary.encoding = encoding == 2 ? "UTF-16le" : encoding == 3 ? "UTF-16be" : "UTF-8";
     summary.walMode = readVersion == 2;
 
@@ -458,7 +478,7 @@ Error Session::count(const Name& name, std::uint64_t& rows) {
 Error Session::select(const Name& name, std::uint64_t rows, Statement& statement) {
     const bool view = name.kind == Name::Kind::view;
     // A small table with generated columns may hold longer values: the step allowance shrinks to match.
-    const bool small = view ? longValues_ : rows * (name.columns + 4) <= limits_.maximumViewSteps / 256;
+    const bool small = longValues_ || (!view && rows * (name.columns + 4) <= limits_.maximumViewSteps / 256);
     restrict(view || name.computed, small ? 32 * expressionBytes : expressionBytes);
     return prepare("SELECT * FROM main." + Quote(name.raw) + name.scan, statement);
 }
