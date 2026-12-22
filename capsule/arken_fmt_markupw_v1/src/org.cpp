@@ -141,6 +141,10 @@ protected:
         }
         if (!Open(previous) && !In(previous, "-({'\"") && !out.endsWith(kZeroWidth)) zeroWidth();
         const char mark = node.kind == NodeKind::bold ? '*' : '/';
+        // Bold text "* x" at a line start would read as the headline "** x".
+        if (previous == kEdge && mark == '*' && node.children.front().kind == NodeKind::text && node.children.front().text.starts_with("* ")
+            && !out.endsWith(kZeroWidth)) zeroWidth();
+        script_ = false; // a zero width space after the opening mark would disable it
         out.put(mark);
         children(node);
         out.put(mark);

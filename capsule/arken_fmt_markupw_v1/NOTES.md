@@ -68,7 +68,7 @@ one; the item keeps the list's kind (`list_kinds_adjusted`).
 
 ## Limits and rejections
 
-`maximumItems` (blocks, runs and padded table cells, each), `maximumTextBytes`,
+`maximumItems` (blocks, runs, line breaks and padded table cells, each), `maximumTextBytes`,
 `maximumOutputBytes`; all are checked before the work. Failures: `invalid_text` (malformed UTF-8),
 `invalid_document` (unknown block kind), `empty_document` (no visible text), `item_limit`,
 `text_limit`, `output_limit`, `allocation_failed`. The inline tree is at most four levels deep.
@@ -108,6 +108,11 @@ that Org drops, `4X4` as a multiplication sign, `A&M` over-escaped. The differen
 were sampled, not all traced: pandoc skips an empty first table cell, does not decode references
 in `<pre>`, expands tabs and joins DokuWiki quote lines; Textile readers miss some italics that
 span long or punctuated text.
+
+A second review (47 other DOCX/RTF files from python-docx, unoconv and richdocuments: all equal in
+text for every syntax; 700 further synthetic documents) compared text only: docutils, Asciidoctor and
+pandoc MediaWiki agree on all, Emacs on 698 (bold and italic text that starts with a lone `*`),
+python-textile on about 97 %, pandoc Jira on 98 % (it shows the backslash of `\:)`).
 
 Synthetic hostile documents (markup fragments in random runs): docutils, and the BBCode parser,
 agree on all 149 compared; Asciidoctor on all but those with the `\include::` line above; Emacs
