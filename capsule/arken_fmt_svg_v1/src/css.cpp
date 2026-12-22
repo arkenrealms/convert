@@ -309,6 +309,8 @@ bool RewriteValue(std::string_view name, std::string& value, Omissions& omission
         const auto close = Scan(view, 3, " \t\r\n,"); // the bracket balances inside Scan
         auto target = Trim(view.substr(4, view.substr(0, close).rfind(')') == std::string_view::npos ? std::string_view::npos : view.substr(0, close).rfind(')') - 4));
         const auto rest = close < view.size() ? Trim(view.substr(close)) : std::string_view();
+        // A paint has one reference and at most a colour after it.
+        if (Lower(rest.substr(0, 4)) == "url(") { ++omissions.cssProperties; return false; }
         char quote = 0;
         if (target.size() >= 2 && (target.front() == '"' || target.front() == '\'') && target.back() == target.front()) {
             quote = target.front();

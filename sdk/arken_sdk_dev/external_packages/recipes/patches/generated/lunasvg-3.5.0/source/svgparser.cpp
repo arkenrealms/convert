@@ -156,6 +156,14 @@ constexpr bool dashequals(const std::string_view& value, const std::string_view&
 static bool matchAttributeSelector(const AttributeSelector& selector, const SVGElement* element)
 {
     const auto& value = element->getAttribute(selector.id);
+    // Substring search may compare the whole pattern at every position.
+    auto& budget = element->document()->budget();
+    if(selector.matchType == AttributeSelector::MatchType::Contains)
+        budget.work(30 + value.size() * (8 + selector.value.size() / 16));
+    else if(selector.matchType == AttributeSelector::MatchType::Includes)
+        budget.work(30 + 4 * value.size());
+    else
+        budget.work(30 + std::min(value.size(), selector.value.size()) / 16);
     if(selector.matchType == AttributeSelector::MatchType::None)
         return !value.empty();
     if(selector.matchType == AttributeSelector::MatchType::Equals)
@@ -247,6 +255,7 @@ static bool matchSimpleSelector(const SimpleSelector& selector, const SVGElement
     }
 
     for(const auto& sel : selector.pseudoClassSelectors) {
+        element->document()->budget().work(30);
         if(!matchPseudoClassSelector(sel, element)) {
             return false;
         }

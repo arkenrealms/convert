@@ -103,19 +103,19 @@
   "patches": [
     {
       "path": "patches/generated/lunasvg-3.5.0/include/lunasvg.h",
-      "sha256": "4b5f4f303945d9492265851854169f3af9d8a73e102fc3239efae1720bd784b1",
+      "sha256": "6d0024d980c3c27f2ae578065c10af253e8af00b0d98728ec815368a938bfa68",
       "replacementPath": "include/lunasvg.h",
       "expectedSourceSha256": "336af79e64ae2744736e1ca01b8b7ad967c931d240f571cb13d615aa0e01d7c6"
     },
     {
       "path": "patches/generated/lunasvg-3.5.0/source/graphics.cpp",
-      "sha256": "d9e8ead20eb42970d5760d139b9c084d1fc294fa8683bd367daa7d436e2c1ec4",
+      "sha256": "9a79a5503cc768780a2883b4a00311536cc39869930b616ebf74961c9cc844c3",
       "replacementPath": "source/graphics.cpp",
       "expectedSourceSha256": "2d792759148d30262429af20ffc5d03aaa2c2f3117825f8d953fab9b08000c65"
     },
     {
       "path": "patches/generated/lunasvg-3.5.0/source/graphics.h",
-      "sha256": "289dd09cb931abc8ef42b0ff75afab36b0f145082a67a5e62a40d397d2938413",
+      "sha256": "6683c1b69a05677c5a0e1c0de04fcd6424c14ae6538e4b43e44df5f82d4b47be",
       "replacementPath": "source/graphics.h",
       "expectedSourceSha256": "c419214c166968379c7da32e11dcc1051f289bd6b2ba4cbc2ffac6f49bcfe01e"
     },
@@ -127,7 +127,7 @@
     },
     {
       "path": "patches/generated/lunasvg-3.5.0/source/svgelement.cpp",
-      "sha256": "16c254258844dc44db9ab8077422cedd7733f1de69403f050edc6613bd1035e2",
+      "sha256": "6277a86440c9cd05f66344ca68d5dbb6883f2bf08f1653075ecbe21c2773f22d",
       "replacementPath": "source/svgelement.cpp",
       "expectedSourceSha256": "dbe951b07c9ca86b6849331b8d69cf0f89b867051e3912596060deeb974c4652"
     },
@@ -151,13 +151,13 @@
     },
     {
       "path": "patches/generated/lunasvg-3.5.0/source/svgpaintelement.cpp",
-      "sha256": "bde1c0298b7cf3ac4fb6e2a6415b01f7935e47e00800c62862468e81e39706c3",
+      "sha256": "63ec610ecb6c70aea9ccea9b0a00c83c57b45e9009db3b365032760bc4d4c0d1",
       "replacementPath": "source/svgpaintelement.cpp",
       "expectedSourceSha256": "e996aa4b92a78725602ac99edb310779028d6fdc69118fd78ec7975e919a1b20"
     },
     {
       "path": "patches/generated/lunasvg-3.5.0/source/svgparser.cpp",
-      "sha256": "bf1e1d8bbba678338dcf6f1f99fd806c315824815fbc15a88f57392355446ed8",
+      "sha256": "be0d3b4915c84aa8d4dd953c99a6be2a7b0694ea8cd3c734659be06066d3a50c",
       "replacementPath": "source/svgparser.cpp",
       "expectedSourceSha256": "b3ce5e32c01ec733279b1dc1c1677c5847da3554eb83dd1b9fcf8e7abb649f96"
     },
