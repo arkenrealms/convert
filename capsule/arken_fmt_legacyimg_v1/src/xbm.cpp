@@ -28,6 +28,8 @@ void Directive(Scanner& s, Header& h) {
     const auto number = rest.word();
     const auto dimension = [&](std::optional<std::uint64_t>& out) {
         if (!ParseInteger(number, value)) Throw(Error::invalid_header, "An XBM width or height define is not a number.");
+        // Several bitmaps whose defines all come first: the array's own size cannot be told.
+        if (out && *out != value) Throw(Error::invalid_header, "The XBM file defines two different widths or heights before its array.");
         out = value;
     };
     if (Names(name, "width")) dimension(h.width);

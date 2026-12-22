@@ -262,6 +262,9 @@ void Xbm() {
     Rejects(f, "hello", Error::wrong_magic, "text");
     Rejects(f, "int main() { return 0; }", Error::wrong_magic, "C program");
     Rejects(f, "#define a_width x\n", Error::invalid_header, "bad width");
+    Rejects(f, "#define a_width 8\n#define a_height 1\n#define b_width 16\n#define b_height 1\nstatic char a[] = {1};\nstatic char b[] = {1,2};",
+        Error::invalid_header, "conflicting widths");
+    Expect(f, Text("#define a_width 1\n#define a_height 1\n#define m_width 1\n#define m_height 1\nstatic char a[] = {1};static char m[] = {1};"), 1, 1, b, "equal repeated defines");
     Rejects(f, "#define a_width 0\n#define a_height 1\nchar a[] = {1};", Error::invalid_dimensions, "zero width");
     Rejects(f, "#define a_width 99999\n#define a_height 1\nchar a[] = {1};", Error::limit_exceeded, "too wide");
     Rejects(f, head + "static int a[] = {1, 2};", Error::unsupported_variant, "int elements");
@@ -328,7 +331,8 @@ void XpmReader() {
     Rejects(f, Xpm("\"0 1 1 1\",\"a c red\",\"\""), Error::invalid_dimensions, "zero width");
     Rejects(f, Xpm("\"9000 1 1 1\",\"a c red\",\"a\""), Error::limit_exceeded, "too wide");
     Rejects(f, Xpm("\"4096 2048 1 1\",\"a c red\",\"a\""), Error::truncated, "declared size not backed by the file");
-    Rejects(f, Xpm("\"1 1 4294967295 1\",\"a c red\",\"a\""), Error::truncated, "declared colours not backed by the file");
+    Rejects(f, Xpm("\"1 1 1000000 1\",\"a c red\",\"a\""), Error::truncated, "declared colours not backed by the file");
+    Rejects(f, Xpm("\"1 1 4294967295 1\",\"a c red\",\"a\""), Error::limit_exceeded, "more colours than the limit");
     Rejects(f, Xpm("\"1 2 1 1\",\"a c red\",\"a\"/*              */"), Error::truncated, "missing row");
     Rejects(f, Xpm("\"2 1 1 1\",\"a c red\",\"a\""), Error::invalid_data, "short row");
     Rejects(f, Xpm("\"1 1 1 1\",\"a c red\",\"b\""), Error::invalid_data, "pixel outside the palette");
@@ -564,6 +568,13 @@ void Registry() {
     Check(code("farbfeld", nullptr, nullptr, limits) == "none", "model limit boundary");
     limits.maximumModelBytes -= 1;
     Check(code("farbfeld", nullptr, nullptr, limits) == "limit_exceeded", "model limit");
+    limits = {};
+    const auto palette = Text(Xpm("\"1 1 3 1\",\"a c red\",\"b c red\",\"c c red\",\"a\""));
+    limits.maximumItems = 3;
+    Check(bool(formats.convert("xpm", "sgi", palette, {}, limits)), "palette limit boundary");
+    limits.maximumItems = 2;
+    const auto crowded = formats.convert("xpm", "sgi", palette, {}, limits);
+    Check(crowded.failure && crowded.failure->code == "limit_exceeded", "palette limit");
     limits = {};
     limits.maximumOutputBytes = 100;
     Check(code("farbfeld", nullptr, nullptr, limits) == "output_limit", "output limit");

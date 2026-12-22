@@ -19,7 +19,8 @@ too), an array of `char`-like (X11) or `short`-like (X10, 16-bit rows) elements 
 decimal, octal or `'\xNN'`; comments, other preprocessor lines, qualifiers and attributes are
 skipped. Set bits are opaque black, clear bits opaque white, as X11, FFmpeg and ImageMagick
 draw them (Pillow inverts this). Write: X11 form. Hotspots, extra elements, other defines and
-trailing bytes are reported. Rejected: 32-bit elements, an unterminated or short array.
+trailing bytes are reported. Rejected: 32-bit elements, an unterminated or short
+array, two different widths or heights before the array.
 
 **XPM.** Read: XPM3 (raw text between quotes as libXpm reads it, commas optional) and XPM2; 1 to
 1024 characters per pixel; `#` with 3, 6, 9 or 12 digits (3 digits replicate: `#f80` is
@@ -60,7 +61,7 @@ changed pixels and marks the output lossy.
 ## Limits
 
 8192 pixels per side and 8 Mi pixels (the converter's image profile), lowered by
-`Limits::maximumModelBytes / 4`; source and output bytes from `Limits`. Dimensions are checked,
+`Limits::maximumModelBytes / 4`; XPM colour lines read are bounded by `Limits::maximumItems`; source and output bytes from `Limits`. Dimensions are checked,
 and the source is known to be long enough (or, for RLE, plausibly long enough), before the
 canvas is allocated. Bytes after the image are ignored and counted (`trailing_bytes_ignored`).
 
