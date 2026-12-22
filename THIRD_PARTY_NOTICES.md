@@ -49,9 +49,10 @@ extended or if the archives themselves are redistributed, for example as LGPL so
 
 | Component | Licence | Where | Obligation |
 | --- | --- | --- | --- |
+| **Fraunhofer FDK AAC 2.0.3** | FDK-AAC, **not OSI-approved, no patent licence** | in the binary (`arken_fmt_aac_v1`) | Use only for purposes covered by AAC patent licences, which the distributor must obtain. Ship the full licence text; offer the complete source free of charge; charge no copyright licence fee for it; rename a modified version. Removing `capsule/arken_fmt_aac_v1` removes it. |
 | libheif 1.23.7 | LGPL-3.0-or-later | in the binary, static | Relinkable materials, source of the exact modified version, LGPL-3.0 and GPL-3.0 texts and a prominent notice with every copy; see `LGPL_COMPLIANCE.md`. HEVC and AV1 patents are a separate question. |
 | libde265 1.1.3 | LGPL-3.0-or-later | in the binary, static (through libheif) | As libheif. |
-| LAME 3.100 | LGPL-2.0-or-later | in the binary, static (`arken_audio_codecs_v1`) | Relinkable materials, source, licence text and a prominent notice with every copy; no build switch removes it. |
+| LAME 3.100 | LGPL-2.0-or-later; `gain_analysis.*` LGPL-2.1-or-later | in the binary, static (`arken_audio_codecs_v1`) | Relinkable materials, source, licence text and a prominent notice with every copy; no build switch removes it. |
 | libaom 3.15.3 | BSD-2-Clause and AOM Patent License 1.0 | in the binary (through libheif) | Reproduce both texts. The patent licence ends for anyone who starts patent litigation over AV1 implementations. |
 | libwebp 1.6.0 | BSD-3-Clause and a separate patent grant (`PATENTS`) | in the binary | Reproduce the notice. The patent grant ends for anyone who starts patent litigation over it. |
 | Opus 1.5.2 | BSD-3-Clause; `COPYING` points to separate patent licences | in the binary | Reproduce the notice; read the patent references in `COPYING`. |
@@ -101,6 +102,8 @@ licences do not apply to the binary.
 | Apple Lossless codec (ALAC) | commit `c38887c5` | Apache-2.0 | alac | yes |
 | WavPack (libwavpack) | 5.9.0 | BSD-3-Clause | wavpack | yes |
 | tinyexr | 1.0.13 | BSD-3-Clause | exr | yes |
+| Fraunhofer FDK AAC | 2.0.3 | FDK-AAC (not OSI-approved) | aac | yes |
+| WOFF2 | 1.0.2 | MIT | woff2 | yes |
 | Generated data tables | see section | Unicode, X11, PSF-2.0 sources | several capsules | yes |
 | nlohmann/json | 3.12.0 (commit `f8eee1bb`) | MIT | MCP protocol, schema runtime | yes |
 | libheif | 1.23.7 | LGPL-3.0-or-later | image codecs (HEIC/AVIF, `convert_file`) | yes (static) |
@@ -831,6 +834,12 @@ For more information, please see
   or (at your option) any later version". The licence text is reproduced once in
   [GNU Library General Public License, version 2](#gnu-library-general-public-license-version-2-lame).
   LAME's own `LICENSE` file (an FAQ note, not licence terms) is reproduced there too.
+- Two compiled files, `libmp3lame/gain_analysis.c` and `gain_analysis.h`, name the GNU Lesser
+  General Public License "version 2.1 of the License, or (at your option) any later version", so the
+  recipe's `LGPL-2.0-or-later` is not exact for them. LAME ships no copy of version 2.1; version 3,
+  which "any later version" permits, is reproduced below.
+- `libmp3lame/fft.c` contains an author's remark about a GPL origin; see the
+  [licence audit](#licence-audit).
 - Used by: `arken_audio_codecs_v1` (MP3 encoding with a LAME gapless tag; tools
   `wav_to_mp3`, `flac_to_mp3` and `convert_audio` with an `mp3` output).
 - Linking: statically linked into `arken-convert-commands`. See `LGPL_COMPLIANCE.md`.
@@ -2045,6 +2054,165 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // End of OpenEXR license -------------------------------------------------
 ~~~~
 
+
+## Fraunhofer FDK AAC
+
+- Upstream: https://github.com/mstorsjo/fdk-aac
+- Version: 2.0.3 (commit `716f4394641d53f0d79c9ddac3fa93b03a49f278`).
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/fdk_aac` (recipe `fdk-aac-2.0.3-v1`, tracked source).
+  Source-tree identity `f803462e9e91ca5589affbba65c41ff177ef868d6e7ad23d6a78863fffcf4bcc`.
+- Licence: FDK-AAC (not OSI-approved) (recipe: `FDK-AAC`).
+- Note: **This licence is not OSI-approved and grants no patent licence.** Section 3: "You may use this FDK AAC Codec software or modifications thereto only for purposes that are authorized by appropriate patent licenses." Section 2 also requires that recipients of a binary can get the complete source free of charge, that no copyright licence fee is charged for it, and that a modified version is renamed.
+- Used by: `arken_fmt_aac_v1` (AAC decoding and AAC-LC encoding).
+- Compiled: 170 library units; the x86 inline-assembly multiply is left out.
+- Modified: no.
+
+`NOTICE` (sha256 `95ec80da40b4af12ad4c4f3158c9cfb80f2479f3246e4260cb600827cc8c7836`):
+
+~~~~text
+Software License for The Fraunhofer FDK AAC Codec Library for Android
+
+© Copyright  1995 - 2018 Fraunhofer-Gesellschaft zur Förderung der angewandten
+Forschung e.V. All rights reserved.
+
+ 1.    INTRODUCTION
+The Fraunhofer FDK AAC Codec Library for Android ("FDK AAC Codec") is software
+that implements the MPEG Advanced Audio Coding ("AAC") encoding and decoding
+scheme for digital audio. This FDK AAC Codec software is intended to be used on
+a wide variety of Android devices.
+
+AAC's HE-AAC and HE-AAC v2 versions are regarded as today's most efficient
+general perceptual audio codecs. AAC-ELD is considered the best-performing
+full-bandwidth communications codec by independent studies and is widely
+deployed. AAC has been standardized by ISO and IEC as part of the MPEG
+specifications.
+
+Patent licenses for necessary patent claims for the FDK AAC Codec (including
+those of Fraunhofer) may be obtained through Via Licensing
+(www.vialicensing.com) or through the respective patent owners individually for
+the purpose of encoding or decoding bit streams in products that are compliant
+with the ISO/IEC MPEG audio standards. Please note that most manufacturers of
+Android devices already license these patent claims through Via Licensing or
+directly from the patent owners, and therefore FDK AAC Codec software may
+already be covered under those patent licenses when it is used for those
+licensed purposes only.
+
+Commercially-licensed AAC software libraries, including floating-point versions
+with enhanced sound quality, are also available from Fraunhofer. Users are
+encouraged to check the Fraunhofer website for additional applications
+information and documentation.
+
+2.    COPYRIGHT LICENSE
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted without payment of copyright license fees provided that you
+satisfy the following conditions:
+
+You must retain the complete text of this software license in redistributions of
+the FDK AAC Codec or your modifications thereto in source code form.
+
+You must retain the complete text of this software license in the documentation
+and/or other materials provided with redistributions of the FDK AAC Codec or
+your modifications thereto in binary form. You must make available free of
+charge copies of the complete source code of the FDK AAC Codec and your
+modifications thereto to recipients of copies in binary form.
+
+The name of Fraunhofer may not be used to endorse or promote products derived
+from this library without prior written permission.
+
+You may not charge copyright license fees for anyone to use, copy or distribute
+the FDK AAC Codec software or your modifications thereto.
+
+Your modified versions of the FDK AAC Codec must carry prominent notices stating
+that you changed the software and the date of any change. For modified versions
+of the FDK AAC Codec, the term "Fraunhofer FDK AAC Codec Library for Android"
+must be replaced by the term "Third-Party Modified Version of the Fraunhofer FDK
+AAC Codec Library for Android."
+
+3.    NO PATENT LICENSE
+
+NO EXPRESS OR IMPLIED LICENSES TO ANY PATENT CLAIMS, including without
+limitation the patents of Fraunhofer, ARE GRANTED BY THIS SOFTWARE LICENSE.
+Fraunhofer provides no warranty of patent non-infringement with respect to this
+software.
+
+You may use this FDK AAC Codec software or modifications thereto only for
+purposes that are authorized by appropriate patent licenses.
+
+4.    DISCLAIMER
+
+This FDK AAC Codec software is provided by Fraunhofer on behalf of the copyright
+holders and contributors "AS IS" and WITHOUT ANY EXPRESS OR IMPLIED WARRANTIES,
+including but not limited to the implied warranties of merchantability and
+fitness for a particular purpose. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE for any direct, indirect, incidental, special, exemplary,
+or consequential damages, including but not limited to procurement of substitute
+goods or services; loss of use, data, or profits, or business interruption,
+however caused and on any theory of liability, whether in contract, strict
+liability, or tort (including negligence), arising in any way out of the use of
+this software, even if advised of the possibility of such damage.
+
+5.    CONTACT INFORMATION
+
+Fraunhofer Institute for Integrated Circuits IIS
+Attention: Audio and Multimedia Departments - FDK AAC LL
+Am Wolfsmantel 33
+91058 Erlangen, Germany
+
+www.iis.fraunhofer.de/amm
+amm-info@iis.fraunhofer.de
+~~~~
+
+
+## WOFF2
+
+- Upstream: https://github.com/google/woff2
+- Version: 1.0.2 (commit `1bccf208bca986e53a647dfe4811322adb06ecf8`).
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/woff2` (recipe `woff2-1.0.2-v1`, tracked source).
+  Source-tree identity `0fb26680378881d8dd74b95f1a22d891ef61f29249c65b0915888c163890ec34`.
+- Licence: MIT (recipe: `MIT`).
+- Used by: `arken_fmt_woff2_v1` (WOFF2 fonts).
+- Compiled: ten library units.
+- Modified: yes, 13 exact-file replacements: upstream `master` at commit `116d85cea28f27754acda0d0469ff8c0cc92e593` plus local fixes listed in `capsule/arken_fmt_woff2_v1/NOTES.md`.
+- Replacement files:
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/include/woff2/output.h` (sha256 `236c3ac960ffe371bff7b7c382a709d88396b9f9ae37927a28e9387112230fe1`) replaces `include/woff2/output.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/buffer.h` (sha256 `fea67790f387c5fa24c1753591ef8da6ee2eda6036882ceb357386184713c8ac`) replaces `src/buffer.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/font.cc` (sha256 `40bf7eed99ebc45ceae8cb9533a89e4bb8d8bd98bc8f23b1e7753037beb99419`) replaces `src/font.cc`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/glyph.cc` (sha256 `ea87134e1bf3756f6ebaae0d946a870bd9dd3756db569985de3954db634ae1b9`) replaces `src/glyph.cc`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/glyph.h` (sha256 `d23b465aa8bccff3b0b72f79ea7b2fed119e950db1dbfbec8be18a6b1c69d817`) replaces `src/glyph.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/normalize.cc` (sha256 `21802a0fa0b89e18c63b6accda16bfeda8d4084a7a3b71496282328db322735d`) replaces `src/normalize.cc`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/store_bytes.h` (sha256 `7476497ffd5a0d10b6cfaa7e99282d88621f992d79977f8e486d184fee67395f`) replaces `src/store_bytes.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/transform.cc` (sha256 `94dac0e7bc140d26483372964826429c6500a404432191541104fd78bd1cb87a`) replaces `src/transform.cc`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/woff2_common.cc` (sha256 `f37311e6f107466e4a80591d1a317061fb1e49135f2946a40c96e30b4dd1d4e3`) replaces `src/woff2_common.cc`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/woff2_common.h` (sha256 `5b432b77a24872bce08dc1284ccb355e8c32a5adf1316ad0f33a8edaeeb87af0`) replaces `src/woff2_common.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/woff2_dec.cc` (sha256 `805ef6cda468e2c4ca898d3f56bf666001bc70fc7aa9eb0e68d1379630e9e594`) replaces `src/woff2_dec.cc`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/woff2_enc.cc` (sha256 `fe8c1159875617ab9a4204896a64e2fa4367a31d353474c805c81beeb0168f64`) replaces `src/woff2_enc.cc`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/woff2-1.0.2/src/woff2_out.cc` (sha256 `b1d31d83acf89c62596cffb70c7e24d6becd738620ed930fdd93868588fa2f75`) replaces `src/woff2_out.cc`.
+
+`LICENSE` (sha256 `d42a3e363d99da22b860ab760faa37dfa9781d74c9f3ed634d05109081616513`):
+
+~~~~text
+Copyright (c) 2013-2017 by the WOFF2 Authors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+~~~~
+
 ## Embedded data and test fixtures
 
 A search of every file under `capsule/` for copyright and licence headers found no third-party
@@ -2065,11 +2233,12 @@ source file: capsule code is first-party. These capsules embed data derived from
 ### Character set tables
 
 - `capsule/arken_document_extraction_v1/src/code_pages.inc`, `capsule/arken_fmt_fb2_v1/src/tables.inc`,
-  `capsule/arken_fmt_msg_v1/src/code_pages.inc`, the code page tables of `arken_fmt_dbf_v1` and
+  `capsule/arken_fmt_msg_v1/src/code_pages.inc`, the code page tables of `arken_fmt_dbf_v1`, `arken_fmt_xls_v1` and
   `arken_fmt_tnef_v1`, and `capsule/arken_fmt_textenc_v1/src/tables.inc` and `names.inc`: byte-to-character
   mappings computed by running the codecs of CPython. No CPython source text is included.
-- HTML character names (`entities.inc` in `arken_fmt_eml_v1` and `arken_fmt_mobi_v1`, and a table in
-  `arken_fmt_fb2_v1`) are the names of the HTML 4.01 and HTML5 specifications.
+- HTML character names (`entities.inc` in `arken_fmt_eml_v1`, `arken_fmt_mobi_v1` and
+  `arken_fmt_tablemarkup_v1`, and a table in `arken_fmt_fb2_v1`) are the names of the HTML 4.01 and HTML5
+  specifications; the last capsule's list was generated from Python's `html.entities.html5`.
 - `capsule/arken_fmt_textenc_v1/src/models.inc`: letter-pair and character statistics computed from Django's
   translation catalogues (BSD-3-Clause), the Universal Declaration of Human Rights as published in
   wooorm/udhr (MIT) and stopwords-iso (MIT), as its notes state. Only numbers are stored.
