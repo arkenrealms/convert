@@ -3,6 +3,7 @@
 #include "svglayoutstate.h"
 #include "svgrenderstate.h"
 
+#include <cmath>
 #include <set>
 
 namespace lunasvg {
@@ -295,7 +296,15 @@ bool SVGPatternElement::applyPaint(SVGRenderState& state, float opacity) const
     auto xScale = currentTransform.xScale();
     auto yScale = currentTransform.yScale();
 
-    auto patternImage = Canvas::create(0, 0, patternRect.w * xScale, patternRect.h * yScale, state->budget());
+    // A tile holds whole pixels, so scale it slightly to keep the exact period.
+    if(patternRect.w > 0.f && patternRect.h > 0.f && xScale > 0.f && yScale > 0.f) {
+        xScale = std::max(1.f, std::ceil(patternRect.w * xScale - 1e-3f)) / patternRect.w;
+        yScale = std::max(1.f, std::ceil(patternRect.h * yScale - 1e-3f)) / patternRect.h;
+    } else {
+        return false;
+    }
+
+    auto patternImage = Canvas::create(0, 0, std::round(patternRect.w * xScale), std::round(patternRect.h * yScale), state->budget());
     auto patternImageTransform = Transform::scaled(xScale, yScale);
 
     const auto& viewBoxRect = attributes.viewBox();

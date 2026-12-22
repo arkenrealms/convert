@@ -127,7 +127,7 @@
     },
     {
       "path": "patches/generated/lunasvg-3.5.0/source/svgelement.cpp",
-      "sha256": "31fea57e61c414ad34b0215eb2c083dcfde98242b6b65d23bcb9b7584e7c91c1",
+      "sha256": "16c254258844dc44db9ab8077422cedd7733f1de69403f050edc6613bd1035e2",
       "replacementPath": "source/svgelement.cpp",
       "expectedSourceSha256": "dbe951b07c9ca86b6849331b8d69cf0f89b867051e3912596060deeb974c4652"
     },
@@ -138,8 +138,20 @@
       "expectedSourceSha256": "6c76a4de0c8fa4b053c59a0aa8b59d466fa14d1c1d490e9cf8a64756dbcef056"
     },
     {
+      "path": "patches/generated/lunasvg-3.5.0/source/svggeometryelement.cpp",
+      "sha256": "c717d7d20cac833a65bef55b4e0a2d4c69f68884475ee0ca4c9f8a91cf036a1e",
+      "replacementPath": "source/svggeometryelement.cpp",
+      "expectedSourceSha256": "693614be1049a221ffb2ad160b21abbde834bbcac917d7e7612ffb1db707d794"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/svglayoutstate.cpp",
+      "sha256": "934365e0983d192c8e1f327dfc22b2c2f4cdc796fdad52d29feb5a8dface2403",
+      "replacementPath": "source/svglayoutstate.cpp",
+      "expectedSourceSha256": "87b46b4016c44a90af390cc3e25fe9d828c1db1ab8a00412df0091ce2e85aa42"
+    },
+    {
       "path": "patches/generated/lunasvg-3.5.0/source/svgpaintelement.cpp",
-      "sha256": "e73bd4e9c1e151621c13d2dd952759d92b2c12fd6214c108da11a9d23c6f9da9",
+      "sha256": "bde1c0298b7cf3ac4fb6e2a6415b01f7935e47e00800c62862468e81e39706c3",
       "replacementPath": "source/svgpaintelement.cpp",
       "expectedSourceSha256": "e996aa4b92a78725602ac99edb310779028d6fdc69118fd78ec7975e919a1b20"
     },
@@ -148,6 +160,12 @@
       "sha256": "bf1e1d8bbba678338dcf6f1f99fd806c315824815fbc15a88f57392355446ed8",
       "replacementPath": "source/svgparser.cpp",
       "expectedSourceSha256": "b3ce5e32c01ec733279b1dc1c1677c5847da3554eb83dd1b9fcf8e7abb649f96"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/svgproperty.cpp",
+      "sha256": "95446c53c4b662f1ed06eaebd68542f0fe23ab6716514312f7620e6096765b09",
+      "replacementPath": "source/svgproperty.cpp",
+      "expectedSourceSha256": "bf782811caf2018c2b1e841915fc96ea33e8c6ab800f5bb12529816da94abca7"
     },
     {
       "path": "patches/generated/lunasvg-3.5.0/source/svgrenderstate.cpp",

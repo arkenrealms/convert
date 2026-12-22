@@ -27,6 +27,8 @@ std::string RewriteDeclarations(std::string_view css, Omissions&);
 std::string RewriteStyleSheet(std::string_view css, Omissions&);
 // Normalises one property value; false when the property must be dropped.
 bool RewriteValue(std::string_view name, std::string& value, Omissions&);
+// Counts a visible property the renderer lacks, unless its value has no effect.
+void CountUnsupported(std::string_view value, Omissions&);
 bool FindDeclaration(std::string_view css, std::string_view name, std::string& value);
 
 // ---- sanitize.cpp

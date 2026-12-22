@@ -893,6 +893,29 @@ Rect SVGImageElement::fillBoundingBox() const
         lengthContext.valueForLength(m_height)
     };
 
+    // A missing width or height is automatic: the size of the image, or its aspect ratio.
+    const auto automatic = [this](PropertyID id) {
+        const auto& value = getAttribute(id);
+        return value.empty() || value.compare("auto") == 0;
+    };
+
+    const bool autoWidth = automatic(PropertyID::Width);
+    const bool autoHeight = automatic(PropertyID::Height);
+    if((autoWidth || autoHeight) && !m_image.isNull() && m_image.width() > 0 && m_image.height() > 0) {
+        auto size = viewportRect;
+        const auto ratio = static_cast<float>(m_image.width()) / static_cast<float>(m_image.height());
+        if(autoWidth && autoHeight) {
+            size.w = static_cast<float>(m_image.width());
+            size.h = static_cast<float>(m_image.height());
+        } else if(autoWidth) {
+            size.w = size.h * ratio;
+        } else {
+            size.h = size.w / ratio;
+        }
+
+        return size;
+    }
+
     return viewportRect;
 }
 
