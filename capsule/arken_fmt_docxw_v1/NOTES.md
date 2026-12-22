@@ -42,7 +42,8 @@ most 1024 bytes each). Bad values are `invalid_options`.
 
 ## Losses, all counted in the report
 
-- `links_as_text`: a target that is not http, https or mailto, has no valid host or port, or is
+- `links_as_text`: a target that is not http, https or mailto, has no valid host (IPv6 literals
+  and the 63-character label limit included) or port, or is
   longer than 2083 bytes. The text stays. Word can refuse a whole file over one invalid target,
   so doubtful ones are not written.
 - `links_normalized`: spaces, quotes, stray `%`, a second `#` and similar are percent-encoded
@@ -84,6 +85,9 @@ cells and split tables), `output_limit`, `invalid_document` (unknown block kind)
   (501 docx, 84 pptx, 72 odt, 52 rtf, 10 epub, 6 odp) and refuse 23. All 725 were rewritten with an
   equal re-read model, and pass python-docx and the schemas (36,209 body blocks). LibreOffice
   opened every one of the 181 sampled.
+- Independent review: 999 further public files (Open-XML-SDK, docxtemplater, docx-templates,
+  unioffice-examples; 767 docx, 231 pptx, 1 odt) rewritten with an equal re-read model, also under the
+  sanitizers, and equal in python-docx. IPv6 link hosts agree with Python's `ipaddress` on 60,000 literals.
 - Root build with this capsule linked: `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass.
   `ConvertFormats.Catalogue` fails until `docs/FORMATS.md` is regenerated at integration.
 
