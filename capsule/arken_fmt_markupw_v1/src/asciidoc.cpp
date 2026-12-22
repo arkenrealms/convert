@@ -10,7 +10,11 @@ public:
         // A single leading level-1 heading is the document title; otherwise sections start at "==".
         std::uint64_t top = 0;
         bool seen = false;
+        Counts ignored;
         for (const auto& block : document.blocks) {
+            // Blocks without visible text are dropped, so they decide nothing here.
+            if (block.kind != Kind::thematic_break && block.kind != Kind::table && (block.kind == Kind::heading ? top < 2 : !seen)
+                && BuildInline(block.runs, ignored).empty()) continue;
             if (block.kind != Kind::heading) { seen = seen || block.kind != Kind::thematic_break; continue; }
             const bool one = block.level <= 1;
             if (one) ++top;
