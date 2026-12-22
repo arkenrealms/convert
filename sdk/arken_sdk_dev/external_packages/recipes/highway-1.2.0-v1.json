@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "highway-1.2.0-v1",
+  "packageId": "highway",
+  "upstreamVersion": "1.2.0",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "archive",
+    "urls": [
+      "https://github.com/google/highway/releases/download/1.2.0/highway-1.2.0.tar.gz"
+    ],
+    "sha256": "58e9d5d41d6573ad15245ad76aec53a69499ca7480c092d899c4424812ed906f",
+    "subdirectory": "highway-1.2.0",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+      },
+      {
+        "path": "LICENSE-BSD3",
+        "sha256": "d25e82e26acd42ca3ccc9993622631163425b869b9e16284226d534cff6470f2"
+      },
+      {
+        "path": "hwy/abort.cc",
+        "sha256": "32412a96faad735e180ac4a3afcfe52e7080bd04cf22b98d9bd4a09bc1e63b9d"
+      },
+      {
+        "path": "hwy/aligned_allocator.cc",
+        "sha256": "382116e27809e0004a50ae186ff60600318e418617fbab8efc0d78b12a31f30b"
+      },
+      {
+        "path": "hwy/per_target.cc",
+        "sha256": "8cbd5e4b725ea0e9afa2c7ccc307cf136ebd5adcd0545e7d54c054d1ffff7fa9"
+      },
+      {
+        "path": "hwy/print.cc",
+        "sha256": "7b903fce125f472c142fee0052f29e15824408e02016a8b961c9debdc602de62"
+      },
+      {
+        "path": "hwy/targets.cc",
+        "sha256": "bbd1402ec7f8a01be2b5965591de643c648b20d7c2a343d72a18997532ae9c63"
+      },
+      {
+        "path": "hwy/timer.cc",
+        "sha256": "b14c37fddadd718e60238560d57ea4c8fb11e7d529efbeaf749a0727e233bf4b"
+      }
+    ],
+    "maxArchiveBytes": 4194304,
+    "maxEntries": 1024,
+    "maxExtractedBytes": 33554432,
+    "allowSafeSymlinks": false
+  },
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "Apache-2.0 OR BSD-3-Clause",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+      },
+      {
+        "path": "LICENSE-BSD3",
+        "sha256": "d25e82e26acd42ca3ccc9993622631163425b869b9e16284226d534cff6470f2"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "hwy",
+      "target": "arken::external_hwy_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "."
+      ],
+      "sources": [
+        "hwy/abort.cc",
+        "hwy/aligned_allocator.cc",
+        "hwy/per_target.cc",
+        "hwy/print.cc",
+        "hwy/targets.cc",
+        "hwy/timer.cc"
+      ],
+      "compileFeatures": [
+        "cxx_std_17"
+      ],
+      "compileDefinitions": [
+        "HWY_COMPILE_ONLY_EMU128",
+        "HWY_STATIC_DEFINE"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ]
+    }
+  ],
+  "dependencies": []
+}
