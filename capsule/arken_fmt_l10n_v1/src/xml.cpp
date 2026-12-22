@@ -110,6 +110,11 @@ const std::string* XmlReader::attribute(std::string_view name, std::string_view 
         if (a.name == name && a.prefix == prefix) return &a.value;
     return nullptr;
 }
+const std::string* XmlReader::attributeIn(std::string_view name, std::string_view uri) const {
+    for (const auto& a : attributes_)
+        if (a.name == name && !a.prefix.empty() && a.prefix != "xmlns" && uris_[resolve(a.prefix)].starts_with(uri)) return &a.value;
+    return nullptr;
+}
 XmlReader::Event XmlReader::closeElement() {
     name_ = stack_.back().qualified;
     if (const auto colon = name_.find(':'); colon != std::string_view::npos) name_.remove_prefix(colon + 1);
