@@ -108,6 +108,7 @@ std::optional<Date> ParseLooseDate(std::string_view s) {
         };
         int value = 0;
         if (digits && Number(word, 4, 4, value)) {
+            if (value == 0) return std::nullopt;
             if (end->hasYear && !advance({})) return std::nullopt;
             end->year = value;
             end->hasYear = true;
@@ -160,7 +161,7 @@ std::optional<Date> ParseYear(std::string_view s) {
     int year = 0;
     std::size_t at = 0;
     while (at < s.size() && IsDigit(s[at])) ++at;
-    if (Number(s.substr(0, at), 4, 4, year)) {
+    if (Number(s.substr(0, at), 4, 4, year) && year) { // "0000" is EDTF for 1 BC
         auto rest = Trim(s.substr(at));
         if (!rest.empty()) { // a second year after a dash or a slash
             const auto digit = rest.find_first_of("0123456789");
@@ -168,7 +169,7 @@ std::optional<Date> ParseYear(std::string_view s) {
             const auto separator = Trim(rest.substr(0, digit));
             int second = 0;
             if (separator != "-" && separator != "--" && separator != "/" && separator != "\xe2\x80\x93") return ParseIsoDate(s);
-            if (!Number(rest.substr(digit), 4, 4, second)) return ParseIsoDate(s);
+            if (!Number(rest.substr(digit), 4, 4, second) || !second) return ParseIsoDate(s);
             date.parts = {DatePart{year, 0, 0, true}, DatePart{second, 0, 0, true}};
         } else date.parts = {DatePart{year, 0, 0, true}};
         date.circa = circa;

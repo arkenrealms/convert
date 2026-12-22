@@ -41,6 +41,7 @@ compound names that never take `.json` or `.xml` from the generic formats; selec
   it is `non-dropping-particle`.
 - Dates: `date` (EDTF subset: ranges, open ranges, `~ ? %`, seasons 21-24, negative years, time of day ignored) or
   `year` + `month` + `day` ("mar # "~7"", "May--June", "Spring", "c. 1999", "1999/2000").
+  A `year`, `month` or `day` that contradicts `date` stays in `custom`; the year `0000` is 1 BC, as in EDTF.
 - TeX: accents ``\` \' \^ \" \~ \= \. \u \v \H \c \d \b \k \r \t \h \textcommabelow \horn`` over any argument
   form (composition table `src/accents.inc`, from the Unicode decomposition mappings), the symbol table `symbols` in
   `src/latex.cpp` (letters, quotes, currency, punctuation, Greek, operators, arrows), `--`, `---`, quote ligatures, `~`,
@@ -79,7 +80,7 @@ expansion, 1,000 distinct fields per BibTeX entry, depth 64 for braces, JSON and
 
 ## Evidence
 
-- Tests: 64,115 checks: exact models for each format, every table character and U+00A1-U+024F, U+1E00-U+1EFF, Greek,
+- Tests: 64,128 checks: exact models for each format, every table character and U+00A1-U+024F, U+1E00-U+1EFF, Greek,
   Cyrillic and operators through the writer and back in four modes, every rejection, limits at the boundary, every
   truncation prefix and 3,000 seeded mutations per sample to all three writers (each output must be read
   again). Clean under AddressSanitizer and UBSan, corpus included.

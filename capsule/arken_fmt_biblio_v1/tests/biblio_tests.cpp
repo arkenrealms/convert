@@ -464,6 +464,37 @@ void Medline() {
     Check(biblio::ReadMedline(In("AB  - x\n")).failure->code == "not_medline", "record without identity accepted");
     Check(biblio::ReadMedline(In("PMID- \n\nVI  - 3\n")).failure->code == "invalid_record", "record without identity accepted");
 }
+// Defects found in review: text that breaks out of a record, and values that vanished without a trace.
+void Review() {
+    // A carriage return or a byte order mark before tag-like text must not end the RIS record.
+    const auto breaking = biblio::ReadCslJson(In(R"([{"id":"x","type":"book","title":"T\rER  - ","abstract":"a\rER  - \rTY  - BOOK\r\nTI  - no","note":"n\n\ufeffER  - \nq"}])"));
+    const auto kept = biblio::ReadRis(biblio::WriteRis(breaking.items).bytes);
+    Check(kept && kept.items.array.size() == 1 && Compact(kept.items).find(R"("abstract":"a\nER  -\nTY  - BOOK\nTI  - no")") != std::string::npos && Compact(kept.items).find(R"("id":"x")") != std::string::npos, "text broke out of the RIS record");
+    const auto untyped = biblio::ReadCslJson(In(R"([{"id":"x","type":"document","title":"T","custom":{"ris:TY":" "}}])"));
+    Check(Out(biblio::WriteRis(untyped.items).bytes).starts_with("TY  - GEN\r\n"), "a blank ris:TY removed the TY line");
+    const auto twice = biblio::ReadRis(In("TY  - JOUR\nTI  - x\nDO  - 10.1/a\nN1  - {:DOI: 10.1/b}\nER  - \n"));
+    Check(twice && biblio::WriteRis(twice.items) && Compact(twice.items).find(R"("DOI":"10.1/b","title":"x","custom":{"ris:DO":"10.1/a"})") != std::string::npos, "a DOI in a tag and in a note gave two members");
+    const auto day = biblio::ReadRis(In("TY  - JOUR\nPY  - 2014\nDA  - 2014/02/31/\nER  - \n"));
+    Check(day && Compact(day.items).find(R"("issued":{"date-parts":[[2014]]},"custom":{"ris:DA":"2014/02/31/"})") != std::string::npos, "an impossible RIS day was accepted");
+    // Fields that contradict the date stay in custom.
+    const auto apart = biblio::ReadBibtex(In("@article{a, title={X}, date={2010-03-05}, year={2011}, month=jul, day=4}\n@article{b, title={X}, date={2010-03-05}, year={2010}, month=mar, day=5}"));
+    Check(apart && Compact(apart.items).find(R"("custom":{"bibtex:day":"4","bibtex:month":"jul","bibtex:year":"2011"}},{"id":"b")") != std::string::npos && Compact(apart.items).ends_with(R"("issued":{"date-parts":[[2010,3,5]]}}])"),
+        "year, month and day beside a date: " + Compact(apart.items));
+    for (const char* year : {"-44", "-1", "44", "12345"}) {
+        const auto old = biblio::ReadCslJson(In(std::string(R"([{"id":"o","type":"book","title":"T","issued":{"date-parts":[[)") + year + "]]}}]"));
+        const auto back = biblio::ReadBibtex(biblio::WriteBibtex(old.items).bytes);
+        Check(back && Json(back.items) == Json(old.items), std::string("year ") + year + " through BibTeX");
+    }
+    const auto zero = biblio::ReadBibtex(In("@book{z, title={T}, year={0000}}"));
+    Check(zero && zero.items.array[0].object.back().value.object[0].value.array[0].array[0].integer == -1, "year 0000 read as a year 0 that CSL does not have");
+    // EndNote: markup inside a style run, and a year that is not one beside a full date.
+    const auto endnote = biblio::ReadEndnoteXml(In("<xml><records><record>stray<rec-number>1</rec-number><ref-type name=\"Book\">6</ref-type><titles><title><style>A<sup>2</sup> B</style></title></titles>"
+        "<dates><year>in press</year><pub-dates><date>2010 Jan</date></pub-dates></dates></record></records></xml>"));
+    Check(endnote && Compact(endnote.items).find(R"("custom":{"endnote:dates/year":"in press","endnote:ref-type":"book","endnote:titles/title/sup":"2"})") != std::string::npos, "EndNote text lost: " + Compact(endnote.items));
+    Check(std::any_of(endnote.report.begin(), endnote.report.end(), [](const auto& e) { return e.first == "text_outside_fields_dropped"; }), "dropped EndNote text not reported");
+    const auto owned = biblio::ReadMedline(In("OWN - NLM\nPMID- 1\nTI  - x\nPMID- 2\nTI  - y\n"));
+    Check(owned && owned.items.array.size() == 2 && biblio::ReadMedline(In("OWN - NLM\n")).failure->code == "invalid_record", "OWN before PMID");
+}
 // Truncation at every prefix and seeded mutations: a typed failure or a model that writes and reads again.
 void Sweeps() {
     registry::Registry formats;
@@ -573,6 +604,7 @@ int main(int argc, char** argv) {
         CslJson();
         Endnote();
         Medline();
+        Review();
         Registry();
         Sweeps();
     } catch (const std::exception& error) {

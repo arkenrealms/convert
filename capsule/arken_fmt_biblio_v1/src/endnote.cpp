@@ -73,8 +73,10 @@ public:
                     onRecord(record);
                     record = {};
                 } else if (closed->name == "style") { // style runs are flattened
-                    nodes.back()->text += closed->text;
+                    Node style = std::move(*closed);
                     nodes.back()->children.pop_back();
+                    nodes.back()->text += style.text;
+                    for (auto& inner : style.children) nodes.back()->children.push_back(std::move(inner)); // unexpected markup is kept as a field
                     ++styles_;
                 }
                 continue;
@@ -273,6 +275,7 @@ Value EndnoteItem(Context& context, const Node& record) {
         }
     Tags tags;
     Flatten(context, record, "", tags);
+    if (!Clean(record.text).empty()) context.tally.add("text_outside_fields_dropped");
     Custom custom;
     auto type = std::string(EndnoteType(typeName, typeNumber));
     tags.erase("ref-type");
@@ -309,6 +312,7 @@ Value EndnoteItem(Context& context, const Node& record) {
         const bool merges = detail && ((!detail->parts.front().hasYear && date && date->parts.size() == 1 && !date->parts[0].month)
             || (detail->parts.front().hasYear && (!date || date->parts[0].year == detail->parts[0].year)));
         if (merges) {
+            if (!date && !year.empty()) custom.add(context, "endnote:dates/year", year); // "in press" beside a full date
             for (auto& part : detail->parts)
                 if (!part.hasYear) {
                     part.year = date->parts[0].year;

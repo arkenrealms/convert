@@ -581,9 +581,7 @@ private:
             if (date) {
                 if (date->parts.size() == 1 && !date->parts[0].month && date->parts[0].year > 0 && has("month")) month(*date);
                 if (!date->empty()) Put(context_, item, "issued", DateValue(context_, *date));
-                (void)take("year");
-                if (!date->parts.empty() && date->parts[0].month) (void)take("month"); // another month stays in custom
-                if (!date->parts.empty() && date->parts[0].day) (void)take("day");
+                repeated(*date);
                 return;
             }
         }
@@ -601,6 +599,29 @@ private:
             context_.tally.add("unparsed_dates");
         } else if (date->parts.size() == 1 && !date->parts[0].month && has("month")) month(*date);
         Put(context_, item, "issued", DateValue(context_, *date));
+    }
+    // year, month and day beside a date: dropped when they repeat it, otherwise they stay in custom.
+    void repeated(const Date& date) {
+        const auto plain = [&](std::string_view name) { return DecodeTex(context_, *fields_.find(name)->second); };
+        const auto number = [](const std::string& text) { return !text.empty() && text.size() <= 2 && std::all_of(text.begin(), text.end(), IsDigit) ? std::stoi(text) : 0; };
+        const auto within = [&](auto test) { return std::any_of(date.parts.begin(), date.parts.end(), test); };
+        if (has("year")) {
+            const auto text = plain("year");
+            const auto year = ParseYear(text);
+            if (text.empty() || text == date.literal || (year && within([&](const DatePart& part) { return part.year == year->parts[0].year; }))) (void)take("year");
+        }
+        if (has("month")) {
+            const auto text = plain("month");
+            int month = number(text);
+            if (!month)
+                if (const auto loose = ParseLooseDate(text)) month = loose->parts[0].month;
+            if (text.empty() || (month && within([&](const DatePart& part) { return part.month == month; }))) (void)take("month");
+        }
+        if (has("day")) {
+            const auto text = plain("day");
+            const int day = number(text);
+            if (text.empty() || (day && within([&](const DatePart& part) { return part.day == day; }))) (void)take("day");
+        }
     }
     void month(Date& date) {
         const auto plain = DecodeTex(context_, *fields_.find("month")->second);

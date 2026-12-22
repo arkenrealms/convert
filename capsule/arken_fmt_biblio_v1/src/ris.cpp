@@ -64,6 +64,7 @@ std::optional<Date> RisDate(std::string_view s) { // YYYY/MM/DD/other, every par
         part.month = name->parts[0].month;
     }
     if (!number(fields[2], part.day) || part.month > 24 || part.day > 31 || (part.month > 12 && part.month < 21)) return std::nullopt;
+    if (part.day && part.month >= 1 && part.month <= 12 && !ValidDay(part.month, part.day)) return std::nullopt; // 31 February stays text
     if (!part.month || part.month > 12) part.day = 0;
     if (!fields[3].empty()) {
         const auto other = ParseLooseDate(fields[3]);
@@ -205,7 +206,7 @@ Value RisItem(Context& context, Tags& tags) {
     if (type.empty()) type = "document";
     context.text(type.size());
     item.object[1].value.text = type;
-    if (RisType(type) != ty) custom.add(context, "ris:TY", ty);
+    if (RisType(type) != ty && !ty.empty()) custom.add(context, "ris:TY", ty);
     People(context, item, tags, "author", {"AU", "A1"});
     People(context, item, tags, "editor", {"A2", "ED"});
     People(context, item, tags, "collection-editor", {"A3"});
@@ -238,7 +239,10 @@ Value RisItem(Context& context, Tags& tags) {
     PutTag(context, item, tags, "section", {"SE"});
     PutTag(context, item, tags, "publisher", {"PB"});
     PutTag(context, item, tags, "publisher-place", {"CY", "PP"});
-    if (auto doi = PlainDoi(TakeTag(tags, "DO")); !doi.empty()) PutText(context, item, "DOI", std::move(doi));
+    if (Find(item, "DOI")) { // set by an extension note: another DO stays in custom
+        if (const auto it = tags.find("DO"); it != tags.end())
+            for (auto& value : it->second) value = PlainDoi(value);
+    } else if (auto doi = PlainDoi(TakeTag(tags, "DO")); !doi.empty()) PutText(context, item, "DOI", std::move(doi));
     PutTag(context, item, tags, "URL", {"UR"});
     if (const auto it = tags.find("SN"); it != tags.end()) {
         std::vector<std::string> kept;
@@ -354,7 +358,7 @@ public:
         const auto* custom = Find(item_, "custom");
         auto ty = RisType(type);
         if (custom && custom->kind == Kind::object)
-            if (const auto own = TextOf(*custom, "ris:TY"); !own.empty() && (CslType(own) == type || (CslType(own).empty() && type == "document" && own.size() <= 40))) ty = own;
+            if (const auto own = Trim(TextOf(*custom, "ris:TY")); !own.empty() && (CslType(own) == type || (CslType(own).empty() && type == "document" && own.size() <= 40))) ty = own;
         line("TY", ty);
         if (CslType(ty) != type && !(CslType(ty).empty() && type == "document")) extension("type", type);
         names("author", "AU");
@@ -410,6 +414,13 @@ private:
         context_.tally.name("dropped_field", name);
     }
     void line(std::string_view tag, std::string_view value) {
+        std::string joined; // a lone carriage return also ends a line for readers
+        if (value.find('\r') != std::string_view::npos) {
+            for (std::size_t i = 0; i < value.size(); ++i)
+                if (value[i] != '\r') joined += value[i];
+                else if (i + 1 >= value.size() || value[i + 1] != '\n') joined += '\n';
+            value = joined;
+        }
         value = Trim(value);
         if (value.empty()) return;
         out_.append(tag).append("  - ");
@@ -428,8 +439,9 @@ private:
                 if (lines) out_ += blank ? "\r\n\r\n" : "\r\n";
                 else out_ += ' ';
                 std::string tagged;
-                std::string_view rest;
-                if (lines && TagLine(one, tagged, rest)) out_ += ' '; // a leading space is not a tag line
+                std::string_view rest, head = one;
+                while (head.starts_with("\xef\xbb\xbf")) head.remove_prefix(3); // the reader skips these marks before a tag
+                if (lines && TagLine(head, tagged, rest)) out_ += ' '; // a leading space is not a tag line
             }
             out_ += one;
             first = false;
