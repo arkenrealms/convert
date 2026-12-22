@@ -23,6 +23,7 @@ under "Registers". Licences are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTIC
 | `arken_fmt_alac_v1` | `alac` | *`m4a`*, *`mp4`*, *`mov`*, `alac` (audio) | `alac` (audio) | – | `alac-c38887c-v1` | [NOTES](../capsule/arken_fmt_alac_v1/NOTES.md) |
 | `arken_fmt_amr_v1` | `amr`, `awb` | `amr`, `awb` (audio) | `amr` (audio) | – | `opencore-amr-0.1.6-v1` | [NOTES](../capsule/arken_fmt_amr_v1/NOTES.md) |
 | `arken_fmt_au_v1` | `au` | `au` (audio) | `au` (audio) | – | – | [NOTES](../capsule/arken_fmt_au_v1/NOTES.md) |
+| `arken_fmt_audioauto_v1` | – | – | *`opus`*, *`mp3`*, *`vorbis`*, *`amr`* (audio) | – | – | [NOTES](../capsule/arken_fmt_audioauto_v1/NOTES.md) |
 | `arken_fmt_audiofx_v1` | – | – | – | audio filter | – | [NOTES](../capsule/arken_fmt_audiofx_v1/NOTES.md) |
 | `arken_fmt_avcontainers_v1` | `avi`, `flv`, `mpegts`, `mpegps` | `avi`, `flv`, `mpegts`, `mpegps` (audio) | – | – | `minimp3-ea99364-v1` | [NOTES](../capsule/arken_fmt_avcontainers_v1/NOTES.md) |
 | `arken_fmt_avro_v1` | `avro` | `avro` (data); `avro` (table) | – | – | `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_avro_v1/NOTES.md) |
@@ -32,6 +33,7 @@ under "Registers". Licences are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTIC
 | `arken_fmt_brotli_v1` | `brotli` | `brotli` (archive) | `brotli` (archive) | – | `brotli-1.1.0-v1` | [NOTES](../capsule/arken_fmt_brotli_v1/NOTES.md) |
 | `arken_fmt_bzip2_v1` | `bzip2` | `bzip2` (archive) | `bzip2` (archive) | – | `bzip2-1.0.8-v1` | [NOTES](../capsule/arken_fmt_bzip2_v1/NOTES.md) |
 | `arken_fmt_cfb_v1` | `cfb` | `cfb` (archive) | – | – | – | [NOTES](../capsule/arken_fmt_cfb_v1/NOTES.md) |
+| `arken_fmt_comic_v1` | `cbz`, `cbt` | – | `cbz` (archive) | `cbz` → `pdf`, `cbt` → `pdf` | `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_comic_v1/NOTES.md) |
 | `arken_fmt_dae_v1` | `dae` | `dae` (mesh) | – | – | – | [NOTES](../capsule/arken_fmt_dae_v1/NOTES.md) |
 | `arken_fmt_databridge_v1` | – | – | – | table → data model, data → table model, table → document model, document → table model, data → document model | – | [NOTES](../capsule/arken_fmt_databridge_v1/NOTES.md) |
 | `arken_fmt_dbf_v1` | `dbf` | `dbf` (table) | `dbf` (table) | – | – | [NOTES](../capsule/arken_fmt_dbf_v1/NOTES.md) |
@@ -56,16 +58,22 @@ under "Registers". Licences are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTIC
 | `arken_fmt_legacyimg_v1` | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` (image) | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` (image) | – | – | [NOTES](../capsule/arken_fmt_legacyimg_v1/NOTES.md) |
 | `arken_fmt_libarchive_v1` | `rar`, `cab`, `lha`, `cpio`, `ar`, `iso` | `rar`, `cab`, `lha`, `cpio`, `ar`, `iso` (archive) | – | – | `libarchive-3.8.8-v1` | [NOTES](../capsule/arken_fmt_libarchive_v1/NOTES.md) |
 | `arken_fmt_lz4_v1` | `lz4` | `lz4` (archive) | `lz4` (archive) | – | `lz4-1.10.0-v1` | [NOTES](../capsule/arken_fmt_lz4_v1/NOTES.md) |
+| `arken_fmt_markupr_v1` | – | *`rst`*, *`org`*, *`mediawiki`*, *`asciidoc`*, *`textile`* (document) | – | – | – | [NOTES](../capsule/arken_fmt_markupr_v1/NOTES.md) |
 | `arken_fmt_markupw_v1` | `rst`, `asciidoc`, `org`, `mediawiki`, `textile`, `dokuwiki`, `jira`, `bbcode` | – | `rst`, `asciidoc`, `org`, `mediawiki`, `textile`, `dokuwiki`, `jira`, `bbcode` (document) | – | – | [NOTES](../capsule/arken_fmt_markupw_v1/NOTES.md) |
+| `arken_fmt_matroska_v1` | `mkv`, `webm`, `mka` | `mkv`, `webm`, `mka` (audio) | – | – | `opus-1.5.2-v1`, `libogg-1.3.6-v1`, `libvorbis-1.3.7-v1`, `flac-1.5.0-v1`, `minimp3-ea99364-v1`, `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_matroska_v1/NOTES.md) |
 | `arken_fmt_mesh_v1` | `stl`, `obj`, `ply`, `off` | `stl`, `obj`, `ply`, `off` (mesh) | `stl`, `obj`, `ply`, `off` (mesh) | – | – | [NOTES](../capsule/arken_fmt_mesh_v1/NOTES.md) |
 | `arken_fmt_mobi_v1` | `mobi`, `azw3` | `mobi`, `azw3` (document) | – | – | – | [NOTES](../capsule/arken_fmt_mobi_v1/NOTES.md) |
 | `arken_fmt_mp4_v1` | `m4a`, `mp4`, `mov`, `threegp` | `m4a`, `mp4`, `mov`, `threegp` (audio) | – | – | – | [NOTES](../capsule/arken_fmt_mp4_v1/NOTES.md) |
 | `arken_fmt_mpa_v1` | `mp2`, `mp1` | `mp2`, `mp1` (audio) | – | – | `minimp3-ea99364-v1` | [NOTES](../capsule/arken_fmt_mpa_v1/NOTES.md) |
 | `arken_fmt_msg_v1` | `msg` | `msg` (document); `msg` (archive) | – | – | – | [NOTES](../capsule/arken_fmt_msg_v1/NOTES.md) |
+| `arken_fmt_odfw_v1` | – | – | *`odt`* (document); *`ods`* (table) | – | `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_odfw_v1/NOTES.md) |
 | `arken_fmt_officealias_v1` | `docm`, `dotx`, `dotm`, `xlsm`, `xltx`, `xltm`, `pptm`, `ppsx`, `ppsm`, `potx`, `potm`, `ott`, `ots`, `otp`, `fodt`, `fods`, `fodp` | `docm`, `dotx`, `dotm`, `pptm`, `ppsx`, `ppsm`, `potx`, `potm`, `ott`, `otp`, `fodt`, `fodp` (document); `xlsm`, `xltx`, `xltm`, `ots`, `fods` (table) | – | – | `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_officealias_v1/NOTES.md) |
 | `arken_fmt_ora_v1` | `ora`, `kra` | `ora`, `kra` (image) | – | – | `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_ora_v1/NOTES.md) |
 | `arken_fmt_parquet_v1` | `parquet` | `parquet` (table) | – | – | `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_parquet_v1/NOTES.md) |
 | `arken_fmt_pcm_v1` | `w64`, `rf64`, `caf`, `raw` | *`wav`*, *`aiff`*, `w64`, `rf64`, `caf`, `raw` (audio) | `w64`, `rf64`, `caf`, `raw` (audio) | – | – | [NOTES](../capsule/arken_fmt_pcm_v1/NOTES.md) |
+| `arken_fmt_pdf_v1` | `pdf` | `pdf` (document) | – | – | `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_pdf_v1/NOTES.md) |
+| `arken_fmt_pdfw_v1` | – | – | *`pdf`* (image); *`pdf`* (document) | – | `stb-image-2.30-v1`, `dejavu-fonts-2.37-v1` | [NOTES](../capsule/arken_fmt_pdfw_v1/NOTES.md) |
+| `arken_fmt_pdfx_v1` | – | – | – | `pdf` → `pdf` | – | [NOTES](../capsule/arken_fmt_pdfx_v1/NOTES.md) |
 | `arken_fmt_playlist_v1` | `m3u`, `pls`, `xspf`, `wpl`, `asx`, `cue` | `m3u`, `pls`, `xspf`, `wpl`, `asx`, `cue` (table) | `m3u`, `pls`, `xspf`, `wpl`, `asx`, `cue` (table) | – | – | [NOTES](../capsule/arken_fmt_playlist_v1/NOTES.md) |
 | `arken_fmt_plist_v1` | `plist` | `plist` (data) | `plist` (data) | – | – | [NOTES](../capsule/arken_fmt_plist_v1/NOTES.md) |
 | `arken_fmt_pnm_v1` | `pbm`, `pgm`, `ppm`, `pnm`, `pam`, `pfm` | `pbm`, `pgm`, `ppm`, `pnm`, `pam`, `pfm` (image) | `pbm`, `pgm`, `ppm`, `pnm`, `pam`, `pfm` (image) | – | – | [NOTES](../capsule/arken_fmt_pnm_v1/NOTES.md) |
