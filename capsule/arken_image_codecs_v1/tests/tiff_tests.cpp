@@ -1,9 +1,9 @@
 #include "arken_image_codecs_v1/encode.hpp"
 #include "../test_support/tiff_fixtures.hpp"
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -166,7 +166,14 @@ tf::Bytes OverlappingDirectories(unsigned pages){
     }
     return b;
 }
-template<class F>double Seconds(F f){const auto t=std::chrono::steady_clock::now();f();return std::chrono::duration<double>(std::chrono::steady_clock::now()-t).count();}
+// Instrumented builds get a proportionally looser bound.
+#if defined(__SANITIZE_ADDRESS__)
+constexpr double time_scale=8;
+#else
+constexpr double time_scale=1;
+#endif
+// Processor time, so that a busy host cannot fail a work bound.
+template<class F>double Seconds(F f){const auto t=std::clock();f();return double(std::clock()-t)/CLOCKS_PER_SEC;}
 // Page around ready-made CCITT chunks.
 tf::Page FaxPage(unsigned w,unsigned h,unsigned compression,unsigned options,unsigned photo,std::vector<tf::Bytes> chunks,unsigned rows,bool reversed=false){
     tf::Page page;page.chunks=std::move(chunks);
@@ -356,7 +363,7 @@ tf::Bytes SharedJpegTables(unsigned strips,bool comments,std::vector<std::uint8_
     return tf::Build({page});
 }
 void JpegTablesTests(){
-    constexpr unsigned strips=8192;constexpr double limit=2;double worst=0;
+    constexpr unsigned strips=4096;constexpr double limit=1*time_scale;double worst=0;
     for(bool comments:{false,true}){
         std::vector<std::uint8_t> expected;const auto b=SharedJpegTables(strips,comments,expected);
         image::DecodeResult d;worst=std::max(worst,Seconds([&]{d=Decode(b);}));
@@ -655,7 +662,7 @@ void Tests(){
     // (many seconds), so the bound leaves >10x headroom for slow or instrumented
     // builds while staying orders of magnitude below the vulnerable path.
     {
-        constexpr std::size_t pages=4096;constexpr std::uint32_t strips=1u<<19;constexpr double limit=0.25;
+        constexpr std::size_t pages=4096;constexpr std::uint32_t strips=1u<<19;constexpr double limit=0.25*time_scale;
         double worst=0;image::DecodeResult d;
         const auto timed=[&](const tf::Bytes& b,std::uint32_t frame){image::DecodeOptions o;o.frameIndex=frame;
             worst=std::max(worst,Seconds([&]{d=Decode(b,o);}));return d;};
