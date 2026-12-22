@@ -92,6 +92,7 @@ under "Registers". Licences are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTIC
 | `arken_fmt_stats_v1` | `sav`, `por`, `dta`, `sas7bdat`, `xpt` | `sav`, `por`, `dta`, `sas7bdat`, `xpt` (table) | – | – | `readstat-1.1.9-v1` | [NOTES](../capsule/arken_fmt_stats_v1/NOTES.md) |
 | `arken_fmt_subtitle_v1` | `ass`, `sbv`, `ttml`, `lrc`, `microdvd` | *`srt`*, *`vtt`*, `ass`, `sbv`, `ttml`, `lrc`, `microdvd` (subtitle) | *`srt`*, *`vtt`*, `ass`, `sbv`, `ttml`, `lrc`, `microdvd` (subtitle) | subtitle filter | – | [NOTES](../capsule/arken_fmt_subtitle_v1/NOTES.md) |
 | `arken_fmt_subtitle2_v1` | `scc`, `sami`, `ytjson`, `ytxml`, `subviewer`, `ebustl` | `scc`, `sami`, `ytjson`, `ytxml`, `subviewer`, `ebustl` (subtitle) | `scc`, `sami`, `ytjson`, `subviewer` (subtitle) | – | – | [NOTES](../capsule/arken_fmt_subtitle2_v1/NOTES.md) |
+| `arken_fmt_svg_v1` | `svg`, `svgz` | `svg`, `svgz` (image) | – | – | `lunasvg-3.5.0-v1`, `plutovg-1.3.3-v1`, `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_svg_v1/NOTES.md) |
 | `arken_fmt_tablemarkup_v1` | – | *`html`*, *`markdown`* (table) | *`html`*, *`markdown`* (table) | – | – | [NOTES](../capsule/arken_fmt_tablemarkup_v1/NOTES.md) |
 | `arken_fmt_tar_v1` | `tar` | `tar` (archive) | `tar` (archive) | – | – | [NOTES](../capsule/arken_fmt_tar_v1/NOTES.md) |
 | `arken_fmt_textenc_v1` | – | – | – | `txt` → `txt` | – | [NOTES](../capsule/arken_fmt_textenc_v1/NOTES.md) |
