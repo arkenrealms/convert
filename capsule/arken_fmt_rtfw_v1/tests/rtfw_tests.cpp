@@ -259,6 +259,10 @@ void Exact() {
     Check(RoundTrip(d, "all scalars").report.controlCharactersDropped == 28, "control characters counted");
     d.blocks = {B(Kind::paragraph, {R("a\r\nb\rc\r"), R("\nd", true)})};
     Check(Text(RoundTrip(d, "line ends").bytes).find("a\\line b\\line c\\line {\\b d}") != std::string::npos, "line ends");
+    // A CR LF pair split at a link boundary is still one line break.
+    d.blocks = {B(Kind::paragraph, {R("a\r"), R("\nb", false, false, "https://e.com/"), R("c\r", false, false, "https://e.com/"), R("\nd", false, false, "https://f.com/")})};
+    const auto split = Text(RoundTrip(d, "line end before a link").bytes);
+    Check(split.find("a\\line {\\field{\\*\\fldinst{HYPERLINK \"https://e.com/\"}}{\\fldrslt{\\cs16\\ul\\cf2 bc\\line }}}") != std::string::npos, "split line end");
 }
 
 void Structure() {
@@ -308,6 +312,12 @@ void Structure() {
     d.blocks.push_back(T({{{}}, {{R(" ")}, {}}}));
     const auto odd = RoundTrip(d, "degenerate").report;
     Check(odd.emptyBlocksDropped == 7 && odd.emptyRowsDropped == 3 && odd.headingLevelsClamped == 2 && odd.listLevelsClamped == 1 && odd.linksDropped == 1, "degenerate report");
+    // Text made only of dropped control characters is no text: never an empty success or an invisible link.
+    d.blocks = {B(Kind::paragraph, {R("\x01\x02")}), B(Kind::heading, {R("\x0b")}, 1), B(Kind::code_block, {R("\x1b\n")})};
+    Check(rtfw::Encode(d).error == rtfw::Error::empty_document, "control characters accepted as text");
+    d.blocks.push_back(B(Kind::paragraph, {R("x"), R("\x01", false, false, "https://e.com/")}));
+    const auto controls = RoundTrip(d, "control-only blocks").report;
+    Check(controls.emptyBlocksDropped == 3 && controls.controlCharactersDropped == 5 && controls.links == 0 && controls.linksDropped == 1, "control-only report");
 }
 
 // ---- Random documents ----

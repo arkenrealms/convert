@@ -38,12 +38,12 @@ numbers continue, while `\pntext` stays right). `lossy_output` is `true` when co
 
 ## Rejections
 
-`invalid_text` (not UTF-8), `empty_document` (nothing to write), `item_limit` (blocks + rows + cells),
+`invalid_text` (not UTF-8), `empty_document` (nothing to write; dropped control characters are not text), `item_limit` (blocks + rows + cells),
 `output_limit` (checked before every append), `invalid_document`, `invalid_options`, `allocation_failed`. No recursion.
 
 ## Verification
 
-- `rtfw_tests`: 335779 checks. Every output is re-read with `ExtractRtf` and compared with the model, over
+- `rtfw_tests`: 335792 checks. Every output is re-read with `ExtractRtf` and compared with the model, over
   3000 seeded random documents; every scalar below U+3000 and a stride above; list numbers recomputed from the list
   tables by the restart rule; output limits over a sweep and at the boundary; output truncations; every truncation
   and 20000 mutations of the sample through the registry; caps on lists, links and link length.
@@ -58,6 +58,8 @@ numbers continue, while `\pntext` stays right). `lossy_output` is `true` when co
 - LibreOffice, RTF to DOCX, re-read with the built-in DOCX reader and compared as Markdown (headings, bold, italic,
   list kinds, levels and numbers, tables, links): 765 identical. The other 20 differ only in LibreOffice's own
   rewriting of URLs (`http://a.b` to `http://a.b/`, `#fragment` split off) and in soft hyphens. PDF rendering of the demo inspected.
+- Independent review: 132 other DOCX files (mammoth.js, Open-XML-SDK tests) and pandoc-made DOCX, ODT and EPUB: striprtf
+  returns the same text for all; LibreOffice RTF to DOCX gives the same Markdown on 41, except the EPUB's quote and code styles.
 - unrtf 0.21.10 reads the demo (text, tables, list markers).
 - The corpus and random tests can be repeated with `--corpus`, `--markdown` and `--demo` (see the test source).
 

@@ -73,8 +73,13 @@ std::string LinkInstruction(std::string_view url) {
     if (out.size() > maximumLinkInstructionBytes) return {};
     return out;
 }
-bool HasBytes(const Runs& runs) {
-    return std::any_of(runs.begin(), runs.end(), [](const Run& run) { return !run.text.empty(); });
+// Whether anything of the text is written: other C0 controls are dropped.
+bool Writable(std::string_view text) {
+    return std::any_of(text.begin(), text.end(), [](char c) {
+        return static_cast<std::uint8_t>(c) >= 0x20 || c == '\t' || c == '\n' || c == '\r'; });
+}
+bool HasText(const Runs& runs) {
+    return std::any_of(runs.begin(), runs.end(), [](const Run& run) { return Writable(run.text); });
 }
 
 // ---- List planning ----
@@ -372,11 +377,13 @@ private:
             const auto& link = runs[i].link;
             auto j = i;
             bool text = false;
-            for (; j < runs.size() && runs[j].link == link; ++j) text = text || !runs[j].text.empty();
+            for (; j < runs.size() && runs[j].link == link; ++j) text = text || Writable(runs[j].text);
             const auto instruction = link.empty() || !text || report_.links >= maximumLinkFields ? std::string() : LinkInstruction(link);
             if (!instruction.empty()) {
                 ++report_.links;
+                const bool pending = carriageReturn_; // A CR LF pair may span the start of the field.
                 Put("{\\field{\\*\\fldinst{"); Text(instruction); Put("}}{\\fldrslt{"); Put(linkCharacter); Put(" ");
+                carriageReturn_ = pending;
             } else if (!link.empty()) {
                 ++report_.linksDropped;
             }
@@ -424,8 +431,8 @@ private:
             }
             case BlockKind::paragraph: case BlockKind::heading: case BlockKind::block_quote: break;
         }
-        if (!HasBytes(block.runs)) {
-            ++report_.emptyBlocksDropped;
+        if (!HasText(block.runs)) {
+            DropEmpty(block.runs);
             for (const auto& run : block.runs)
                 if (!run.link.empty()) ++report_.linksDropped;
             return;
@@ -442,6 +449,12 @@ private:
         Inline(block.runs);
         Put("\\par\n");
     }
+    void DropEmpty(const Runs& runs) {
+        ++report_.emptyBlocksDropped;
+        for (const auto& run : runs)
+            for (const char c : run.text)
+                if (!Writable({&c, 1})) ++report_.controlCharactersDropped;
+    }
     void Code(const Block& block) {
         // The line breaks that end the block are not content (as in the other serializers).
         auto runs = block.runs.size();
@@ -455,7 +468,12 @@ private:
         if (!block.language.empty()) ++report_.codeLanguagesDropped;
         for (const auto& run : block.runs)
             if (run.bold || run.italic || !run.link.empty()) ++report_.codeRunsUnformatted;
-        if (!runs) { ++report_.emptyBlocksDropped; return; }
+        bool visible = false;
+        for (std::size_t i = 0; i < runs && !visible; ++i) {
+            const std::string_view text = block.runs[i].text;
+            visible = Writable(i + 1 == runs ? text.substr(0, lastLength) : text);
+        }
+        if (!visible) { DropEmpty(block.runs); return; }
         Paragraph(codeStyle, codeParagraph, codeCharacter);
         carriageReturn_ = false;
         for (std::size_t i = 0; i < runs; ++i) {
