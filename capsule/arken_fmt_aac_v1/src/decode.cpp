@@ -41,6 +41,7 @@ std::string ObjectName(std::uint32_t type) {
     case 22: return "ER BSAC";
     case 32: case 33: case 34: return "MPEG audio in MP4";
     case 36: return "MPEG-4 ALS";
+    case 42: return "xHE-AAC (USAC)";
     default: return "Audio object type " + std::to_string(type);
     }
 }
@@ -185,7 +186,6 @@ public:
         case 17: name = "ER AAC-LC"; break;
         case 23: name = "AAC-LD"; break;
         case 39: name = "AAC-ELD"; break;
-        case 42: name = "xHE-AAC"; break;
         default: name = (flags_ & AC_PS_PRESENT) ? "HE-AAC v2" : (flags_ & AC_SBR_PRESENT) ? "HE-AAC" : "AAC-LC"; break;
         }
     }
@@ -548,7 +548,7 @@ void DecodeMp4Checked(Bytes source, const DecodeOptions& options, const Limits& 
     if (entry->codecConfig.size() > 4096) Reject(Error::invalid_configuration);
     const auto config = ParseConfig(entry->codecConfig);
     if (!config.valid) Reject(Error::invalid_configuration);
-    const auto admitted = [](std::uint32_t object) { return object == 2 || object == 17 || object == 23 || object == 39 || object == 42; };
+    const auto admitted = [](std::uint32_t object) { return object == 2 || object == 17 || object == 23 || object == 39; };
     const bool relabel = config.objectType == config.core && (config.core == 1 || config.core == 3 || config.core == 4);
     if (!admitted(config.core) && !relabel) Reject(Error::unsupported_profile, ObjectName(config.core) + " is not supported.");
 
@@ -558,7 +558,7 @@ void DecodeMp4Checked(Bytes source, const DecodeOptions& options, const Limits& 
         decoder.relabelled(config.core);
         specific[0] = (specific[0] & std::byte{0x07}) | std::byte{2 << 3};
     }
-    if (config.channelConfig == 0 && config.core != 42) decoder.customLayout();
+    if (config.channelConfig == 0) decoder.customLayout();
     decoder.configure(specific);
     for (const auto& run : track->runs)
         for (std::uint32_t i = 0; i < run.count; ++i) {
