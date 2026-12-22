@@ -66,8 +66,40 @@ void Unpredict(std::vector<std::uint8_t>& coded, std::vector<std::uint8_t>& raw)
     for (std::size_t i = 0; i < coded.size(); ++i) raw[i] = coded[(i & 1) ? half + i / 2 : i / 2];
 }
 
-// PIZ entropy stage. tinyexr unpacks the canonical code table; the bit stream is decoded here
-// because tinyexr's decoder ignores its own failures and searches long codes linearly.
+struct Code { std::uint32_t symbol = 0, length = 0; };
+// The packed code lengths of the symbols first..last: 6 bits each, 59 to 62 for a run of 2 to 5
+// unused symbols, 63 and 8 more bits for 6 to 261. Only used symbols are kept, so the work
+// follows the bytes stored and not the 65537 possible symbols (files can hold many tiny tiles).
+bool UnpackLengths(Raw body, std::uint32_t first, std::uint32_t last, std::vector<Code>& codes, std::size_t& consumed) {
+    std::size_t at = 0;
+    std::uint32_t held = 0, heldBits = 0;
+    const auto take = [&](std::uint32_t count, std::uint32_t& value) {
+        while (heldBits < count) {
+            if (at == body.size()) return false;
+            held = ((held & 0xffff) << 8) | body[at++];
+            heldBits += 8;
+        }
+        heldBits -= count;
+        value = (held >> heldBits) & ((1u << count) - 1);
+        return true;
+    };
+    for (std::uint32_t symbol = first; symbol <= last;) {
+        std::uint32_t length = 0, run = 1;
+        if (!take(6, length)) return false;
+        if (length == 63) {
+            if (!take(8, run)) return false;
+            run += 6;
+        } else if (length >= 59) run = length - 57;
+        else if (length) codes.push_back(Code{symbol, length});
+        if (run > last + 1 - symbol) return false;
+        symbol += run;
+    }
+    consumed = at;
+    return true;
+}
+
+// PIZ entropy stage, first-party because tinyexr's decoder ignores its own failures, searches
+// long codes linearly and sets up tables for every possible symbol in each chunk.
 bool DecodeHuffman(Raw input, std::vector<std::uint16_t>& output) {
     constexpr std::uint32_t symbols = codec::HUF_ENCSIZE;
     constexpr int shortBits = 14;
@@ -77,26 +109,24 @@ bool DecodeHuffman(Raw input, std::vector<std::uint16_t>& output) {
     const auto body = input.subspan(20);
     std::vector<std::uint8_t> padded(body.size() + 16, 0);
     std::copy(body.begin(), body.end(), padded.begin());
-    std::vector<long long> codes(symbols);
-    const char* begin = reinterpret_cast<const char*>(padded.data());
-    const char* at = begin;
-    if (!codec::hufUnpackEncTable(&at, static_cast<int>(body.size()), static_cast<int>(first), static_cast<int>(last), codes.data())) return false;
-    const auto tableBytes = static_cast<std::size_t>(at - begin);
-    if (tableBytes > body.size() || bits > 8 * std::uint64_t(body.size() - tableBytes)) return false;
+    std::vector<Code> codes;
+    std::size_t tableBytes = 0;
+    if (!UnpackLengths(body, first, last, codes, tableBytes)) return false;
+    if (bits > 8 * std::uint64_t(body.size() - tableBytes)) return false;
 
-    struct Entry { std::uint32_t symbol = 0, length = 0; };
-    std::vector<Entry> table(std::size_t(1) << shortBits);
-    std::uint64_t firstCode[59] = {};
+    std::vector<Code> table(std::size_t(1) << shortBits);
+    std::uint64_t firstCode[59] = {}, nextCode[59] = {};
     std::uint32_t counts[59] = {}, starts[60] = {};
-    for (std::uint32_t symbol = first; symbol <= last; ++symbol) {
-        const auto length = static_cast<std::uint32_t>(codes[symbol] & 63);
-        const auto code = static_cast<std::uint64_t>(codes[symbol]) >> 6;
-        if (length == 0) continue;
-        if (length > 58 || code >> length) return false;
-        if (counts[length]++ == 0) firstCode[length] = code; // canonical: consecutive from here
+    for (const auto& [symbol, length] : codes) ++counts[length];
+    // Canonical: the longest codes start at 0, and codes of one length are consecutive.
+    for (int length = 57; length >= 1; --length) firstCode[length] = (firstCode[length + 1] + counts[length + 1]) >> 1;
+    std::copy(std::begin(firstCode), std::end(firstCode), std::begin(nextCode));
+    for (const auto& [symbol, length] : codes) {
+        const auto code = nextCode[length]++;
+        if (code >> length) return false;
         if (length <= shortBits) {
             const auto from = static_cast<std::size_t>(code << (shortBits - length));
-            std::fill_n(table.begin() + static_cast<std::ptrdiff_t>(from), std::size_t(1) << (shortBits - length), Entry{symbol, length});
+            std::fill_n(table.begin() + static_cast<std::ptrdiff_t>(from), std::size_t(1) << (shortBits - length), Code{symbol, length});
         }
     }
     for (int length = 1; length <= 58; ++length) starts[length + 1] = starts[length] + counts[length];
@@ -104,8 +134,7 @@ bool DecodeHuffman(Raw input, std::vector<std::uint16_t>& output) {
     {
         std::uint32_t next[60];
         std::copy(std::begin(starts), std::end(starts), std::begin(next));
-        for (std::uint32_t symbol = first; symbol <= last; ++symbol)
-            if (const auto length = codes[symbol] & 63) ordered[next[length]++] = symbol;
+        for (const auto& [symbol, length] : codes) ordered[next[length]++] = symbol;
     }
     const std::uint8_t* stream = padded.data() + tableBytes; // at least 16 zero bytes follow it
     std::uint64_t position = 0;
@@ -121,7 +150,7 @@ bool DecodeHuffman(Raw input, std::vector<std::uint16_t>& output) {
             for (std::uint32_t length = shortBits + 1; length <= 58; ++length) {
                 const auto code = window >> (64 - length);
                 if (counts[length] && code >= firstCode[length] && code - firstCode[length] < counts[length]) {
-                    entry = Entry{ordered[starts[length] + static_cast<std::uint32_t>(code - firstCode[length])], length};
+                    entry = Code{ordered[starts[length] + static_cast<std::uint32_t>(code - firstCode[length])], length};
                     break;
                 }
             }
@@ -181,20 +210,23 @@ void DecodePiz(const Part& part, const Rect& rect, Raw packed, std::vector<std::
     if (packed.size() < 4) Corrupt("PIZ");
     const std::uint32_t low = packed[0] | (std::uint32_t(packed[1]) << 8), high = packed[2] | (std::uint32_t(packed[3]) << 8);
     std::size_t at = 4;
-    std::vector<unsigned char> bitmap(codec::BITMAP_SIZE, 0);
+    // The 16-bit values in use, as a bitmap of bytes low..high; 0 is always in use.
+    std::vector<std::uint16_t> lut(codec::USHORT_RANGE, 0);
+    std::size_t used = 1;
     if (high >= codec::BITMAP_SIZE) Corrupt("PIZ");
     if (low <= high) {
         const std::size_t count = high - low + 1;
         if (count > packed.size() - at) Corrupt("PIZ");
-        std::memcpy(bitmap.data() + low, packed.data() + at, count);
+        for (std::size_t i = 0; i < count; ++i)
+            for (std::uint32_t bit = 0; bit < 8; ++bit)
+                if (const auto value = (low + i) * 8 + bit; value && (packed[at + i] >> bit & 1)) lut[used++] = static_cast<std::uint16_t>(value);
         at += count;
     }
     if (packed.size() - at < 4) Corrupt("PIZ");
     const std::uint32_t length = Le32(packed.data() + at);
     at += 4;
     if (length > packed.size() - at) Corrupt("PIZ");
-    std::vector<std::uint16_t> lut(codec::USHORT_RANGE, 0);
-    const auto maximum = codec::reverseLutFromBitmap(bitmap.data(), lut.data());
+    const auto maximum = static_cast<std::uint16_t>(used - 1);
 
     std::vector<std::uint16_t> values(raw.size() / 2);
     if (!DecodeHuffman(packed.subspan(at, length), values)) Corrupt("PIZ");

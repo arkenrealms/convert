@@ -226,10 +226,10 @@ bool ParseHeader(Reader& reader, const Limits& limits, bool multipart, bool tile
         };
         if (part.levelMode < 2) {
             part.levels = part.levelMode == 0 ? 1 : levelCount(std::max(width, height));
-            // Each factor is below 2^32 and halves per level, so the sums stay below 2^64.
+            // Each factor can reach 2^32, so the product is bounded before it is formed.
             for (std::uint32_t level = 0; level < part.levels; ++level) {
                 const auto across = tilesAt(width, level, part.tileWidth), down = tilesAt(height, level, part.tileHeight);
-                if (across * down > (std::uint64_t(1) << 40)) Reject(Error::truncated, "The EXR file is truncated: it cannot hold its tile offset table.");
+                if (across > (std::uint64_t(1) << 40) / down) Reject(Error::truncated, "The EXR file is truncated: it cannot hold its tile offset table.");
                 part.offsetCount += across * down;
             }
         } else {

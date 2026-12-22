@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <stdexcept>
 #include <string>
 
@@ -107,6 +108,7 @@ void Reports() {
     Expect(Named("layers"), exr::Error::no_color_channels, "depth layer", options);
     info = exr::Decode(Named("ripmap")).info;
     Check(info.tiled && info.levelsDropped == 6 * 5 - 1, "ripmap levels not reported");
+    Check(exr::Decode(Named("no_mixed")).info.pixelType == "float", "float beside uint not reported as the widest type");
     info = exr::Decode(Named("chroma")).info;
     Check(info.colorModel == "luminance-chroma", "luminance-chroma not reported");
     info = exr::Decode(Named("window")).info;
@@ -229,6 +231,108 @@ void Rejections() {
     Expect(bad, exr::Error::corrupt_data, "short plain chunk");
     bad = scan; Put32(bad, table + 16 + 4, 33);
     Expect(bad, exr::Error::corrupt_data, "chunk larger than its pixels");
+}
+// Writes just enough of the format for files no library would produce.
+struct Writer {
+    File bytes;
+    void u8(std::uint32_t v) { bytes.push_back(static_cast<std::byte>(v & 0xff)); }
+    void u16(std::uint32_t v) { u8(v); u8(v >> 8); }
+    void u32(std::uint32_t v) { u16(v); u16(v >> 16); }
+    void text(std::string_view v) { for (const char c : v) u8(static_cast<unsigned char>(c)); }
+    void attribute(std::string_view name, std::string_view type, std::uint32_t size) { text(name); u8(0); text(type); u8(0); u32(size); }
+    void window(std::string_view name, std::uint32_t low, std::uint32_t high) { attribute(name, "box2i", 16); u32(low); u32(low); u32(high); u32(high); }
+    void header(std::uint32_t compression, std::uint32_t low, std::uint32_t high, std::uint32_t displayHigh) {
+        attribute("channels", "chlist", 19); text("Y"); u8(0); u32(1); u32(0); u32(1); u32(1); u8(0);
+        attribute("compression", "compression", 1); u8(compression);
+        window("dataWindow", low, high); window("displayWindow", 0, displayHigh);
+    }
+    void tiles(std::uint32_t width, std::uint32_t height) { attribute("tiles", "tiledesc", 9); u32(width); u32(height); u8(0); }
+};
+// A dropped part of 2^32 x 2^32 tiles must not wrap to "no chunks" and pass as intact.
+void HugeTileGrid() {
+    const auto build = [](bool huge) {
+        Writer out;
+        out.u32(20000630); out.u32(0x1002);
+        for (int part = 0; part < 2; ++part) {
+            const bool absurd = huge && part == 1;
+            out.header(0, absurd ? 0x80000000u : 0, absurd ? 0x7fffffffu : 0, 0);
+            const std::string_view type = part ? "tiledimage" : "scanlineimage";
+            out.attribute("name", "string", 1); out.text(part ? "b" : "a");
+            out.attribute("type", "string", static_cast<std::uint32_t>(type.size())); out.text(type);
+            if (part) out.tiles(1, 1);
+            out.attribute("chunkCount", "int", 4); out.u32(absurd ? 0 : 1);
+            out.u8(0);
+        }
+        out.u8(0);
+        const auto tables = static_cast<std::uint32_t>(out.bytes.size()), data = tables + (huge ? 8 : 16);
+        out.u32(data); out.u32(0);
+        if (!huge) { out.u32(data + 14); out.u32(0); }
+        out.u32(0); out.u32(0); out.u32(2); out.u16(0x3c00);
+        if (!huge) { out.u32(1); for (int i = 0; i < 4; ++i) out.u32(0); out.u32(2); out.u16(0x3c00); }
+        return out.bytes;
+    };
+    Expect(build(false), exr::Error::none, "small second part");
+    Expect(build(true), exr::Error::truncated, "second part with 2^64 tiles");
+}
+// Black tiles of 8x16 half values, each a PIZ chunk with its own code table.
+File PizTiles(std::uint32_t across, std::uint32_t down, std::uint32_t repeatSymbol, bool overlong = false) {
+    std::string bits;
+    const auto put = [&](std::uint32_t value, int width) { while (width--) bits.push_back((value >> width) & 1 ? '1' : '0'); };
+    const auto pad = [&] { while (bits.size() % 8) bits.push_back('0'); };
+    put(1, 6); // value 0 and the repeat code have 1-bit codes, everything between is unused
+    std::uint32_t unused = repeatSymbol - 1 + (overlong ? 2 : 0);
+    for (; unused >= 6; unused -= std::min(unused, 261u)) { put(63, 6); put(std::min(unused, 261u) - 6, 8); }
+    if (unused) throw std::runtime_error("test table needs a short run");
+    put(1, 6);
+    pad();
+    const auto table = bits.size();
+    put(0, 1); put(1, 1); put(127, 8); // one 0, repeated 127 times
+    const auto stream = static_cast<std::uint32_t>(bits.size() - table);
+    pad();
+    const auto packed = static_cast<std::uint32_t>(bits.size() / 8), body = 4 + 4 + 20 + packed;
+    Writer out;
+    out.u32(20000630); out.u32(0x202);
+    out.attribute("channels", "chlist", 19); out.text("Y"); out.u8(0); out.u32(1); out.u32(0); out.u32(1); out.u32(1); out.u8(0);
+    out.attribute("compression", "compression", 1); out.u8(4);
+    for (const auto window : {"dataWindow", "displayWindow"}) {
+        out.attribute(window, "box2i", 16);
+        out.u32(0); out.u32(0); out.u32(across * 8 - 1); out.u32(down * 16 - 1);
+    }
+    out.tiles(8, 16);
+    out.u8(0);
+    const auto data = static_cast<std::uint32_t>(out.bytes.size()) + across * down * 8;
+    for (std::uint32_t i = 0; i < across * down; ++i) { out.u32(data + i * (20 + body)); out.u32(0); }
+    for (std::uint32_t i = 0; i < across * down; ++i) {
+        out.u32(i % across); out.u32(i / across); out.u32(0); out.u32(0); out.u32(body);
+        out.u16(8191); out.u16(0); // no value but 0
+        out.u32(20 + packed);
+        out.u32(0); out.u32(repeatSymbol); out.u32(static_cast<std::uint32_t>(table / 8)); out.u32(stream); out.u32(0);
+        for (std::size_t at = 0; at < bits.size(); at += 8) {
+            std::uint32_t value = 0;
+            for (std::size_t bit = 0; bit < 8; ++bit) value = value * 2 + (bits[at + bit] == '1');
+            out.u8(value);
+        }
+    }
+    return out.bytes;
+}
+void PizTables() {
+    Expect(PizTiles(1, 1, 7), exr::Error::none, "PIZ table with the shortest long run");
+    Expect(PizTiles(1, 1, 1 + 4 * 261), exr::Error::none, "PIZ table with long runs");
+    Expect(PizTiles(1, 1, 4 * 261 - 1, true), exr::Error::corrupt_data, "PIZ run beyond the last symbol");
+    // The most tiles admitted. Setup that touches all 65537 symbols per tile takes over 30 s.
+    // Unoptimized and sanitizer builds take a sixteenth, so that the bound means the same everywhere.
+#ifdef NDEBUG
+    constexpr std::uint32_t down = 256;
+#else
+    constexpr std::uint32_t down = 16;
+#endif
+    const auto many = PizTiles(512, down, 1);
+    const auto start = std::clock();
+    const auto decoded = exr::Decode(many);
+    const auto seconds = static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC;
+    Check(decoded && decoded.image.width == 4096 && decoded.image.rgba8[0] == 0 && decoded.image.rgba8[3] == 255, "tiny PIZ tiles: " + decoded.message);
+    Check(seconds < 20, "tiny PIZ tiles took too long");
+    std::printf("%u PIZ tiles: %.1f s\n", 512 * down, seconds);
 }
 void LimitBoundaries() {
     const auto& scan = Sample(0); // 4x2, two chunks of 32 bytes, 4 channels, 1 part
@@ -355,6 +459,8 @@ int main(int argc, char** argv) {
         Oracle();
         Reports();
         Rejections();
+        HugeTileGrid();
+        PizTables();
         LimitBoundaries();
         Damage();
         Registry();

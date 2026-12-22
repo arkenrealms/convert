@@ -418,7 +418,7 @@ void DecodeFile(Raw bytes, const Options& options, const Limits& limits, DecodeR
     for (const int index : sources)
         if (index >= 0) {
             used[static_cast<std::size_t>(index)] = true;
-            if (channel(index).type != PixelType::half) widest = channel(index).type;
+            if (channel(index).type == PixelType::float32 || widest == PixelType::half) widest = channel(index).type;
         }
     info.pixelType = widest == PixelType::half ? "half" : widest == PixelType::uint ? "uint" : "float";
     for (std::size_t i = 0; i < used.size(); ++i) {
