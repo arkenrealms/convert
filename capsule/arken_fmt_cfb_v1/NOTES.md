@@ -23,7 +23,8 @@ that stream; structural damage fails `Open()`.
 - Version 3 stream sizes use the low 32 bits, version 4 all 64.
 - Archive decoding: streams become files and storages directories, in directory order. Control
   characters and `% / \ : * ? " < > |` in names become `%XX` (per UTF-8 byte), `.` and `..` become `%2E`
-  and `%2E%2E`, an empty name a lone `%`. Storage modification times are kept. MSI table names
+  and `%2E%2E`, an empty name a lone `%`. Storage modification times are kept to
+  the second (`timestamps_rounded` counts those cut). MSI table names
   stay in their stored (CJK-looking) encoding.
 - One damaged stream rejects the whole archive: no partial results.
 
@@ -39,7 +40,8 @@ shared between two streams (each reads normally; the total is bounded).
 ## Rejections
 
 `wrong_magic`, `invalid_header` (byte order), `unsupported_version` (other sector or mini sector sizes),
-`truncated` (data past the end of the file), `corrupt_fat`, `corrupt_chain` (cyclic, ends before the
+`truncated` (data past the end of the file), `corrupt_fat` (also a FAT
+sector listed twice), `corrupt_chain` (cyclic, ends before the
 declared size, out of table), `corrupt_directory` (bad type, name length or link, entry reached twice),
 `duplicate_path` (archive only), `source_limit`, `sector_limit`, `entry_limit`, `depth_limit`,
 `stream_limit`, `allocation_failed`.
@@ -66,9 +68,12 @@ stream bytes together. Everything is iterative, and sizes are checked against th
   except one fuzzed file, where only the spelling of names with embedded NULs differs.
 - 3,000 seeded mutations of corpus files under AddressSanitizer and UBSan: no finding.
 
+- Independent review: files written by xlwt, msoffcrypto-tool, pyaaf2 (v3 and v4), libgsf and msitools
+  (`.msi`) match olefile, as do 12 real `.msi`, 3 `.msp` (activescott/lessmsi) and 15 `.aaf` (14 of version 4)
+  (markreidvfx/pyaaf2). `VBRuntime.msi` there is cut short (7z reports it too) and is rejected.
+
 ## Known gaps
 
-1. Real version 4 files are scarce: one in the corpus; the rest of the v4 evidence is generated.
-2. No real `.msi` file was available; MSI names are not decoded to table names.
-3. No salvage mode for damaged files; no writer.
-4. Case-insensitive lookup covers common scripts only.
+1. MSI names are not decoded to table names.
+2. No salvage mode for damaged files; no writer.
+3. Case-insensitive lookup covers common scripts only.
