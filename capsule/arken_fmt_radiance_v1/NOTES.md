@@ -63,8 +63,8 @@ routes; also run with AddressSanitizer and UBSan.
 ImageMagick, OpenImageIO-images, stb, libvips, Radiance, KTX-Software, three.js, drei-assets and
 glTF-Sample-Environments:
 
-- 94 read; 14 rejected, none a Radiance picture (10 Git LFS pointers, 2 Softimage `.pic`, 2 ENVI or
-  other `.hdr` headers).
+- 94 read; 14 rejected, none a Radiance picture (10 Git LFS pointers, 2 Softimage `.pic`, 1 ENVI and
+  1 Analyze `.hdr` header).
 - All 94 agree with a Python reader and tone curve written separately, for four combinations of
   tonemap and exposure, within 1 level.
 - Read by OpenCV 86 and by FFmpeg 6.1 86, with the same curve: identical pixels. FFmpeg misreads
@@ -73,6 +73,9 @@ glTF-Sample-Environments:
 - 94 pictures written here and read by OpenCV and FFmpeg: within one mantissa step.
 
 No corpus file uses an orientation other than `-Y +X`; the others rest on hand-computed cases.
+
+In the assembled server `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass.
+`ConvertFormats.Catalogue` needs `docs/FORMATS.md` regenerated when this capsule is merged.
 
 ## Known gaps
 
