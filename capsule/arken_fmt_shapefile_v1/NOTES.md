@@ -30,11 +30,14 @@ Z is the third coordinate. M is dropped and counted; its block is optional in ev
   backwards (`polygons_wound_backwards`).
 - Repaired and counted: unclosed rings, empty parts, points outside every part, unused bytes in
   or between records, records of another type than the header names, a non-finite Z (that
-  geometry is written in 2D), bytes after the last record.
+  geometry is written in 2D), bytes after the last record, whole records past the length the
+  header declares (`records_after_declared_length`). A header that declares an empty file with
+  records behind it (a writer that stopped early) is `invalid_header`.
 - Empty shapes keep their type with empty `coordinates`; a point of two NaNs is one.
 - With an `.shx`, its offsets locate the records (0/0 = no shape); an unusable one is ignored
-  and reported. Without one, records are read in sequence, and stale bytes left by in-place
-  editing are skipped to the next expected record number.
+  and reported, as is one that lists no record of a file that has some. Without one, records are
+  read in sequence, and stale bytes left by in-place editing are skipped to the next expected
+  record number.
 
 Attributes: dBASE III, IV, V, FoxPro and Visual FoxPro layouts with C, N, F, L and D fields.
 
@@ -44,6 +47,8 @@ Attributes: dBASE III, IV, V, FoxPro and Visual FoxPro layouts with C, N, F, L a
   Numbers of asterisks and unreadable numbers and logicals: null, counted.
 - A deleted record keeps its place: the feature keeps its geometry and has null `properties`.
   Surplus shapes get null `properties`; surplus rows get a null `geometry`. Both are counted.
+- Bytes after the rows the header counts, other than the end marker and padding, are not read
+  and are counted (`attribute_bytes_after_last_record`).
 - Repeated field names get the suffix `_1`, `_2`, ... and are counted.
 - Code page: the option, the `.cpg`, the language driver id, otherwise UTF-8 when all the text
   is valid UTF-8 and Windows-1252 when not. Reported with its source. A `.cpg` that is not a

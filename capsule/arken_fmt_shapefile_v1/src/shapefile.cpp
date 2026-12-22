@@ -173,6 +173,7 @@ void Assemble(DecodeResult& result, Bytes shp, const MainFile& file, const Dbf* 
     Count(report, "records_of_other_type", geometry.otherTypes);
     Count(report, "records_with_unused_bytes", geometry.paddedRecords);
     Count(report, "trailing_bytes_ignored", geometry.trailingBytes);
+    Count(report, "records_after_declared_length", geometry.recordsAfterEnd);
     Count(report, "unused_bytes_between_records", geometry.gapBytes);
     Count(report, "records_numbered_out_of_order", geometry.misnumbered);
     Count(report, "points_outside_parts_dropped", geometry.strayPoints);
@@ -184,6 +185,7 @@ void Assemble(DecodeResult& result, Bytes shp, const MainFile& file, const Dbf* 
     report.push_back({"encoding_source", std::string(table->encodingSource())});
     Count(report, "fields_renamed", table->renamedFields());
     Count(report, "unused_bytes_per_record", table->paddingPerRecord());
+    Count(report, "attribute_bytes_after_last_record", table->bytesAfterRows());
     Count(report, "deleted_records", attributes.deleted);
     Count(report, "shapes_without_attributes", shapes > rows ? shapes - rows : 0);
     Count(report, "attributes_without_shapes", rows > shapes ? rows - shapes : 0);
@@ -249,7 +251,7 @@ DecodeResult DecodeZip(std::span<const std::byte> source, const Options& options
         std::optional<Dbf> table;
         const auto page = cpg ? std::optional(CodePageFromCpg(Text(*cpg))) : std::nullopt;
         if (page && page->name.empty()) result.report.push_back({"cpg_ignored", "true"});
-        if (dbf) table.emplace(*dbf, page, options.encoding);
+        if (dbf) table.emplace(*dbf, page, options.encoding, budget);
         Assemble(result, *shp, file, table ? &*table : nullptr, options, budget, geometry);
         if (!shx) result.report.push_back({"index_missing", "true"});
         if (!dbf) {
