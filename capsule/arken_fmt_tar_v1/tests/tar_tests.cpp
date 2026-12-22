@@ -193,6 +193,14 @@ void Variants() {
             h.replace(508, 4, std::string_view("tar\0", 4));
         }).end(), "prefix");
     Check(read.archive.entries[0].path == std::string(155, 'p') + "/name" && read.archive.entries[1].path == "dir/name", "prefix content");
+    // GNU magic: atime and ctime in the prefix area, or the ustar prefix that Go before 1.8 wrote there.
+    read = Accept(Raw().header("times", '0', {}, {}, gnu, [](std::string& h) {
+            h.replace(345, 12, std::string_view("14247151711\0", 12));
+            h.replace(357, 12, std::string_view("14247151711\0", 12));
+        }).header("name", '0', {}, {}, gnu, [](std::string& h) { h.replace(345, 97, 97, 'a'); })
+        .pax({{"size", "0000000000000000000000000000003"}}).header("zeros", '0', "abc").end(), "GNU prefix area");
+    Check(read.archive.entries[0].path == "times" && read.archive.entries[1].path == std::string(97, 'a') + "/name"
+        && read.archive.entries[2].data.size() == 3, "GNU prefix area content");
     // Hard links, special files, labels, contiguous files, owners.
     read = Accept(Raw().header("label", 'V').header("a", '7', "hello").header("b", '1', {}, "a").header("fifo", '6').header("null", '3')
         .header("sda", '4').header("fifo2", '1', {}, "fifo").header("s", '2', {}, "a").header("s2", '1', {}, "s")
