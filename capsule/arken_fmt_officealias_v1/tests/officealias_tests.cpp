@@ -79,6 +79,13 @@ void Packages() {
     Expect("dotx", Doc(dotxType), "Hello\n", {{"package_type", "dotx"}, {"macros_present", "false"}});
     Expect("dotm", Doc(dotmType, {{"word/vbaProject.bin", "x"}}, vbaOverride), "Hello\n", {{"package_type", "dotm"}, {"macro_parts_dropped", "1"}});
     Expect("docm", Doc(docxType), "Hello\n", {{"package_type", "docx"}}); // renamed file: read, and reported as what it is
+    // Excluded parts whose content types are Microsoft extensions.
+    const auto facts = office::InspectPackage(View(Doc("application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml", {},
+        "<Override PartName=\"/ppt/comments/modernComment_1.xml\" ContentType=\"application/vnd.ms-powerpoint.comments+xml\"/>"
+        "<Override PartName=\"/ppt/comments/comment1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.comments+xml\"/>"
+        "<Override PartName=\"/ppt/charts/chartEx1.xml\" ContentType=\"application/vnd.ms-office.chartex+xml\"/>"
+        "<Override PartName=\"/ppt/charts/chart1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>")), office::Application::powerpoint).facts;
+    Check(facts.comments == 2 && facts.charts == 2, "extension comment or chart parts not counted");
     // The main part's type declared through the extension default (Open XML SDK writes this).
     auto viaDefault = docx_fixture::StoredZip({{"[Content_Types].xml", "<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'>"
         "<!-- <Default Extension='xml' ContentType='no'/> --><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/>"
@@ -241,6 +248,12 @@ void Flat() {
         "</ooo:module></ooo:library-embedded></ooo:libraries></office:script></office:scripts>";
     const auto withMacro = FlatFile("text", "<text:p>x</text:p>", scripts);
     Expect("fodt", withMacro, "x\n", {{"macros_present", "true"}, {"macro_parts_dropped", "1"}});
+    // Code without a module: directly in office:script, and in a script field of the text.
+    Expect("fodt", FlatFile("text", "<text:p>x</text:p>", "<office:scripts> <office:script>alert(1)</office:script><office:script/><office:script> <![CDATA[run()]]></office:script></office:scripts>"),
+        "x\n", {{"macros_present", "true"}, {"macro_parts_dropped", "2"}});
+    Expect("fodt", FlatFile("text", "<text:p>a<text:script>secret(<text:script>1</text:script><office:binary-data>QQ</office:binary-data>)</text:script>b</text:p>"),
+        "ab\n", {{"macros_present", "true"}, {"macro_parts_dropped", "1"}});
+    Rejects("fodt", FlatFile("text", "<text:p>a<text:script>x</text:p>"), "xml_malformed");
     const auto wrapped = office::WrapFlat(View(withMacro), office::Application::word);
     const std::string package(reinterpret_cast<const char*>(wrapped.bytes.data()), wrapped.bytes.size());
     Check(package.find("Sub Main") == std::string::npos, "macro source reached the wrapped package");
