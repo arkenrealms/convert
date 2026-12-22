@@ -7,11 +7,12 @@ Every *.shp below the directories is packed with its .dbf/.shx/.prj/.cpg into a 
 decoded as shapezip; the bare .shp is decoded as shp; every *.zip is decoded as it is.
 Geometry types, coordinates and typed attributes must be equal. Not part of the test run.
 """
-import collections, datetime, io, json, math, pathlib, subprocess, sys, tempfile, warnings, zipfile
+import collections, datetime, io, json, logging, math, pathlib, subprocess, sys, tempfile, warnings, zipfile
 
 import shapefile
 
 warnings.simplefilter("ignore")
+logging.disable(logging.CRITICAL)
 Z = {11, 13, 15, 18}
 
 
@@ -97,6 +98,11 @@ def check(exe, label, files, results, archive=None, layer=()):
             problem = "bare .shp: " + bare["error"]
         elif [f["geometry"] for f in bare["collection"]["features"]] != [f["geometry"] for f in got["collection"]["features"][:len(bare["collection"]["features"])]]:
             problem = "bare .shp differs from the ZIP"
+    # Where this decoder departs from pyshp on purpose (NOTES.md), the report says so.
+    known = [name for name in ("rings_closed", "holes_outside_outer_rings", "polygons_wound_backwards", "points_outside_parts_dropped") if name in report]
+    if problem and " geometry: " in problem and known:
+        results["different by design: " + ", ".join(known)].append(label)
+        return
     results["DIFFERENT" if problem else "equal"].append(label + (": " + problem if problem else ""))
     if not problem:
         results["features compared"].append(len(want))
@@ -113,6 +119,10 @@ def main():
             check(exe, str(shp), files, results)
         for path in sorted(root.rglob("*.zip")):
             layers = collections.defaultdict(dict)
+            if not zipfile.is_zipfile(path):
+                error = run(exe, "shapezip", path).get("error", "ACCEPTED")
+                results["not a ZIP: " + error].append(str(path))
+                continue
             with zipfile.ZipFile(path) as z:
                 for name in z.namelist():
                     stem, dot, extension = name.rpartition(".")
