@@ -30,6 +30,10 @@ struct Limits {
     // Work and memory that the codestream header can demand independently of its pixel count.
     std::uint64_t maximumBlocksPerTile = 1024 * 1024;       // precincts plus code-blocks
     std::uint64_t maximumPackets = 16ull * 1024 * 1024;     // all tiles, components, resolutions, layers
+    // Positions that the packet progressions (every POC entry walks them again) step through.
+    // Precinct sizes that differ per component make them far exceed the packet count.
+    std::uint64_t maximumPacketVisits = 128ull * 1024 * 1024;
+    std::uint32_t maximumTiles = 16384;                     // the codec keeps about 12 KiB per tile
     std::uint32_t maximumIccBytes = 4 * 1024 * 1024;
 };
 

@@ -140,10 +140,10 @@ Error SelectColour(const File& file, const Codestream& stream, std::size_t chann
     plan.colours = 3;
     const auto& c = stream.components;
     const auto full = [&](std::size_t i) { return c[i].dx == stream.baseX && c[i].dy == stream.baseY; };
-    const auto halved = [&](std::size_t i) {
-        return !full(i) && c[i].dx % stream.baseX == 0 && c[i].dx / stream.baseX <= 2 && c[i].dy % stream.baseY == 0 && c[i].dy / stream.baseY <= 2;
+    const auto coarser = [&](std::size_t i) {
+        return !full(i) && c[i].dx % stream.baseX == 0 && c[i].dx / stream.baseX <= 4 && c[i].dy % stream.baseY == 0 && c[i].dy / stream.baseY <= 4; // down to 4:1:1 and 4:1:0
     };
-    plan.luma = !file.palette && (c.size() == 3 || (c.size() == 4 && full(3))) && full(0) && halved(1) && halved(2)
+    plan.luma = !file.palette && (c.size() == 3 || (c.size() == 4 && full(3))) && full(0) && coarser(1) && coarser(2)
         && c[1].dx == c[2].dx && c[1].dy == c[2].dy;
     info.colour = plan.luma ? ColourSource::assumed_sycc : ColourSource::assumed_rgb;
     return Error::none;
@@ -264,6 +264,9 @@ DecodeResult Decode(std::span<const std::byte> source, const Limits& limits, con
         // A box that claims more than the file holds is tolerable only when the codestream
         // proves complete by itself.
         if (file.lengthClamped && stream.missingEndMarker) return Fail(Error::truncated);
+        // Without the end marker, only the box length or the tile-part counts show that no
+        // tile-part was cut off.
+        if (stream.missingEndMarker && stream.openTilePartCount && !file.lengthStated) return Fail(Error::truncated);
 
         DecodeResult result;
         auto& info = result.info;

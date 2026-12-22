@@ -27,6 +27,7 @@ struct Codestream {
     std::uint32_t tileParts = 0, layers = 0, resolutions = 0;
     bool reversible = false, highThroughput = false, missingEndMarker = false;
     bool offByOneTilePartCount = false; // TNsot written one too low (tolerated)
+    bool openTilePartCount = false; // some tile never states how many tile-parts it has
     std::size_t length = 0; // bytes up to and including EOC
 };
 // Validates the main header against the limits, then walks every tile-part header so that
@@ -51,6 +52,7 @@ struct File {
     Container container = Container::codestream;
     Bytes codestream;
     bool lengthClamped = false; // the jp2c box claims more bytes than the file holds
+    bool lengthStated = false;  // the jp2c box states its length and the file holds all of it
     bool hasHeader = false;
     std::uint32_t headerWidth = 0, headerHeight = 0, headerComponents = 0;
     std::vector<ColourSpecification> colours;

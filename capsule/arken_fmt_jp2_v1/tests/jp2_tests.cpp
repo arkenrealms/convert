@@ -237,7 +237,7 @@ void Depths() {
             Check(At(mixed.image, x, y) == std::array<unsigned, 4>{Scaled((x + 2 * y) & 31, 31), Scaled((100 * x + 31 * y) & 4095, 4095), (3 * x + 4 * y) & 255, ((x + y) & 1) * 255}, "mixed depths scaling");
 }
 void LumaChroma() {
-    const std::pair<unsigned, unsigned> factors[] = {{1, 1}, {2, 1}, {2, 2}, {1, 2}, {4, 1}};
+    const std::pair<unsigned, unsigned> factors[] = {{1, 1}, {2, 1}, {2, 2}, {1, 2}, {4, 1}, {4, 4}};
     for (const auto& [dx, dy] : factors)
         for (const unsigned origin : {0u, 3u})
             for (const unsigned precision : {8u, 10u}) {
@@ -261,7 +261,7 @@ void LumaChroma() {
                         const auto level = [](double value) { return static_cast<unsigned>(std::clamp(value, 0.0, 1.0) * 255 + 0.5); };
                         Check(At(decoded.image, u, v) == std::array<unsigned, 4>{level(l + 1.402 * q), level(l - 0.344136 * p - 0.714136 * q), level(l + 1.772 * p), 255}, "sYCC conversion");
                     }
-                if (dx * dy > 1 && dx < 4) Check(jp2::Decode(stream).info.colour == jp2::ColourSource::assumed_sycc && jp2::Decode(stream).image.rgba8 == decoded.image.rgba8, "bare sYCC codestream");
+                if (dx * dy > 1) Check(jp2::Decode(stream).info.colour == jp2::ColourSource::assumed_sycc && jp2::Decode(stream).image.rgba8 == decoded.image.rgba8, "bare sYCC codestream");
             }
     // Subsampled RGB channels are replicated without colour conversion.
     const auto decoded = jp2::Decode(File(8, 8, 3, Enumerated(16), Codestream(8, 8, {{1, 1, 8, false, Ramp(8, 1, 0)}, {2, 2, 8, false, Ramp(8, 40, 7)}, {1, 1, 8, false, Ramp(8, 0, 1)}})));
@@ -545,6 +545,53 @@ void Codestreams() {
     Set(bytes, Find(bytes, 0xff52) + 10, 9, 1); // code-block width exponent 11
     Expect(jp2::Decode(bytes), Error::invalid_codestream, "code-block size");
 }
+// Headers of a few bytes that make the codec walk or allocate out of all proportion.
+void HeaderBombs() {
+    const auto size = [](unsigned width, unsigned height, unsigned tile, unsigned step, unsigned components) {
+        auto out = Numbers({{0xff4fff51, 4}, {38 + 3 * components, 2}, {0, 2}, {width, 4}, {height, 4}, {0, 4}, {0, 4}, {tile, 4}, {tile, 4}, {0, 4}, {0, 4}, {components, 2}});
+        for (unsigned c = 0; c < components; ++c) out = Join({out, Numbers({{7, 1}, {step, 1}, {step, 1}})});
+        return out;
+    };
+    const auto tilePart = [](unsigned index, unsigned count, std::size_t data) {
+        return Join({Numbers({{0xff90000a, 4}, {index, 2}, {static_cast<unsigned>(14 + data), 4}, {0, 1}, {count, 1}, {0xff93, 2}}), Bytes(data)});
+    };
+    const auto end = Numbers({{0xffd9, 2}});
+    // Component 0 has precincts one sample wide, component 1 one sample high: the position
+    // progression then visits every sample for a few hundred packets.
+    const auto styles = Numbers({{0xff52, 2}, {13, 2}, {1, 1}, {2, 1}, {1, 2}, {0, 1}, {0, 1}, {4, 1}, {4, 1}, {0, 1}, {1, 1}, {0xf0, 1},
+        {0xff53, 2}, {10, 2}, {1, 1}, {1, 1}, {0, 1}, {4, 1}, {4, 1}, {0, 1}, {1, 1}, {0x0f, 1}, {0xff5c0004, 4}, {0x4040, 2}});
+    const auto progressions = [](unsigned count) {
+        auto out = Numbers({{0xff5f, 2}, {2 + 7 * count, 2}});
+        for (unsigned i = 0; i < count; ++i) out = Join({out, Numbers({{0, 1}, {0, 1}, {1, 2}, {33, 1}, {2, 1}, {2, 1}})});
+        return out;
+    };
+    const auto crossed = [&](unsigned side, const Bytes& extra) { return Join({size(side, side, side, 1, 2), styles, extra, tilePart(0, 1, 2 * side), end}); };
+    Expect(jp2::Decode(crossed(256, {})), Error::none, "crossed precincts");
+    Expect(jp2::Decode(crossed(256, progressions(4))), Error::none, "progression changes");
+    Expect(jp2::Decode(crossed(4096, progressions(30))), Error::complexity_limit, "progression bomb");
+    Expect(jp2::Decode(crossed(256, Numbers({{0xff5f, 2}, {8, 2}, {0, 4}, {0, 2}}))), Error::invalid_codestream, "progression change size");
+    auto late = Join({size(4096, 4096, 4096, 1, 2), styles, tilePart(0, 1, 8192), end});
+    const auto changes = progressions(30);
+    const auto sot = Find(late, 0xff90);
+    late.insert(late.begin() + static_cast<std::ptrdiff_t>(sot) + 12, changes.begin(), changes.end());
+    Set(late, sot + 6, 14 + changes.size() + 8192, 4);
+    Expect(jp2::Decode(late), Error::complexity_limit, "progression bomb in a tile header");
+    // 16641 tiles over a single sample: nearly all may be left out, each costs a table entry.
+    const auto style = Numbers({{0xff52, 2}, {12, 2}, {0, 1}, {0, 1}, {1, 2}, {0, 1}, {0, 1}, {4, 1}, {4, 1}, {0, 1}, {1, 1}, {0xff5c0004, 4}, {0x4040, 2}});
+    const auto tiny = [&](unsigned side) { return Join({size(side, side, 1, 255, 1), style, tilePart(0, 1, 1), end}); };
+    Expect(jp2::Decode(tiny(128)), Error::none, "tiles at limit");
+    Expect(jp2::Decode(tiny(129)), Error::complexity_limit, "tile limit");
+    // Without the end marker a tile-part count must prove the codestream complete.
+    for (const unsigned count : {0u, 1u}) {
+        const auto whole = Join({size(8, 8, 8, 1, 1), style, tilePart(0, count, 1)});
+        Expect(jp2::Decode(Join({whole, end})), Error::none, "tile-part count with end marker");
+        Expect(jp2::Decode(whole), count ? Error::none : Error::truncated, "tile-part count without end marker");
+        auto boxed = File(8, 8, 1, Enumerated(17), whole);
+        Expect(jp2::Decode(boxed), Error::none, "box length without end marker");
+        Set(boxed, boxed.size() - whole.size() - 8, 0, 4);
+        Expect(jp2::Decode(boxed), count ? Error::none : Error::truncated, "open box without end marker");
+    }
+}
 void LimitChecks() {
     const auto image = Make(40, 20, false, true);
     const auto file = jp2::Encode(image).bytes;
@@ -725,6 +772,7 @@ int main(int argc, char** argv) {
         Colour();
         Containers();
         Codestreams();
+        HeaderBombs();
         LimitChecks();
         Damage();
         Registry();
