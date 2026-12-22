@@ -46,7 +46,7 @@ One frame, content size and checksum always present, single-threaded, determinis
 1. No dictionaries, by assignment.
 2. High levels are slow and single-threaded on large payloads; there is no progress or cancellation.
 3. No long-distance matching, `--ultra` levels 20-22 or seekable output when writing.
-4. Peak memory while reading is the payload (briefly up to 1.5 times it while the buffer grows) plus the window,
+4. Peak memory while reading is the payload (briefly up to twice it while the buffer grows) plus the window,
    plus the expanded tar copy. Path strictness (`tar -c .` paths, sparse files) is the tar capsule's.
 5. No intrinsics or assembly: slower than the system `zstd`, same bytes on every host.
 
@@ -59,7 +59,7 @@ declared size at their exact limit; window limits at their exact byte; truncatio
 half of them on a frame without checksum; registry routes, options and reports. Also clean under AddressSanitizer
 and UBSan (library included).
 
-`tests/zstd_oracle.py` (manual; zstd 1.5.5 CLI and python-zstandard 0.25 over their own libzstd):
+`tests/zstd_oracle.py` (manual; zstd 1.5.5 CLI and python-zstandard 0.26 over their own libzstd):
 
 - Repository files (KillingSpark/zstd-rs, klauspost/compress, facebook/zstd golden files): 324. 113 read, 207
   rejected as `dictionary_required` (zstd-rs dictionary tests), 4 as `invalid_data`: the three upstream
