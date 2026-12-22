@@ -188,6 +188,7 @@ Xml::Event Xml::next() {
             attributes_.push_back(attribute);
             p = end + 1;
         }
+        text_.clear(); // keeps bookmarks cheap
         stack_.push_back(qualified);
         at_ += p;
         return Event::start;
