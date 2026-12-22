@@ -1,5 +1,6 @@
 #include "tiff.hpp"
 #include "tiff_directory.hpp"
+#include "resource_profile.hpp"
 #include <cmath>
 #include <cstring>
 #include <skcms_public.h>
@@ -15,6 +16,7 @@ namespace {
 constexpr std::size_t maximum_pages=4096;
 constexpr std::uint64_t maximum_chunk_bytes=64ull*1024*1024;
 constexpr std::uint64_t maximum_sample_bytes=64ull*1024*1024;
+constexpr std::uint64_t photographic_bytes=512ull*1024*1024; // Both bounds under RasterProfile::photographic: 64M RGBA16 pixels.
 constexpr std::uint64_t maximum_icc_bytes=4ull*1024*1024;
 constexpr std::uint64_t maximum_jpeg_tables=64ull*1024;
 // 8M pixels in 16x16 tiles across 8 planes; bounds offset/count vectors.
@@ -246,7 +248,7 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
         TiffRequire(!f.has(273)&&!f.has(279),DecodeError::invalid_layout);
         tile_w=f.scalar(322,0);tile_h=f.scalar(323,0);
         TiffRequire(tile_w&&tile_h&&tile_w%16==0&&tile_h%16==0,DecodeError::invalid_layout);
-        TiffRequire(tile_w<=8192&&tile_h<=8192&&std::uint64_t(tile_w)*tile_h<=options.maximumPixels,DecodeError::resource_limit);
+        TiffRequire(tile_w<=DimensionCeiling(options.resourceProfile)&&tile_h<=DimensionCeiling(options.resourceProfile)&&std::uint64_t(tile_w)*tile_h<=options.maximumPixels,DecodeError::resource_limit);
         across=(width+tile_w-1)/tile_w;down=(height+tile_h-1)/tile_h;
         offsets_tag=324;sizes_tag=325;
     }else{
@@ -292,7 +294,7 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
     // Decoded sample store: JPEG/YCbCr arrive as RGB; everything else keeps spp.
     const unsigned stored=model==Model::ycbcr?3:spp;
     const auto pixel_count=std::uint64_t(width)*height;
-    TiffRequire(pixel_count*stored*(wide?2:1)<=maximum_sample_bytes,DecodeError::resource_limit);
+    TiffRequire(pixel_count*stored*(wide?2:1)<=(options.resourceProfile==RasterProfile::photographic?photographic_bytes:maximum_sample_bytes),DecodeError::resource_limit);
     Samples samples;samples.wide=wide;samples.resize(std::size_t(pixel_count*stored));
     const auto clamp8=[](double v){return std::uint32_t(v<=0?0:v>=255?255:std::floor(v+0.5));};
     std::vector<std::byte> encoded_copy,decoded;std::vector<std::uint8_t> jpeg_samples;std::vector<std::byte> stream;
@@ -319,7 +321,7 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
             row_bytes=std::uint64_t((data_w+sub_h-1)/sub_h)*(sub_h*sub_v+2);row_count=(data_h+sub_v-1)/sub_v;
         }else{row_bytes=(std::uint64_t(data_w)*chunk_samples*bits+7)/8;row_count=data_h;}
         const auto extent=row_bytes*row_count;
-        TiffRequire(extent<=maximum_chunk_bytes,DecodeError::resource_limit);
+        TiffRequire(extent<=(options.resourceProfile==RasterProfile::photographic?photographic_bytes:maximum_chunk_bytes),DecodeError::resource_limit);
         if(fill==2){
             encoded_copy.resize(encoded.size());
             for(std::size_t i=0;i<encoded.size();++i)encoded_copy[i]=std::byte(reverse_bits(U8(encoded,i)));

@@ -5,6 +5,12 @@
 // document, table and markup owners registered as built-in formats, the per-family limits,
 // and the validated assembly of the built-ins plus every discovered format capsule.
 namespace arken::file_conversion::v1::registry {
+// Image limits of the registry (convert_file) only. The typed tools and the hosted service keep
+// the smaller constants in api.hpp.
+inline constexpr std::uint64_t registryImageSourceBytes = 64ull * 1024 * 1024;
+inline constexpr std::uint64_t registryImageOutputBytes = 256ull * 1024 * 1024;
+inline constexpr std::uint64_t registryImagePixels = 64ull * 1024 * 1024; // 67,108,864; 256 MiB as RGBA8
+inline constexpr std::uint32_t registryImageDimension = 16384;            // pixels per side
 // Limits for a conversion whose source belongs to `family` (FormatInfo::family). One table;
 // a family it does not name gets the default 64 MiB row.
 struct FamilyLimitsRow {

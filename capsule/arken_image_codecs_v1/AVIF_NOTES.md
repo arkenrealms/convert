@@ -2,10 +2,11 @@
 
 Status: native wrapper (`src/avif.cpp`: `DecodeImage(Format::avif, ...)` and
 `EncodeImage(Format::avif, ...)`) with its native qualification test
-(`tests/avif_tests.cpp`, ctest `ArkenImageCodecsV1.Avif`). AVIF is **not** admitted to any product
-surface: it is absent from `source_formats.hpp` (where it stays preview-only), from
-`SupportsStandaloneInput`/output, the `conversion_files.v1` schema, the standalone MCP commands
-and the README. Nothing here is a release, a browser result or a conversion command.
+(`tests/avif_tests.cpp`, ctest `ArkenImageCodecsV1.Avif`). AVIF is admitted
+by one product surface: the universal `convert_file` tool of the standalone server, through the
+format registry (`avif`, decode and encode). It is absent from `source_formats.hpp` (where it
+stays preview-only), from `SupportsStandaloneInput`/output, from the typed tools and from the
+hosted and browser profiles.
 
 Build: compiled only with `ARKEN_IMAGE_CODECS_V1_HEIF` (same define, `ARKEN_IMAGE_HEIF_DECODER`, as
 HEIC), over the one combined libheif instance `libheif-1.23.7-hevc-av1-v1`
@@ -63,7 +64,8 @@ other value is `invalid_options` for every format, like `jpegQuality`).
   6 (lossy), full range. No ICC, Exif or XMP is written (no metadata is carried).
 - **Determinism and bounds:** one encoder thread, fixed speed 6; identical input gives identical
   bytes (tested). `maximumOutputBytes` is enforced on the written file (`output_limit`, no partial
-  bytes); pixel and dimension ceilings are the bounded profile's (8 Mi pixels, 8192), and
+  bytes); pixel ceilings are the caller's profile's (8 Mi bounded, 64 Mi photographic) and a side
+  above 8192 is `invalid_dimensions`, because the pinned libaom would not decode the result;
   `largeRaster` / JPEG-only alpha policies are `invalid_options`.
 
 ## 4. Qualified on this host (Linux x86-64, GCC 13.3, native only)
