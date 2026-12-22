@@ -44,7 +44,8 @@ One feature per TCX Activity or Course, or per FIT session (all records when a f
   repeated neighbours for gaps (`missing_times_filled`), lap totals (`lap_totals_computed`), names
   (`names_added`). Heart rate, cadence and power outside the schema's range are dropped and counted.
   Laps are rebuilt from `points` and `tracks` when these add up, otherwise one lap is written.
-  An activity's name goes to Notes. Longer names than the schema's 15 and 10 characters are kept and counted.
+  Values that the schema has no place for are counted: in a course also sport, start time, creator and most lap
+  values, in any lap the elapsed time beside a timer time. An activity's name goes to Notes. Longer names than the schema's 15 and 10 characters are kept and counted.
 
 ### FIT
 
@@ -56,7 +57,7 @@ One feature per TCX Activity or Course, or per FIT session (all records when a f
 - Report: `file_type`, `manufacturer`, `product`, `serial_number`, `time_created`, `sport`, counts.
 - Times below 0x10000000 count from power-on; they are dated from the FIT epoch like the SDK does and counted.
 - Dropped and counted: other messages, developer values, record and lap fields outside `fit_profile.hpp`,
-  array fields, fields whose size does not fit their type.
+  array fields, fields whose size does not fit their type, fields of no size.
 - Rejected: `crc_mismatch`, `truncated`, `invalid_header` (unfinished recording), `invalid_data`, `trailing_data`,
   protocol 3 and later, and files without activity or course data (`no_track_data`: settings, workouts,
   monitoring, weight).
@@ -72,14 +73,16 @@ split and ZIP64 archives, other compressions, `no_kml`.
 
 Each geometry of each object is a feature with its id and properties. With several objects the
 property `folder` names the object, which the KML writer turns into Folders. Arcs are joined as in
-topojson-client: collapsed lines are padded with their first position (counted). Copies of shared arcs
+topojson-client: collapsed lines are padded with their first position (counted). A quantised ring
+whose ends are at most two grid steps apart is closed (counted; us-atlas 3 has such rings), a wider gap is
+rejected. Copies of shared arcs
 are charged to the budget before they are made. Ring direction is kept (counted when it is against
 RFC 7946). Rejected: `invalid_topology`, `invalid_ring`.
 
 ## WKT
 
 - Read: the seven types and LINEARRING (a line), any letter case, `Z`, `M`, `ZM` attached or apart, untagged third
-  number as Z, EMPTY, both MULTIPOINT forms, `SRID=n;`. M values are dropped and counted.
+  number as Z, the M of a collection for its untagged members, EMPTY, both MULTIPOINT forms, `SRID=n;`. M values are dropped and counted.
 - An SRID other than 4326 becomes a `crs` member, so WGS 84 writers refuse the data (`unsupported_crs`)
   and the WKT writer restores the prefix. Different SRIDs in one file are rejected.
 - Rejected: curves, surfaces, TIN, TRIANGLE (`unsupported_geometry`), coordinate system descriptions.
@@ -93,7 +96,7 @@ TopoJSON collections, one ZIP member below 2 GiB.
 
 ## Evidence
 
-- `tests/geo2_tests.cpp`: 40,696 checks: exact mappings, round trips, every rejection, truncation at every
+- `tests/geo2_tests.cpp`: 40,706 checks: exact mappings, round trips, every rejection, truncation at every
   byte, 4,000 seeded mutations of each sample (FIT with repaired checksums) to all five writers with
   every output read back, budget boundaries by bisection, determinism, registry routes. Clean under
   AddressSanitizer and UndefinedBehaviorSanitizer with libstdc++ assertions, as are the 114 FIT, TCX and KMZ corpus files.
@@ -117,6 +120,7 @@ TopoJSON collections, one ZIP member below 2 GiB.
 
 1. FIT developer fields, HRV, events (pauses), device and monitoring messages are only counted.
 2. A track of more than about 60,000 points with ten values each exceeds the default item limit.
+   So do the 1:10m files of world-atlas (three model values per position, every polygon expanded).
 3. No writer for FIT, KMZ or TopoJSON.
 4. FIT `activity_type`, `left_right_balance` and manufacturers outside a short list stay numbers.
 5. TCX workouts and version 1 files are not read.

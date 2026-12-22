@@ -174,6 +174,21 @@ void TcxWriting() {
     }
     Check(bool(Run("geojson", "tcx", Collection(Feature(Geometry("LineString", "[[0,0],[0,1]]"), R"({"laps":[{"points":2,"tracks":[1,5]}],"coordTimes":["2026-01-01T00:00:00Z",null]})")))), "odd tracks");
 }
+// What the writer leaves out is counted, also where only one of the two element kinds can hold it.
+void TcxLosses() {
+    const std::string line = Geometry("LineString", "[[1,2],[3,4]]");
+    const auto course = Run("geojson", "tcx", Collection(Feature(line, R"({"kind":"course","name":"x","sport":"cycling","start_time":"2020-01-01T00:00:00Z","creator_unit_id":"5",)"
+        R"("laps":[{"start_time":"2020-01-01T00:00:00Z","total_timer_time":3,"total_elapsed_time":4,"total_distance":4,"avg_speed":2.5,"max_speed":3,"total_calories":9,"notes":"n","points":2}]})")));
+    Check(course && Reported(course, "properties_dropped") == "3", "course properties dropped: " + Reported(course, "properties_dropped"));
+    Check(Reported(course, "lap_values_dropped") == "7", "course lap values dropped: " + Reported(course, "lap_values_dropped"));
+    Check(Text(course.bytes).find("Extensions") == std::string::npos, "empty course lap extension");
+    const auto powered = Run("geojson", "tcx", Collection(Feature(line, R"({"kind":"course","name":"x","laps":[{"total_timer_time":3,"total_distance":4,"avg_power":200}]})")));
+    Check(Text(powered.bytes).find("<Extensions><ns3:CX><ns3:AvgWatts>200</ns3:AvgWatts></ns3:CX></Extensions>") != std::string::npos && Reported(powered, "lap_values_dropped").empty(), "course power");
+    const auto activity = Run("geojson", "tcx", Collection(Feature(line, R"({"kind":"activity","sport":"running","type":"trail","creator_unit_id":"5","samples":{"a":[1]},)"
+        R"("coordTimes":["2020-01-01T00:00:00Z","2020-01-01T00:00:09Z"],"laps":[{"total_timer_time":3,"total_elapsed_time":4,"end_time":"2020-01-01T00:00:09Z","points":2}]})")));
+    Check(activity && Reported(activity, "properties_dropped") == "3", "activity properties dropped: " + Reported(activity, "properties_dropped"));
+    Check(Reported(activity, "lap_values_dropped") == "2", "activity lap values dropped: " + Reported(activity, "lap_values_dropped"));
+}
 void TcxRejections() {
     Rejected("tcx", "<gpx/>", "not_tcx");
     Rejected("tcx", Tcx(""), "no_track_data");
@@ -334,6 +349,23 @@ void FitExact() {
     Check(chained && Reported(chained, "chained_files") == "2" && Reported(chained, "features") == "4" && Reported(chained, "trailing_bytes_ignored") == "3", "chained files");
     Check(Convert("fit", "tcx", sample).find("<TotalTimeSeconds>12</TotalTimeSeconds><DistanceMeters>25</DistanceMeters>") != std::string::npos, "FIT to TCX keeps lap totals");
 }
+void FitOddFields() {
+    // Fields of no size would let every one-byte message cost a walk over 255 fields.
+    FitWriter fit;
+    fit.data += std::string("\x40\0\0\x14\0\xFF", 6);
+    for (int i = 0; i < 255; ++i) fit.data += std::string("\x03\0\x02", 3);
+    fit.data += std::string(1000, '\0');
+    const auto empty = Run("fit", "geojson", fit.file());
+    Check(empty && Reported(empty, "records") == "1000" && Reported(empty, "empty_field_definitions_ignored") == "255", "fields of no size");
+    // An angle in a floating-point field is not a number of semicircles.
+    FitWriter real;
+    real.define(0, 18, {{3, 4, 136}, {5, 1, 0}});
+    real.header(0);
+    real.put(0x41480000, 4);
+    real.put(1, 1);
+    const auto angle = Run("fit", "geojson", real.file());
+    Check(angle && Reported(angle, "unreadable_fields_dropped") == "1" && Text(angle.bytes).find("start_position_lat") == std::string::npos, "floating-point semicircles");
+}
 void FitRejections() {
     const auto sample = Text(SampleOf("fit").bytes);
     auto bad = sample;
@@ -489,6 +521,13 @@ void TopoExact() {
     Rejected("topojson", topology(R"({"type":"LineString","arcs":[0]})", "[[[0,0],[1,1]]]", R"(,"transform":{"scale":[1],"translate":[0,0]})"), "invalid_topology");
     Rejected("topojson", topology(R"({"type":"LineString","arcs":[0]})", "[[[1e308,0],[1e308,1]]]", R"(,"transform":{"scale":[1,1],"translate":[0,0]})"), "invalid_topology");
     Rejected("topojson", topology(R"({"type":"Polygon","arcs":[[0]]})", "[[[0,0],[1,1],[2,2],[3,3]]]"), "invalid_ring");
+    // The ends of a quantised ring may lie up to two grid steps apart, not more.
+    const auto open = [](const std::string& last) {
+        return R"({"type":"Topology","transform":{"scale":[0.5,0.5],"translate":[0,0]},"objects":{"a":{"type":"Polygon","arcs":[[0]]}},"arcs":[[[0,0],[9,0],[0,9],)" + last + "]]}";
+    };
+    Equal(Convert("topojson", "geojson", open("[-7,-9]")), Collection(Feature(Geometry("Polygon", "[[[0.0,0.0],[4.5,0.0],[4.5,4.5],[1.0,0.0],[0.0,0.0]]]"))), "ring closed within the grid");
+    Reports("topojson", "geojson", open("[-7,-9]"), "rings_closed", "1");
+    Rejected("topojson", open("[-6,-9]"), "invalid_ring");
     // A small file that refers to one arc many times is stopped by the budget.
     std::string arc = "[[0,0]", uses = "0";
     for (int i = 0; i < 2000; ++i) arc += ",[1,1]";
@@ -510,6 +549,9 @@ void WktExact() {
     one("POINTM(1 2 3)", Geometry("Point", "[1.0,2.0]"));
     one("POINT ZM (1 2 3 4)", Geometry("Point", "[1.0,2.0,3.0]"));
     one("POINT(1 2 3 4)", Geometry("Point", "[1.0,2.0,3.0]"));
+    one("GEOMETRYCOLLECTION M (POINT(1 2 3), POINT ZM (1 2 3 4))", R"({"type":"GeometryCollection","geometries":[)" + Geometry("Point", "[1.0,2.0]") + "," + Geometry("Point", "[1.0,2.0,3.0]") + "]}");
+    for (const auto* text : {"point zm (1 2 3 4)", "POINTZ(1 2 3)", "\n LineString\nEMPTY", "SRID=4326;POINT(1 2)"}) Check(Formats().format("wkt")->sniff(Bytes(text)), text);
+    for (const auto* text : {"Points of interest (draft)", "Point", "Point one: see below", "Polygon Z", "Polygon meshes (3D)"}) Check(!Formats().format("wkt")->sniff(Bytes(text)), text);
     one("POINT EMPTY", Geometry("Point", "[]"));
     one("LINESTRING(1 2,\n3 4)", Geometry("LineString", "[[1.0,2.0],[3.0,4.0]]"));
     one("LINEARRING(0 0,1 0,1 1,0 0)", Geometry("LineString", "[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,0.0]]"));
@@ -699,8 +741,10 @@ int main(int argc, char** argv) {
     try {
         TcxExact();
         TcxWriting();
+        TcxLosses();
         TcxRejections();
         FitExact();
+        FitOddFields();
         FitRejections();
         KmzExact();
         TopoExact();

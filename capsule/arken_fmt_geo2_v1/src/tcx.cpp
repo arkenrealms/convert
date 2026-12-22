@@ -794,30 +794,39 @@ private:
     }
     void lapExtensions(const Value* lap, bool course) {
         if (!lap) return;
-        if (const auto* notes = Find(*lap, "notes"); notes && notes->kind == ValueKind::text && !course) element("Notes", notes->text);
-        const auto speed = real(Find(*lap, "avg_speed")), cadence = whole(Find(*lap, "max_cadence"), 0, 254),
-            average = whole(Find(*lap, "avg_power"), 0, 65535), maximum = whole(Find(*lap, "max_power"), 0, 65535), steps = whole(Find(*lap, "steps"), 0, 65535);
-        if (speed || cadence || average || maximum || steps) {
-            const std::string_view tag = course ? "ns3:CX" : "ns3:LX";
-            out_.put("<Extensions><");
-            out_.put(tag);
-            out_.put('>');
-            if (!course) {
-                if (speed) number("ns3:AvgSpeed", *speed);
-                if (cadence) number("ns3:MaxBikeCadence", *cadence);
-                if (steps) number("ns3:Steps", *steps);
-            }
-            if (average) number("ns3:AvgWatts", *average);
-            if (maximum && !course) number("ns3:MaxWatts", *maximum);
-            out_.put("</");
-            out_.put(tag);
-            out_.put("></Extensions>");
+        // Totals carry the elapsed time only when there is no timer time (see totals).
+        const auto* timer = Find(*lap, "total_timer_time");
+        const bool timed = timer && Numeric(*timer);
+        static constexpr std::array<std::string_view, 9> both{"total_timer_time", "total_distance", "avg_heart_rate", "max_heart_rate", "intensity",
+            "avg_cadence", "avg_power", "tracks", "total_elapsed_time"};
+        static constexpr std::array<std::string_view, 10> activities{"start_time", "max_speed", "total_calories", "lap_trigger", "notes", "avg_speed",
+            "max_cadence", "max_power", "steps", "points"};
+        const auto listed = [](const auto& names, std::string_view name) { return std::find(names.begin(), names.end(), name) != names.end(); };
+        for (const auto& member : lap->object) {
+            if (member.value.kind == ValueKind::null) continue;
+            const bool used = member.name == "total_elapsed_time" ? !timed : listed(both, member.name) || (!course && listed(activities, member.name));
+            if (!used) counts_.add("lap_values_dropped");
         }
-        static constexpr std::array<std::string_view, 21> written{"start_time", "total_timer_time", "total_elapsed_time", "total_distance", "max_speed",
-            "total_calories", "avg_heart_rate", "max_heart_rate", "intensity", "avg_cadence", "lap_trigger", "notes", "avg_speed", "max_cadence", "avg_power",
-            "max_power", "steps", "points", "tracks", "end_time", "sport"};
-        for (const auto& member : lap->object)
-            if (std::find(written.begin(), written.end(), member.name) == written.end()) counts_.add("lap_values_dropped");
+        const auto average = whole(Find(*lap, "avg_power"), 0, 65535);
+        if (course) { // a course lap has no notes, and its extension only an average power
+            if (average) {
+                out_.put("<Extensions><ns3:CX>");
+                number("ns3:AvgWatts", *average);
+                out_.put("</ns3:CX></Extensions>");
+            }
+            return;
+        }
+        if (const auto* notes = Find(*lap, "notes"); notes && notes->kind == ValueKind::text) element("Notes", notes->text);
+        const auto speed = real(Find(*lap, "avg_speed")), cadence = whole(Find(*lap, "max_cadence"), 0, 254), maximum = whole(Find(*lap, "max_power"), 0, 65535),
+            steps = whole(Find(*lap, "steps"), 0, 65535);
+        if (!speed && !cadence && !average && !maximum && !steps) return;
+        out_.put("<Extensions><ns3:LX>");
+        if (speed) number("ns3:AvgSpeed", *speed);
+        if (cadence) number("ns3:MaxBikeCadence", *cadence);
+        if (steps) number("ns3:Steps", *steps);
+        if (average) number("ns3:AvgWatts", *average);
+        if (maximum) number("ns3:MaxWatts", *maximum);
+        out_.put("</ns3:LX></Extensions>");
     }
     void creator(const Value& feature) {
         const auto name = textOf(feature, "creator");
@@ -842,11 +851,17 @@ private:
         for (std::size_t i = 0; i < 4; ++i) element(parts[i], std::to_string(version[i]));
         out_.put("</Version></Creator>\n");
     }
-    void dropped(const Value& feature, std::initializer_list<std::string_view> used) {
+    void dropped(const Value& feature, const std::vector<std::string_view>& used) {
         const auto& properties = *Find(feature, "properties");
         for (const auto& member : properties.object)
-            if (member.value.kind != ValueKind::null && std::find(used.begin(), used.end(), member.name) == used.end() && !member.name.starts_with("creator"))
-                counts_.add("properties_dropped");
+            if (member.value.kind != ValueKind::null && std::find(used.begin(), used.end(), member.name) == used.end()) counts_.add("properties_dropped");
+    }
+    // The properties that a line is written from; per-position values were read or counted by load().
+    static std::vector<std::string_view> lineProperties(const Track& t) {
+        std::vector<std::string_view> used{"kind", "notes", "name", "laps"};
+        if (t.samples) used.push_back("samples");
+        used.insert(used.end(), t.columns.consumed.begin(), t.columns.consumed.end());
+        return used;
     }
     static bool hasText(const Value& feature, std::string_view name) { return !textOf(feature, name).empty(); }
 
@@ -888,7 +903,10 @@ private:
         }
         notes(feature);
         creator(feature);
-        dropped(feature, {"kind", "sport", "type", "start_time", "notes", "name", "laps", "coordinateProperties", "coordTimes", "samples"});
+        auto properties = lineProperties(t);
+        properties.insert(properties.end(), {"start_time", hasText(feature, "sport") ? "sport" : "type"});
+        if (hasText(feature, "creator")) properties.insert(properties.end(), {"creator", "creator_unit_id", "creator_product_id", "creator_version"});
+        dropped(feature, properties);
         out_.put("</Activity>\n");
     }
     void notes(const Value& feature) {
@@ -941,9 +959,8 @@ private:
         for (const auto* line : t.lines) all.tracks.push_back(line->array.size());
         tracks(all, t, used, at);
         if (hasText(feature, "notes")) element("Notes", textOf(feature, "notes"));
-        // The schema puts Creator after the course points; readers do not depend on the order.
-        if (hasText(feature, "creator")) counts_.add("properties_dropped");
-        dropped(feature, {"kind", "sport", "type", "start_time", "notes", "name", "laps", "coordinateProperties", "coordTimes", "samples"});
+        // The schema puts Creator after the course points, and gives a course neither sport nor start: all are counted.
+        dropped(feature, lineProperties(t));
     }
     void coursePoints(const Value& feature, const Track& t) {
         if (textOf(feature, "kind") != "course_point") counts_.add("points_as_course_points", t.points.size());
