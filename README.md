@@ -134,7 +134,7 @@ extension.
 | encoding | 64 MiB | `ascii85`, `base32`, `base64`, `bin`, `der`, `hex`, `pem`, `uue` | – | – |
 | font | 32 MiB | `otf`, `ttc`, `ttf`, `woff`, `woff2` | – | – |
 | geo | 64 MiB | `geojson`, `gpx`, `kml`, `tcx`, `wkt` | `fit`, `kmz`, `shapezip`, `shp`, `topojson` | – |
-| image | 64 MiB | `avif`, `bmp`, `farbfeld`, `gif`, `hdr`, `icns`, `ico`, `j2k`, `jp2`, `jpeg`, `pam`, `pbm`, `pfm`, `pgm`, `png`, `pnm`, `ppm`, `qoi`, `ras`, `sgi`, `tga`, `tiff`, `wbmp`, `webp`, `xbm`, `xpm` | `cur`, `dds`, `exr`, `heic`, `jpx`, `kra`, `ora`, `psb`, `psd`, `xcf` | – |
+| image | 64 MiB | `avif`, `bmp`, `farbfeld`, `gif`, `hdr`, `icns`, `ico`, `j2k`, `jp2`, `jpeg`, `pam`, `pbm`, `pfm`, `pgm`, `png`, `pnm`, `ppm`, `qoi`, `ras`, `sgi`, `tga`, `tiff`, `wbmp`, `webp`, `xbm`, `xpm` | `cur`, `dds`, `exr`, `heic`, `jpx`, `kra`, `ora`, `psb`, `psd`, `svg`, `svgz`, `xcf` | – |
 | localisation | 64 MiB | `androidxml`, `arb`, `po`, `resx`, `strings`, `xliff` | `mo` | – |
 | markup | 8 MiB | `asciidoc`, `html`, `markdown`, `mediawiki`, `org`, `rst`, `textile` | – | `bbcode`, `docbook`, `dokuwiki`, `jira`, `latex`, `man`, `typst` |
 | model | 64 MiB | `amf`, `glb`, `gltf`, `obj`, `off`, `ply`, `stl`, `threemf` | `dae` | – |
@@ -173,7 +173,8 @@ and can be lower. For images the family also bounds the decoded pixels; see
   with `./`. Paths are rejected, never rewritten.
 - **JPEG XL**.
 - **Some JPEG 2000 files**: CMYK, CIELab and multi-image JPX files, and JPEG 2000 pictures inside ICNS.
-- **SVG** rendering.
+- **SVG text and filters.** SVG is drawn to a bitmap without any font, so text elements are left out, and filters
+  are ignored; both are counted in the report. SVG cannot be written.
 - **AAC outside `.aac` and MP4-family files**: AAC in AVI, FLV, MPEG-TS and Matroska is rejected by name, as are
   LATM, ADIF and xHE-AAC. HE-AAC and multichannel AAC are read, not written. The AAC codec's licence grants no
   patent licence; see the audit in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

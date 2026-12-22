@@ -56,6 +56,7 @@ extended or if the archives themselves are redistributed, for example as LGPL so
 | libaom 3.15.3 | BSD-2-Clause and AOM Patent License 1.0 | in the binary (through libheif) | Reproduce both texts. The patent licence ends for anyone who starts patent litigation over AV1 implementations. |
 | OpenJPEG 2.5.4 | BSD-2-Clause with an explicit "no patent rights" statement | in the binary | Reproduce the notice. |
 | DejaVu fonts 2.37 | Bitstream Vera and Arev font terms | three faces in the binary, subsets in written PDF files | Reproduce both notices; do not sell a font by itself; rename modified fonts. |
+| FreeType-derived code in plutovg 1.3.3 | FTL (FreeType Project License), beside MIT | in the binary (`arken_fmt_svg_v1`) | State in the product documentation that the software is based in part on the work of the FreeType Team; keep `FTL.TXT`; do not use the authors' names for promotion. |
 | libwebp 1.6.0 | BSD-3-Clause and a separate patent grant (`PATENTS`) | in the binary | Reproduce the notice. The patent grant ends for anyone who starts patent litigation over it. |
 | Opus 1.5.2 | BSD-3-Clause; `COPYING` points to separate patent licences | in the binary | Reproduce the notice; read the patent references in `COPYING`. |
 | bzip2 1.0.8 | bzip2-1.0.6 (BSD-style) | in the binary | Keep the notice with source; do not claim to have written it; mark changed versions; do not use the author's name for promotion. |
@@ -110,6 +111,8 @@ licences do not apply to the binary.
 | OpenJPEG | 2.5.4 | BSD-2-Clause | jp2 | yes |
 | libarchive (reader) | 3.8.8 | BSD-2-Clause, with CC0 and public-domain files | libarchive | yes |
 | DejaVu fonts | 2.37 | Bitstream-Vera, with Arev terms | pdfw | yes |
+| lunasvg | 3.5.0 | MIT | svg | yes |
+| plutovg | 1.3.3 | MIT AND FTL | svg | yes |
 | WOFF2 | 1.0.2 | MIT | woff2 | yes |
 | Generated data tables | see section | Unicode, X11, PSF-2.0 sources | several capsules | yes |
 | nlohmann/json | 3.12.0 (commit `f8eee1bb`) | MIT | MCP protocol, schema runtime | yes |
@@ -137,7 +140,7 @@ typed tool accepts them.
   encoding; zlib inflation for TIFF Deflate and JPEG for TIFF and BLP) and
   `arken_document_extraction_v1` (memory-only raw-deflate inflation of ZIP members for DOCX,
   XLSX, ODS, PPTX, ODT, ODP and EPUB). Format capsules compile their own private copies of the
-  same headers, mostly for inflation. All capsules that name the recipe: `arken_document_extraction_v1`, `arken_fmt_avro_v1`, `arken_fmt_comic_v1`, `arken_fmt_exr_v1`, `arken_fmt_geo2_v1`, `arken_fmt_hwp_v1`, `arken_fmt_matroska_v1`, `arken_fmt_odfw_v1`, `arken_fmt_officealias_v1`, `arken_fmt_ora_v1`, `arken_fmt_parquet_v1`, `arken_fmt_pdf_v1`, `arken_fmt_pdfw_v1`, `arken_fmt_shapefile_v1`, `arken_fmt_threemf_v1`, `arken_fmt_woff_v1`, `arken_fmt_xcf_v1`, `arken_fmt_xps_v1`, `arken_image_codecs_v1`.
+  same headers, mostly for inflation. All capsules that name the recipe: `arken_document_extraction_v1`, `arken_fmt_avro_v1`, `arken_fmt_comic_v1`, `arken_fmt_exr_v1`, `arken_fmt_geo2_v1`, `arken_fmt_hwp_v1`, `arken_fmt_matroska_v1`, `arken_fmt_odfw_v1`, `arken_fmt_officealias_v1`, `arken_fmt_ora_v1`, `arken_fmt_parquet_v1`, `arken_fmt_pdf_v1`, `arken_fmt_pdfw_v1`, `arken_fmt_shapefile_v1`, `arken_fmt_svg_v1`, `arken_fmt_threemf_v1`, `arken_fmt_woff_v1`, `arken_fmt_xcf_v1`, `arken_fmt_xps_v1`, `arken_image_codecs_v1`.
 - Modified: no. Headers are used as published.
 
 `LICENSE` (sha256 `bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63`):
@@ -2524,6 +2527,276 @@ has requested that any alterations which yield different font metrics be
 given a different name.
 
 $Id$
+~~~~
+
+
+## lunasvg
+
+- Upstream: https://github.com/sammycage/lunasvg
+- Version: 3.5.0 (commit `83c58df8103dc7dca423dfd824992af94d49bed6`).
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/lunasvg` (recipe `lunasvg-3.5.0-v1`, tracked source).
+  Each file is pinned by its own digest in the recipe.
+- Licence: MIT (recipe: `MIT`).
+- Used by: `arken_fmt_svg_v1` (SVG rendering).
+- Compiled: ten units; system fonts are never loaded.
+- Modified: yes, 13 exact-file replacements.
+- Replacement files:
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/include/lunasvg.h` (sha256 `6d0024d980c3c27f2ae578065c10af253e8af00b0d98728ec815368a938bfa68`) replaces `include/lunasvg.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/graphics.cpp` (sha256 `9a79a5503cc768780a2883b4a00311536cc39869930b616ebf74961c9cc844c3`) replaces `source/graphics.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/graphics.h` (sha256 `6683c1b69a05677c5a0e1c0de04fcd6424c14ae6538e4b43e44df5f82d4b47be`) replaces `source/graphics.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/lunasvg.cpp` (sha256 `079fb754a278431b40ccd4b5b271538d6f49060e37a255aa3e2c835b2e62f908`) replaces `source/lunasvg.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svgelement.cpp` (sha256 `6277a86440c9cd05f66344ca68d5dbb6883f2bf08f1653075ecbe21c2773f22d`) replaces `source/svgelement.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svgelement.h` (sha256 `b7915d72669148baa9adb0c8cf5ee1bafdef25c74661e5681e7787124cfddadb`) replaces `source/svgelement.h`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svggeometryelement.cpp` (sha256 `c717d7d20cac833a65bef55b4e0a2d4c69f68884475ee0ca4c9f8a91cf036a1e`) replaces `source/svggeometryelement.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svglayoutstate.cpp` (sha256 `934365e0983d192c8e1f327dfc22b2c2f4cdc796fdad52d29feb5a8dface2403`) replaces `source/svglayoutstate.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svgpaintelement.cpp` (sha256 `63ec610ecb6c70aea9ccea9b0a00c83c57b45e9009db3b365032760bc4d4c0d1`) replaces `source/svgpaintelement.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svgparser.cpp` (sha256 `be0d3b4915c84aa8d4dd953c99a6be2a7b0694ea8cd3c734659be06066d3a50c`) replaces `source/svgparser.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svgproperty.cpp` (sha256 `95446c53c4b662f1ed06eaebd68542f0fe23ab6716514312f7620e6096765b09`) replaces `source/svgproperty.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svgrenderstate.cpp` (sha256 `e6fd31f237abe46afa1b87b756681a2d4dcc54e319fd7974d8be3389d2d2a19e`) replaces `source/svgrenderstate.cpp`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/lunasvg-3.5.0/source/svgrenderstate.h` (sha256 `9e64e56d61d7a3788cb284f4f6d0f472c226724a844912fe51352821fb4aa8c8`) replaces `source/svgrenderstate.h`.
+
+`LICENSE` (sha256 `e008ab9f8b36ec517cc47be20e776e68d69f5ba75f8f774d506ae4696d0e50c4`):
+
+~~~~text
+MIT License
+
+Copyright (c) 2020-2025 Samuel Ugochukwu <sammycageagle@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~~
+
+
+## plutovg
+
+- Upstream: https://github.com/sammycage/plutovg
+- Version: 1.3.3 (commit `bbd91f0d06a71491691b36330f29dffa4af87ccf`).
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/plutovg` (recipe `plutovg-1.3.3-v1`, tracked source).
+  Each file is pinned by its own digest in the recipe.
+- Licence: MIT AND FTL (recipe: `MIT AND FTL`).
+- Note: `source/plutovg-ft-*` is derived from FreeType and is under the FreeType Project License (FTL), which requires the documentation of a binary to say so: **Portions of this software are copyright (C) 1996-2014 The FreeType Project (www.freetype.org). All rights reserved.** plutovg also bundles `stb_image`, `stb_image_write` and `stb_truetype` headers (MIT or Unlicense, Copyright (c) 2017 Sean Barrett; text under [stb](#stb_image-and-stb_image_write)). The recipe's `MIT AND FTL` does not name them separately.
+- Used by: `arken_fmt_svg_v1` (vector rasteriser for lunasvg).
+- Compiled: 11 units.
+- Modified: yes, seven exact-file replacements.
+- Replacement files:
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/plutovg-1.3.3/source/plutovg-blend.c` (sha256 `8edd830792369fcbfe9afcf1f2a01a3326e05b650db08cd315d6868e077b3557`) replaces `source/plutovg-blend.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/plutovg-1.3.3/source/plutovg-font.c` (sha256 `a802ac593d77d6109d6559ffce8915f0b11d0901983989ca043795ec66f415f7`) replaces `source/plutovg-font.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/plutovg-1.3.3/source/plutovg-ft-raster.c` (sha256 `60402d64e77a8a73441e15fdeeb8f0b7f500fddf5005d6014daebfa1173bc400`) replaces `source/plutovg-ft-raster.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/plutovg-1.3.3/source/plutovg-ft-stroker.c` (sha256 `e61d1c4d661b1766af951493ba1b583cc7c3e90b2fb05edd05fab9c022fec909`) replaces `source/plutovg-ft-stroker.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/plutovg-1.3.3/source/plutovg-path.c` (sha256 `33197e81061b9bd022d502a97a54e563413c096e1c1c8606ec94a953d91bb00b`) replaces `source/plutovg-path.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/plutovg-1.3.3/source/plutovg-rasterize.c` (sha256 `91f661d4becbf0dddd8316aea2d76fa4f5e7cb191d39798cff81167a17afaf56`) replaces `source/plutovg-rasterize.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/plutovg-1.3.3/source/plutovg-surface.c` (sha256 `73cc264a7c59ada813ea3afcf227f2adeeeef8dc2adafce3ec62d37638156765`) replaces `source/plutovg-surface.c`.
+
+`LICENSE` (sha256 `a55d1e78eaf75779c336b4ba061e74aae56a21195d234474fb24a398935d6ce1`):
+
+~~~~text
+MIT License
+
+Copyright (c) 2020-2026 Samuel Ugochukwu <sammycageagle@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~~
+
+`source/FTL.TXT` (sha256 `e60d07dfb2c5264f9f405fa52bf0d4f85429dd9ae1bc2ffcff8af1924ef720d1`):
+
+~~~~text
+                    The FreeType Project LICENSE
+                    ----------------------------
+
+                            2006-Jan-27
+
+                    Copyright 1996-2002, 2006 by
+          David Turner, Robert Wilhelm, and Werner Lemberg
+
+
+
+Introduction
+============
+
+  The FreeType  Project is distributed in  several archive packages;
+  some of them may contain, in addition to the FreeType font engine,
+  various tools and  contributions which rely on, or  relate to, the
+  FreeType Project.
+
+  This  license applies  to all  files found  in such  packages, and
+  which do not  fall under their own explicit  license.  The license
+  affects  thus  the  FreeType   font  engine,  the  test  programs,
+  documentation and makefiles, at the very least.
+
+  This  license   was  inspired  by  the  BSD,   Artistic,  and  IJG
+  (Independent JPEG  Group) licenses, which  all encourage inclusion
+  and  use of  free  software in  commercial  and freeware  products
+  alike.  As a consequence, its main points are that:
+
+    o We don't promise that this software works. However, we will be
+      interested in any kind of bug reports. (`as is' distribution)
+
+    o You can  use this software for whatever you  want, in parts or
+      full form, without having to pay us. (`royalty-free' usage)
+
+    o You may not pretend that  you wrote this software.  If you use
+      it, or  only parts of it,  in a program,  you must acknowledge
+      somewhere  in  your  documentation  that  you  have  used  the
+      FreeType code. (`credits')
+
+  We  specifically  permit  and  encourage  the  inclusion  of  this
+  software, with  or without modifications,  in commercial products.
+  We  disclaim  all warranties  covering  The  FreeType Project  and
+  assume no liability related to The FreeType Project.
+
+
+  Finally,  many  people  asked  us  for  a  preferred  form  for  a
+  credit/disclaimer to use in compliance with this license.  We thus
+  encourage you to use the following text:
+
+   """
+    Portions of this software are copyright � <year> The FreeType
+    Project (www.freetype.org).  All rights reserved.
+   """
+
+  Please replace <year> with the value from the FreeType version you
+  actually use.
+
+
+Legal Terms
+===========
+
+0. Definitions
+--------------
+
+  Throughout this license,  the terms `package', `FreeType Project',
+  and  `FreeType  archive' refer  to  the  set  of files  originally
+  distributed  by the  authors  (David Turner,  Robert Wilhelm,  and
+  Werner Lemberg) as the `FreeType Project', be they named as alpha,
+  beta or final release.
+
+  `You' refers to  the licensee, or person using  the project, where
+  `using' is a generic term including compiling the project's source
+  code as  well as linking it  to form a  `program' or `executable'.
+  This  program is  referred to  as  `a program  using the  FreeType
+  engine'.
+
+  This  license applies  to all  files distributed  in  the original
+  FreeType  Project,   including  all  source   code,  binaries  and
+  documentation,  unless  otherwise  stated   in  the  file  in  its
+  original, unmodified form as  distributed in the original archive.
+  If you are  unsure whether or not a particular  file is covered by
+  this license, you must contact us to verify this.
+
+  The FreeType  Project is copyright (C) 1996-2000  by David Turner,
+  Robert Wilhelm, and Werner Lemberg.  All rights reserved except as
+  specified below.
+
+1. No Warranty
+--------------
+
+  THE FREETYPE PROJECT  IS PROVIDED `AS IS' WITHOUT  WARRANTY OF ANY
+  KIND, EITHER  EXPRESS OR IMPLIED,  INCLUDING, BUT NOT  LIMITED TO,
+  WARRANTIES  OF  MERCHANTABILITY   AND  FITNESS  FOR  A  PARTICULAR
+  PURPOSE.  IN NO EVENT WILL ANY OF THE AUTHORS OR COPYRIGHT HOLDERS
+  BE LIABLE  FOR ANY DAMAGES CAUSED  BY THE USE OR  THE INABILITY TO
+  USE, OF THE FREETYPE PROJECT.
+
+2. Redistribution
+-----------------
+
+  This  license  grants  a  worldwide, royalty-free,  perpetual  and
+  irrevocable right  and license to use,  execute, perform, compile,
+  display,  copy,   create  derivative  works   of,  distribute  and
+  sublicense the  FreeType Project (in  both source and  object code
+  forms)  and  derivative works  thereof  for  any  purpose; and  to
+  authorize others  to exercise  some or all  of the  rights granted
+  herein, subject to the following conditions:
+
+    o Redistribution of  source code  must retain this  license file
+      (`FTL.TXT') unaltered; any  additions, deletions or changes to
+      the original  files must be clearly  indicated in accompanying
+      documentation.   The  copyright   notices  of  the  unaltered,
+      original  files must  be  preserved in  all  copies of  source
+      files.
+
+    o Redistribution in binary form must provide a  disclaimer  that
+      states  that  the software is based in part of the work of the
+      FreeType Team,  in  the  distribution  documentation.  We also
+      encourage you to put an URL to the FreeType web page  in  your
+      documentation, though this isn't mandatory.
+
+  These conditions  apply to any  software derived from or  based on
+  the FreeType Project,  not just the unmodified files.   If you use
+  our work, you  must acknowledge us.  However, no  fee need be paid
+  to us.
+
+3. Advertising
+--------------
+
+  Neither the  FreeType authors and  contributors nor you  shall use
+  the name of the  other for commercial, advertising, or promotional
+  purposes without specific prior written permission.
+
+  We suggest,  but do not require, that  you use one or  more of the
+  following phrases to refer  to this software in your documentation
+  or advertising  materials: `FreeType Project',  `FreeType Engine',
+  `FreeType library', or `FreeType Distribution'.
+
+  As  you have  not signed  this license,  you are  not  required to
+  accept  it.   However,  as  the FreeType  Project  is  copyrighted
+  material, only  this license, or  another one contracted  with the
+  authors, grants you  the right to use, distribute,  and modify it.
+  Therefore,  by  using,  distributing,  or modifying  the  FreeType
+  Project, you indicate that you understand and accept all the terms
+  of this license.
+
+4. Contacts
+-----------
+
+  There are two mailing lists related to FreeType:
+
+    o freetype@nongnu.org
+
+      Discusses general use and applications of FreeType, as well as
+      future and  wanted additions to the  library and distribution.
+      If  you are looking  for support,  start in  this list  if you
+      haven't found anything to help you in the documentation.
+
+    o freetype-devel@nongnu.org
+
+      Discusses bugs,  as well  as engine internals,  design issues,
+      specific licenses, porting, etc.
+
+  Our home page can be found at
+
+    http://www.freetype.org
 ~~~~
 
 
