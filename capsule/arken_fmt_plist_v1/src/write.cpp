@@ -65,14 +65,15 @@ protected:
         return out;
     }
     // False when the text is not a point in time; it is then written as a string.
-    bool instant(const std::string& text, Instant& out) {
+    // cut: the text was finer than the nanoseconds of out; the caller counts it once per date.
+    bool instant(const std::string& text, Instant& out, bool& cut) {
         DateTraits traits;
         if (ParseDate(text, out, traits) != DateParse::ok) {
             ++result_.timestampsAsText;
             return false;
         }
         result_.datesAssumedUtc += traits.noOffset;
-        result_.datesRounded += traits.rounded;
+        cut = traits.rounded;
         return true;
     }
 
@@ -186,8 +187,9 @@ private:
             case ValueKind::bytes: return data(level, v.bytes);
             case ValueKind::timestamp: {
                 Instant at;
-                if (!instant(v.text, at)) return element(level, "string", v.text);
-                if (at.nanoseconds) ++result_.dateFractions;
+                bool cut = false;
+                if (!instant(v.text, at, cut)) return element(level, "string", v.text);
+                if (at.nanoseconds || cut) ++result_.dateFractions;
                 at.nanoseconds = 0;
                 return element(level, "date", FormatDate(at));
             }
@@ -307,11 +309,12 @@ private:
             case ValueKind::bytes: return text(Kind::bytes, {reinterpret_cast<const char*>(v.bytes.data()), v.bytes.size()});
             case ValueKind::timestamp: {
                 Instant at;
-                if (!instant(v.text, at)) return text(Kind::text, v.text);
+                bool cut = false;
+                if (!instant(v.text, at, cut)) return text(Kind::text, v.text);
                 const double seconds = ToDouble(at);
                 Instant back;
                 bool rounded = false;
-                if (FromDouble(seconds, back, rounded) != DateParse::ok || back.seconds != at.seconds || back.nanoseconds != at.nanoseconds)
+                if (cut || FromDouble(seconds, back, rounded) != DateParse::ok || back.seconds != at.seconds || back.nanoseconds != at.nanoseconds)
                     ++result_.datesRounded;
                 return scalar(Kind::date, std::bit_cast<std::uint64_t>(seconds));
             }
