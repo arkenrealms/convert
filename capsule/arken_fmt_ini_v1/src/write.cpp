@@ -59,6 +59,8 @@ protected:
         checkName(member.name);
         walk(member.value, 1, false);
     }
+    // A name that starts the file with U+FEFF would be read back as a byte order mark and lost.
+    [[nodiscard]] bool readsAsMark(std::string_view name) const noexcept { return out_.empty() && name.starts_with("\xEF\xBB\xBF"); }
     static void checkName(std::string_view name) {
         if (!ValidUtf8(name)) throw Rejected{Error::invalid_model};
     }
@@ -172,32 +174,42 @@ public:
 private:
     void document(const Value& root) override {
         bool sectionSeen = false;
-        for (const auto& member : root.object) rootMember(member.name, member.value, 1, false, sectionSeen);
+        const auto pass = [&](bool sections) {
+            for (const auto& member : root.object) {
+                checkName(member.name);
+                key_ = member.name;
+                rootMember(member.value, 1, sections, sectionSeen);
+            }
+        };
+        pass(false);
         sectionNames_.swap(names_); // root keys and sections share one name space
-        for (const auto& member : root.object) rootMember(member.name, member.value, 1, true, sectionSeen);
+        pass(true);
     }
     // First pass: keys before any section. Second pass: one section per object at the top, or per
-    // element of a top-level array that holds objects.
-    void rootMember(const std::string& name, const Value& value, std::uint32_t depth, bool sections, bool& sectionSeen) {
+    // element of a top-level array that holds objects. The member's name is in key_, extended in
+    // place: an array of many elements never copies a long name per element.
+    void rootMember(const Value& value, std::uint32_t depth, bool sections, bool& sectionSeen) {
         if (depth > arken::file_conversion::v1::models::maximumValueDepth) throw Rejected{Error::depth_limit};
         if (value.kind == ValueKind::object) {
             sectionSeen = true;
-            if (sections) section(name, value);
+            if (sections) section(value);
             return;
         }
         if (value.kind == ValueKind::array && options_.arrays == Arrays::index && holdsObject(value)) {
             if (!options_.flatten) throw Rejected{Error::nesting_unsupported};
             if (sections) indexed_ += value.array.size();
+            const auto length = key_.size();
             for (std::size_t i = 0; i < value.array.size(); ++i) {
-                if (name.size() > limits_.maximumOutputBytes) throw Rejected{Error::output_limit};
-                rootMember(name + options_.separator + std::to_string(i), value.array[i], depth + 1, sections, sectionSeen);
+                if (length > limits_.maximumOutputBytes) throw Rejected{Error::output_limit};
+                key_ += options_.separator;
+                key_ += std::to_string(i);
+                rootMember(value.array[i], depth + 1, sections, sectionSeen);
+                key_.resize(length);
             }
             return;
         }
         if (sections) return;
         const auto before = keys_;
-        key_ = name;
-        checkName(name);
         walk(value, depth, false);
         if (sectionSeen) moved_ += keys_ - before;
     }
@@ -206,8 +218,8 @@ private:
             if (item.kind == ValueKind::object) return true;
         return false;
     }
-    void section(const std::string& name, const Value& value) {
-        checkName(name);
+    void section(const Value& value) {
+        const std::string name = key_; // the members reuse key_
         if (!sectionNames_.emplace(name).second) throw Rejected{Error::name_conflict};
         for (const char c : name)
             if (Control(c)) throw Rejected{Error::unsupported_name};
@@ -220,6 +232,7 @@ private:
         put('\n');
         names_.clear();
         for (const auto& member : value.object) member_(member);
+        key_ = name;
     }
     void quoted(std::string_view text) {
         put('"');
@@ -243,7 +256,7 @@ private:
     }
     void name(std::string_view key) {
         bool plain = !key.empty() && Trim(key).size() == key.size() && key.front() != ';' && key.front() != '#'
-            && key.front() != '[' && key.front() != '"' && key.find_first_of("=:") == std::string_view::npos;
+            && key.front() != '[' && key.front() != '"' && !readsAsMark(key) && key.find_first_of("=:") == std::string_view::npos;
         for (const char c : key) plain = plain && !Control(c);
         if (plain) return put(key);
         ++quotedNames_;
@@ -305,6 +318,7 @@ private:
         pair(key, "");
     }
     void escaped(std::string_view text, bool isKey) {
+        const bool mark = isKey && readsAsMark(text);
         std::uint32_t code = 0;
         for (std::size_t at = 0; at < text.size();) {
             const auto start = at;
@@ -320,7 +334,7 @@ private:
                     put(static_cast<char>(code));
                     break;
                 default:
-                    if (code >= 0x20 && (code < 0x7F || (code > 0x7F && !options_.ascii))) {
+                    if (code >= 0x20 && (code < 0x7F || (code > 0x7F && !options_.ascii && !(mark && start == 0)))) {
                         put(text.substr(start, at - start));
                     } else if (code < 0x10000) {
                         put("\\u");
@@ -358,6 +372,7 @@ private:
             plain = plain && !Control(c) && c != ' ' && c != '=' && c != '#';
             quotable = quotable && !Control(c) && c != '\'';
         }
+        plain = plain && (options_.exported || !readsAsMark(key));
         if (!plain && !quotable) throw Rejected{Error::unsupported_name};
         unusual_ += !identifier;
         if (options_.exported) put("export ");
