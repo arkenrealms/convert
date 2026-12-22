@@ -54,6 +54,7 @@ extended or if the archives themselves are redistributed, for example as LGPL so
 | libde265 1.1.3 | LGPL-3.0-or-later | in the binary, static (through libheif) | As libheif. |
 | LAME 3.100 | LGPL-2.0-or-later; `gain_analysis.*` LGPL-2.1-or-later | in the binary, static (`arken_audio_codecs_v1`) | Relinkable materials, source, licence text and a prominent notice with every copy; no build switch removes it. |
 | libaom 3.15.3 | BSD-2-Clause and AOM Patent License 1.0 | in the binary (through libheif) | Reproduce both texts. The patent licence ends for anyone who starts patent litigation over AV1 implementations. |
+| DejaVu fonts 2.37 | Bitstream Vera and Arev font terms | three faces in the binary, subsets in written PDF files | Reproduce both notices; do not sell a font by itself; rename modified fonts. |
 | libwebp 1.6.0 | BSD-3-Clause and a separate patent grant (`PATENTS`) | in the binary | Reproduce the notice. The patent grant ends for anyone who starts patent litigation over it. |
 | Opus 1.5.2 | BSD-3-Clause; `COPYING` points to separate patent licences | in the binary | Reproduce the notice; read the patent references in `COPYING`. |
 | bzip2 1.0.8 | bzip2-1.0.6 (BSD-style) | in the binary | Keep the notice with source; do not claim to have written it; mark changed versions; do not use the author's name for promotion. |
@@ -67,6 +68,7 @@ extended or if the archives themselves are redistributed, for example as LGPL so
 | Unicode data in generated tables | Unicode License | in the binary, as derived tables | Reproduce the Unicode copyright and permission notice (under "Embedded data and test fixtures"; check the copy against the original). |
 | X11 `rgb.txt` colour names | MIT-style X11 terms | in the binary, as a table | Reproduce the notice; no use of the holder's name in advertising without permission. |
 | BLAKE2 and PPMd files in libarchive 3.8.8 | CC0-1.0 (or OpenSSL, Apache-2.0); public domain | in the binary (`arken_fmt_libarchive_v1`) | None. Do not enable parts of libarchive that are not compiled without checking their terms. |
+| Adobe Core 14 AFM widths | Adobe AFM notice | in the binary, as a table | Keep the Adobe copyright notices and permission paragraph; mark the data as modified. |
 
 No component with a CDDL, MPL or AGPL licence, and no licence with an advertising clause
 (four-clause BSD), was found. "No use of the name in advertising" terms (X11, Unicode, BSD-3-Clause
@@ -105,6 +107,7 @@ licences do not apply to the binary.
 | tinyexr | 1.0.13 | BSD-3-Clause | exr | yes |
 | Fraunhofer FDK AAC | 2.0.3 | FDK-AAC (not OSI-approved) | aac | yes |
 | libarchive (reader) | 3.8.8 | BSD-2-Clause, with CC0 and public-domain files | libarchive | yes |
+| DejaVu fonts | 2.37 | Bitstream-Vera, with Arev terms | pdfw | yes |
 | WOFF2 | 1.0.2 | MIT | woff2 | yes |
 | Generated data tables | see section | Unicode, X11, PSF-2.0 sources | several capsules | yes |
 | nlohmann/json | 3.12.0 (commit `f8eee1bb`) | MIT | MCP protocol, schema runtime | yes |
@@ -132,7 +135,7 @@ typed tool accepts them.
   encoding; zlib inflation for TIFF Deflate and JPEG for TIFF and BLP) and
   `arken_document_extraction_v1` (memory-only raw-deflate inflation of ZIP members for DOCX,
   XLSX, ODS, PPTX, ODT, ODP and EPUB). Format capsules compile their own private copies of the
-  same headers, mostly for inflation. All capsules that name the recipe: `arken_document_extraction_v1`, `arken_fmt_avro_v1`, `arken_fmt_exr_v1`, `arken_fmt_hwp_v1`, `arken_fmt_officealias_v1`, `arken_fmt_ora_v1`, `arken_fmt_parquet_v1`, `arken_fmt_shapefile_v1`, `arken_fmt_threemf_v1`, `arken_fmt_woff_v1`, `arken_fmt_xcf_v1`, `arken_fmt_xps_v1`, `arken_image_codecs_v1`.
+  same headers, mostly for inflation. All capsules that name the recipe: `arken_document_extraction_v1`, `arken_fmt_avro_v1`, `arken_fmt_comic_v1`, `arken_fmt_exr_v1`, `arken_fmt_hwp_v1`, `arken_fmt_matroska_v1`, `arken_fmt_odfw_v1`, `arken_fmt_officealias_v1`, `arken_fmt_ora_v1`, `arken_fmt_parquet_v1`, `arken_fmt_pdf_v1`, `arken_fmt_pdfw_v1`, `arken_fmt_shapefile_v1`, `arken_fmt_threemf_v1`, `arken_fmt_woff_v1`, `arken_fmt_xcf_v1`, `arken_fmt_xps_v1`, `arken_image_codecs_v1`.
 - Modified: no. Headers are used as published.
 
 `LICENSE` (sha256 `bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63`):
@@ -697,7 +700,7 @@ Gregory Maxwell (greg@xiph.org)
 - Licence: CC0-1.0.
 - Used by: MPEG audio decoding. `arken_audio_codecs_v1` compiles it for Layer III with
   `MINIMP3_ONLY_MP3` and `MINIMP3_NO_SIMD`; format capsules compile private copies, also for
-  Layers I and II. All capsules that name the recipe: `arken_audio_codecs_v1`, `arken_fmt_avcontainers_v1`, `arken_fmt_mpa_v1`.
+  Layers I and II. All capsules that name the recipe: `arken_audio_codecs_v1`, `arken_fmt_avcontainers_v1`, `arken_fmt_matroska_v1`, `arken_fmt_mpa_v1`.
 - Modified: no.
 
 `sdk/arken_sdk_dev/third_party/minimp3/LICENSE` (sha256 `6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01`):
@@ -2259,6 +2262,212 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
 
+## DejaVu fonts
+
+- Upstream: https://dejavu-fonts.github.io/
+- Version: 2.37.
+- Pinned archive: `https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2`,
+  sha256 `fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7`
+  (recipe `dejavu-fonts-2.37-v1`, header-only adapter).
+- Licence: Bitstream-Vera, with Arev terms (recipe: `Bitstream-Vera`).
+- Note: The recipe says `Bitstream-Vera`. `LICENSE` holds two sets of terms, Bitstream Vera (Copyright (c) 2003 Bitstream, Inc.) and Arev (Copyright (c) 2006 Tavmjong Bah), and puts the DejaVu changes in the public domain. Modified fonts must not use the names "Bitstream", "Vera", "Tavmjong Bah" or "Arev", and a font may not be sold by itself.
+- Used by: `arken_fmt_pdfw_v1` (glyphs embedded in written PDF files).
+- Compiled: three faces (DejaVu Sans, Sans Bold, Sans Mono) compiled in as data.
+- Modified: no; written PDF files embed subsets.
+
+`LICENSE` (sha256 `7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93`):
+
+~~~~text
+Fonts are (c) Bitstream (see below). DejaVu changes are in public domain.
+Glyphs imported from Arev fonts are (c) Tavmjong Bah (see below)
+
+
+Bitstream Vera Fonts Copyright
+------------------------------
+
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is
+a trademark of Bitstream, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the fonts accompanying this license ("Fonts") and associated
+documentation files (the "Font Software"), to reproduce and distribute the
+Font Software, including without limitation the rights to use, copy, merge,
+publish, distribute, and/or sell copies of the Font Software, and to permit
+persons to whom the Font Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright and trademark notices and this permission notice shall
+be included in all copies of one or more of the Font Software typefaces.
+
+The Font Software may be modified, altered, or added to, and in particular
+the designs of glyphs or characters in the Fonts may be modified and
+additional glyphs or characters may be added to the Fonts, only if the fonts
+are renamed to names not containing either the words "Bitstream" or the word
+"Vera".
+
+This License becomes null and void to the extent applicable to Fonts or Font
+Software that has been modified and is distributed under the "Bitstream
+Vera" names.
+
+The Font Software may be sold as part of a larger software package but no
+copy of one or more of the Font Software typefaces may be sold by itself.
+
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT,
+TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL BITSTREAM OR THE GNOME
+FOUNDATION BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING
+ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
+THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE
+FONT SOFTWARE.
+
+Except as contained in this notice, the names of Gnome, the Gnome
+Foundation, and Bitstream Inc., shall not be used in advertising or
+otherwise to promote the sale, use or other dealings in this Font Software
+without prior written authorization from the Gnome Foundation or Bitstream
+Inc., respectively. For further information, contact: fonts at gnome dot
+org.
+
+Arev Fonts Copyright
+------------------------------
+
+Copyright (c) 2006 by Tavmjong Bah. All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the fonts accompanying this license ("Fonts") and
+associated documentation files (the "Font Software"), to reproduce
+and distribute the modifications to the Bitstream Vera Font Software,
+including without limitation the rights to use, copy, merge, publish,
+distribute, and/or sell copies of the Font Software, and to permit
+persons to whom the Font Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright and trademark notices and this permission notice
+shall be included in all copies of one or more of the Font Software
+typefaces.
+
+The Font Software may be modified, altered, or added to, and in
+particular the designs of glyphs or characters in the Fonts may be
+modified and additional glyphs or characters may be added to the
+Fonts, only if the fonts are renamed to names not containing either
+the words "Tavmjong Bah" or the word "Arev".
+
+This License becomes null and void to the extent applicable to Fonts
+or Font Software that has been modified and is distributed under the 
+"Tavmjong Bah Arev" names.
+
+The Font Software may be sold as part of a larger software package but
+no copy of one or more of the Font Software typefaces may be sold by
+itself.
+
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL
+TAVMJONG BAH BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Except as contained in this notice, the name of Tavmjong Bah shall not
+be used in advertising or otherwise to promote the sale, use or other
+dealings in this Font Software without prior written authorization
+from Tavmjong Bah. For further information, contact: tavmjong @ free
+. fr.
+
+TeX Gyre DJV Math
+-----------------
+Fonts are (c) Bitstream (see below). DejaVu changes are in public domain.
+
+Math extensions done by B. Jackowski, P. Strzelczyk and P. Pianowski
+(on behalf of TeX users groups) are in public domain.
+
+Letters imported from Euler Fraktur from AMSfonts are (c) American
+Mathematical Society (see below).
+Bitstream Vera Fonts Copyright
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera
+is a trademark of Bitstream, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the fonts accompanying this license (“Fonts”) and associated
+documentation
+files (the “Font Software”), to reproduce and distribute the Font Software,
+including without limitation the rights to use, copy, merge, publish,
+distribute,
+and/or sell copies of the Font Software, and to permit persons  to whom
+the Font Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright and trademark notices and this permission notice
+shall be
+included in all copies of one or more of the Font Software typefaces.
+
+The Font Software may be modified, altered, or added to, and in particular
+the designs of glyphs or characters in the Fonts may be modified and
+additional
+glyphs or characters may be added to the Fonts, only if the fonts are
+renamed
+to names not containing either the words “Bitstream” or the word “Vera”.
+
+This License becomes null and void to the extent applicable to Fonts or
+Font Software
+that has been modified and is distributed under the “Bitstream Vera”
+names.
+
+The Font Software may be sold as part of a larger software package but
+no copy
+of one or more of the Font Software typefaces may be sold by itself.
+
+THE FONT SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT,
+TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL BITSTREAM OR THE GNOME
+FOUNDATION
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL,
+SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN
+ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR
+INABILITY TO USE
+THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
+Except as contained in this notice, the names of GNOME, the GNOME
+Foundation,
+and Bitstream Inc., shall not be used in advertising or otherwise to promote
+the sale, use or other dealings in this Font Software without prior written
+authorization from the GNOME Foundation or Bitstream Inc., respectively.
+For further information, contact: fonts at gnome dot org.
+
+AMSFonts (v. 2.2) copyright
+
+The PostScript Type 1 implementation of the AMSFonts produced by and
+previously distributed by Blue Sky Research and Y&Y, Inc. are now freely
+available for general use. This has been accomplished through the
+cooperation
+of a consortium of scientific publishers with Blue Sky Research and Y&Y.
+Members of this consortium include:
+
+Elsevier Science IBM Corporation Society for Industrial and Applied
+Mathematics (SIAM) Springer-Verlag American Mathematical Society (AMS)
+
+In order to assure the authenticity of these fonts, copyright will be
+held by
+the American Mathematical Society. This is not meant to restrict in any way
+the legitimate use of the fonts, such as (but not limited to) electronic
+distribution of documents containing these fonts, inclusion of these fonts
+into other public domain or commercial font collections or computer
+applications, use of the outline data to create derivative fonts and/or
+faces, etc. However, the AMS does require that the AMS copyright notice be
+removed from any derivative versions of the fonts which have been altered in
+any way. In addition, to ensure the fidelity of TeX documents using Computer
+Modern fonts, Professor Donald Knuth, creator of the Computer Modern faces,
+has requested that any alterations which yield different font metrics be
+given a different name.
+
+$Id$
+~~~~
+
+
 ## WOFF2
 
 - Upstream: https://github.com/google/woff2
@@ -2431,6 +2640,68 @@ THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Adobe font metrics and glyph names
+
+`capsule/arken_fmt_pdfw_v1/src/afm_widths.inc` holds advance widths taken from the Adobe Core 14 AFM files.
+Its header:
+
+~~~~text
+Advance widths (1/1000 em) of the PDF standard text fonts in WinAnsiEncoding, 0 = undefined code.
+MODIFIED DERIVATIVE of the Adobe Core 14 AFM files: only the WX values, re-indexed by WinAnsi code.
+Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+This file and the 14 PostScript(R) AFM files it accompanies may be used, copied,
+and distributed for any purpose and without charge, with or without modification,
+provided that all copyright notices are retained; that the AFM files are not
+distributed without this file; that all modifications to this file or any of
+the AFM files are prominently noted in the modified file(s); and that this
+paragraph is not modified. Adobe Systems has no responsibility or obligation
+to support the use of the AFM files.
+~~~~
+
+`capsule/arken_fmt_pdf_v1/src/glyph_data.inc` holds the names and code points of the Adobe Glyph List and
+the ZapfDingbats list (Adobe, BSD-3-Clause), encodings from ISO 32000-1 Annex D and advances from the same AFM
+files. Its header names the sources without the Adobe notice, which is quoted here from the glyph list as
+distributed in fontTools 4.60.1 (`fontTools/agl.py`):
+
+~~~~text
+Copyright 2002-2019 Adobe (http://www.adobe.com/).
+
+Redistribution and use in source and binary forms, with or
+without modification, are permitted provided that the
+following conditions are met:
+
+Redistributions of source code must retain the above
+copyright notice, this list of conditions and the following
+disclaimer.
+
+Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following
+disclaimer in the documentation and/or other materials
+provided with the distribution.
+
+Neither the name of Adobe nor the names of its contributors
+may be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
 ### Test fixtures and samples
