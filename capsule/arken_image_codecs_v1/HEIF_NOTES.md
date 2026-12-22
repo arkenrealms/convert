@@ -251,6 +251,7 @@ independent decoder's agreement.
 | --- | --- | --- | --- |
 | 16384x64 | pixels equal | 0.4 s | not measured |
 | 4032x3024 | pixels equal | 5.2 s | 147 MiB |
+| 8192x8192 (67,108,864 pixels) | pixels equal | 7.8 s | 543 MiB |
 | 16384x4096 (67,108,864 pixels) | pixels equal | 7.8 s | 543 MiB |
 
 ## 5. Other surfaces
