@@ -21,6 +21,8 @@ public:
     [[nodiscard]] std::string_view space() const { return uris_[space_]; }
     [[nodiscard]] const std::vector<Attribute>& attributes() const noexcept { return attributes_; }
     [[nodiscard]] const std::string* attribute(std::string_view name, std::string_view prefix = {}) const noexcept;
+    // An attribute of the current start tag in a namespace whose URI begins with `uri`.
+    [[nodiscard]] const std::string* attributeIn(std::string_view name, std::string_view uri) const;
     [[nodiscard]] const std::string& text() const noexcept { return text_; } // text and comment
     [[nodiscard]] std::size_t depth() const noexcept { return stack_.size(); }
     [[nodiscard]] std::uint64_t instructions() const noexcept { return instructions_; }

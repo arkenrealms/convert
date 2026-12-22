@@ -406,8 +406,12 @@ Encoded WritePo(const Table& table, const WriteOptions& options, const Limits& l
                     if (group.forms.size() >= maximumPluralForms) Fail("plural_limit", "A message has more than 64 plural forms.");
                     group.forms.push_back(&u);
                     if (u.comment != group.comment) Join(group.comment, u.comment, "\n");
-                    for (const auto& flag : SplitFlags(u.flags))
-                        if (!HasFlag(group.flags, flag)) AddFlag(group.flags, flag);
+                    if (!u.flags.empty() && u.flags != group.flags) {
+                        const auto held = SplitFlags(group.flags);
+                        std::set<std::string> known(held.begin(), held.end());
+                        for (const auto& flag : SplitFlags(u.flags))
+                            if (known.insert(flag).second) AddFlag(group.flags, flag);
+                    }
                     continue;
                 }
             }
@@ -457,12 +461,11 @@ Encoded WritePo(const Table& table, const WriteOptions& options, const Limits& l
             if (header && i == headerAt) continue;
             auto& m = messages[i];
             // A state that asks for review must not reach a compiled catalogue as final.
-            for (const auto& flag : SplitFlags(m.flags))
-                if (flag.starts_with("state=needs-") && !HasFlag(m.flags, "fuzzy")) {
-                    m.flags = "fuzzy, " + m.flags;
-                    w.counts.add("marked_fuzzy");
-                    break;
-                }
+            const auto flags = SplitFlags(m.flags);
+            if (std::any_of(flags.begin(), flags.end(), [](const std::string& f) { return f.starts_with("state=needs-"); }) && !HasFlag(m.flags, "fuzzy")) {
+                m.flags = "fuzzy, " + m.flags;
+                w.counts.add("marked_fuzzy");
+            }
             out << "\n";
             WriteComments(out, m);
             if (!m.context.empty()) PoString(out, "msgctxt", m.context);

@@ -119,7 +119,7 @@ private:
             ++inline_;
             const auto name = x_.name();
             if (two_) {
-                if (name == "ph" || name == "sc" || name == "ec") out += value("equiv");
+                if (name == "ph" || name == "sc" || name == "ec") out += x_.attribute("equiv") ? value("equiv") : value("disp");
                 else if (name == "cp") r_.counts.add("control_characters_dropped");
             } else if (name == "x" || name == "bx" || name == "ex") out += value("equiv-text");
         }
@@ -131,15 +131,22 @@ private:
         r_.units.add(std::move(unit));
     }
     void special(Unit& unit, std::string_view kind, std::string text) {
-        if (kind == "context") unit.context = std::move(text);
+        // One of each per unit; a repeated one is counted, not merged.
+        if (text.empty()) return;
+        if (kind == "context" ? !unit.context.empty() : kind == "plural" ? !unit.plural.empty() : flagged_) r_.counts.add("contexts_dropped");
+        else if (kind == "context") unit.context = std::move(text);
         else if (kind == "plural") unit.plural = std::move(text);
-        else unit.flags = text + (unit.flags.empty() ? "" : ", " + unit.flags);
+        else {
+            flagged_ = true;
+            unit.flags = text + (unit.flags.empty() ? "" : ", ") + unit.flags;
+        }
     }
     void state(Unit& unit, const std::string& state) {
         if (!state.empty()) AddFlag(unit.flags, "state=" + state);
     }
     void unit1() {
         Unit unit;
+        flagged_ = false;
         const auto* resname = x_.attribute("resname");
         unit.key = resname ? *resname : value("id");
         if (resname && !value("id").empty() && *resname != value("id")) r_.counts.add("ids_replaced_by_name");
@@ -184,10 +191,15 @@ private:
     }
     void unit2() {
         Unit unit;
+        flagged_ = false;
         const auto* name = x_.attribute("name");
         unit.key = name ? *name : value("id");
         if (name && *name != value("id")) r_.counts.add("ids_replaced_by_name");
         if (value("translate") == "no") AddFlag(unit.flags, "translate=no");
+        // Plural, gender and select module (2.2): the segments are alternatives, not a sequence.
+        const auto* choice = x_.attributeIn("switch", "urn:oasis:names:tc:xliff:pgs:");
+        const bool cases = choice, plural = choice && choice->starts_with("plural") && choice->find(' ') == std::string::npos;
+        std::vector<Unit> alternatives;
         std::size_t segments = 0, translated = 0, untranslated = 0;
         std::string wanted;
         bool mixed = false;
@@ -198,6 +210,11 @@ private:
             if (core("notes")) notes(unit);
             else if (core("segment") || core("ignorable")) {
                 const bool segment = core("segment");
+                if (cases && segment) {
+                    alternatives.push_back(alternative(plural));
+                    ++segments;
+                    continue;
+                }
                 if (segment) {
                     const auto own = value("state");
                     if (segments++ && own != wanted) mixed = true;
@@ -224,12 +241,51 @@ private:
             } else drop();
         }
         if (!segments) Fail("xliff_malformed", "A unit has no segment.");
+        if (cases) {
+            const auto shared = unit.key.size() + unit.context.size() + unit.comment.size() + unit.flags.size();
+            for (auto& a : alternatives) {
+                r_.units.budget.text(shared);
+                a.key = unit.key + a.key;
+                a.context = unit.context;
+                a.comment = std::move(unit.comment); // on the first row only
+                unit.comment.clear();
+                a.flags = unit.flags + (unit.flags.empty() || a.flags.empty() ? "" : ", ") + a.flags;
+                finish(std::move(a));
+            }
+            r_.counts.add("pgs_units_split");
+            return;
+        }
         if (segments > 1) r_.counts.add("segments_joined", segments);
         if (!translated) unit.target.clear();
         else if (untranslated) r_.counts.add("segments_without_target", untranslated);
         if (mixed) r_.counts.add("segment_states_dropped");
         else state(unit, wanted);
         finish(std::move(unit));
+    }
+    // One case of a plural/gender/select unit; the key holds only "[case]" when it is not a
+    // CLDR plural category.
+    Unit alternative(bool plural) {
+        Unit unit;
+        const auto* name = x_.attributeIn("case", "urn:oasis:names:tc:xliff:pgs:");
+        if (!name || name->empty()) Fail("xliff_malformed", "A segment of a plural, gender or select unit has no case.");
+        if (plural && CategoryRank(*name) >= 0) unit.plural = *name;
+        else unit.key = "[" + *name + "]";
+        state(unit, value("state"));
+        bool source = false, target = false;
+        for (;;) {
+            const auto event = x_.next();
+            if (event == Event::end) break;
+            if (event != Event::start) continue;
+            if (core("source") && !source) {
+                source = true;
+                unit.source = content();
+            } else if (core("target") && !target) {
+                target = true;
+                unit.target = content();
+            } else drop();
+        }
+        if (!source) Fail("xliff_malformed", "A segment has no source element.");
+        return unit;
     }
     void notes(Unit& unit) {
         for (;;) {
@@ -252,7 +308,7 @@ private:
     XmlReader& x_;
     Reading& r_;
     std::string core_, original_;
-    bool two_ = false, reported_ = false;
+    bool two_ = false, reported_ = false, flagged_ = false;
     std::uint64_t files_ = 0, inline_ = 0;
     std::set<std::string> ids_;
 };
