@@ -223,6 +223,12 @@ void ShapesAndTables() {
         Group(Join({cell(0, 0, "x"), Group(cell(3, 3, "nested"))}))}))};
     auto result = Expect(File(deck), "H1 Slide 1\nT |A1|B1 more\nT |A2|\nP0 x\nP0 nested\n", "table");
     Check(result.statistics.tables == 1, "table report");
+    // Content of a cell that the grid cannot hold is reported.
+    const auto shapeLink = Record(15, 0, 4082, Record(0, 0, 4083, Join({Words({0, 1}), Num(4, 1), Data(7)})));
+    auto linkedTable = deck;
+    linkedTable.slides = {Slide(Group(Join({Shape(Join({Header(4), Text8("A1")}), shapeLink, anchor(0, 0)), Shape({}, {}, anchor(10, 0), 75)}), table))};
+    result = Expect(File(linkedTable), "H1 Slide 1\nT |A1|\n", "table with dropped content");
+    Check(result.statistics.shapeLinksDropped == 1 && result.statistics.picturesDropped == 1, "table dropped content report");
 
     const auto wordArt = Record(3, 1, 0xf00b, Join({Num(0x80c0, 2), Num(10, 4), Utf16(std::u16string_view(u"Wave\0", 5))}));
     const auto objects = Record(0, 0, 3009, Words({1}));
@@ -253,6 +259,43 @@ void LinksAndFields() {
         Record(15, 3, 4057, CString(2, u"foot")))};
     const auto result = Expect(File(deck), "H1 Slide 1\nP0 See [http://example.org/#part]site or next. 7||foot\n", "links and fields");
     Check(result.statistics.links == 1 && result.statistics.internalLinksDropped == 1 && result.statistics.dateFieldsDropped == 1, "link report");
+}
+
+// Small sources whose repeated fields or long link targets describe far more work than their size.
+void RepeatedText() {
+    const auto field = [](std::uint32_t at) { return Record(0, 0, 4090, Words({at})); };
+    const auto linked = [](std::uint32_t id, std::uint32_t begin, std::uint32_t end) {
+        return Join({Record(15, 0, 4082, Record(0, 0, 4083, Join({Words({0, id}), Num(4, 1), Data(7)}))), Record(0, 0, 4063, Words({begin, end}))});
+    };
+    const auto target = [](std::uint32_t id, std::u16string_view url) {
+        return Record(15, 0, 4055, Join({Record(0, 0, 4051, Words({id})), CString(1, url)}));
+    };
+    // Field text keeps characters beyond the basic plane; controls are counted.
+    Deck deck;
+    deck.slides = {Slide(Shape(Join({Header(4), Text8("*"), field(0)})), Record(15, 3, 4057, CString(2, u"a\U0001F600\xd800\x0001z")))};
+    auto result = Expect(File(deck), "H1 Slide 1\nP0 a\xf0\x9f\x98\x80\xef\xbf\xbdz\n", "field characters");
+    Check(result.statistics.charactersRepaired == 1 && result.statistics.charactersDropped == 1, "field character report");
+
+    // 40,000 fields that each repeat a footer of 400,000 control characters: 16 billion steps if unchecked.
+    constexpr std::uint32_t count = 40'000;
+    Data fields;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const auto one = field(i);
+        fields.insert(fields.end(), one.begin(), one.end());
+    }
+    deck.slides = {Slide(Shape(Join({Header(4), Text8(std::string(count, '*')), fields})), Record(15, 3, 4057, CString(2, std::u16string(400'000, u'\x0001'))))};
+    Reject(File(deck), ppt::Error::model_limit, "repeated field text");
+
+    // One link with a 1,000,000 character target over 1,000,000 characters: one run, no comparison per character.
+    deck = {};
+    deck.documentExtra = Record(15, 0, 1033, Join({target(1, std::u16string(1'000'000, u'u')), target(2, u"http://example.org/"), target(3, u"http://example.org/")}));
+    deck.slides = {Slide(Shape(Join({Header(4), Text8(std::string(1'000'000, 'x')), linked(1, 0, 1'000'000)})))};
+    result = ppt::Extract(File(deck));
+    Check(result && result.document.blocks.size() == 2 && result.document.blocks[1].runs.size() == 1
+        && result.document.blocks[1].runs[0].link.size() == 1'000'000, "long link target");
+    // Adjacent links to the same target stay one run; text after a link is a run of its own.
+    deck.slides = {Slide(Shape(Join({Header(4), Text8("abcd\rab"), linked(2, 0, 2), linked(3, 2, 3), linked(3, 5, 6)})))};
+    Expect(File(deck), "H1 Slide 1\nP0 [http://example.org/]abcd\nP0 [http://example.org/]ab\n", "adjacent links");
 }
 
 void EditHistory() {
@@ -454,6 +497,7 @@ int main(int argc, char** argv) {
         TextAndLists();
         ShapesAndTables();
         LinksAndFields();
+        RepeatedText();
         EditHistory();
         Rejections();
         Boundaries();

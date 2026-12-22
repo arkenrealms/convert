@@ -702,10 +702,17 @@ private:
             if (HasText(current.runs)) out.push_back(std::move(current));
             open = false;
         };
+        const std::string* runTarget = nullptr; // of the last run
         const auto append = [&](std::uint32_t c, bool bold, bool italic, const std::string* target) {
             auto& runs = current.runs;
-            if (runs.empty() || runs.back().bold != bold || runs.back().italic != italic
-                || (target ? runs.back().link != *target : !runs.back().link.empty())) {
+            // Targets can be long: compare them only where the link changes, and charge for it.
+            bool sameTarget = target == runTarget;
+            if (!sameTarget && target && runTarget && !runs.empty()) {
+                need(target->size());
+                sameTarget = *target == *runTarget;
+            }
+            runTarget = target;
+            if (runs.empty() || runs.back().bold != bold || runs.back().italic != italic || !sameTarget) {
                 need(sizeof(doc::Run) * 2 + (target ? target->size() : 0));
                 doc::Run run;
                 run.bold = bold;
@@ -737,16 +744,17 @@ private:
             }
             while (field < body.fields.size() && body.fields[field].first < i) ++field;
             if (field < body.fields.size() && body.fields[field].first == i && c.first == '*') {
-                for (const auto unitValue : fieldText(body.fields[field].second, slide)) {
-                    if (unitValue >= 0x20 && (unitValue < 0xd800 || unitValue >= 0xe000)) {
-                        need(4);
-                        append(unitValue, format.bold, format.italic, target);
-                    }
+                const auto value = fieldText(body.fields[field].second, slide);
+                need(value.size() * 4); // each field repeats the stored text
+                for (std::size_t k = 0; k < value.size();) {
+                    const auto part = unit(value.size(), k, [&](std::size_t at) { return value[at]; });
+                    if (printable(part.first)) append(part.first, format.bold, format.italic, target);
+                    else ++stats_.charactersDropped;
+                    k += part.second;
                 }
             } else if (c.first == 0x0b || c.first == 0x0a) {
                 append('\n', format.bold, format.italic, target);
-            } else if ((c.first < 0x20 && c.first != 0x09) || (c.first >= 0x7f && c.first < 0xa0)
-                       || c.first == 0xfffe || c.first == 0xffff) {
+            } else if (!printable(c.first)) {
                 ++stats_.charactersDropped;
             } else {
                 append(c.first, format.bold, format.italic, target);
@@ -755,6 +763,9 @@ private:
         }
         if (open) finish();
         return out;
+    }
+    static bool printable(std::uint32_t c) {
+        return (c >= 0x20 || c == 0x09) && (c < 0x7f || c >= 0xa0) && c != 0xfffe && c != 0xffff;
     }
     std::u16string fieldText(Field field, const SlideContext& slide) {
         const auto& footers = *slide.footers;
@@ -911,6 +922,11 @@ private:
     static bool isTitle(int placeholder, int type) {
         return placeholder == 13 || placeholder == 15 || placeholder == 17 || type == 0 || type == 6;
     }
+    void countDropped(const Shape& shape) {
+        if (shape.object) ++stats_.objectsDropped;
+        else if (shape.kind == 75) ++stats_.picturesDropped;
+        if (shape.link) ++stats_.shapeLinksDropped;
+    }
     void visitShape(Bytes body, SlideContext& slide) {
         const auto shape = readShape(body);
         if (shape.flags & 8) {
@@ -924,12 +940,7 @@ private:
             for (auto& paragraph : found) slide.notesText.push_back(std::move(paragraph));
             return;
         }
-        if (shape.object) {
-            ++stats_.objectsDropped;
-        } else if (shape.kind == 75) {
-            ++stats_.picturesDropped;
-        }
-        if (shape.link) ++stats_.shapeLinksDropped;
+        countDropped(shape);
         if (shape.footerPlaceholder) {
             ++stats_.footerPlaceholdersDropped;
             return;
@@ -994,6 +1005,7 @@ private:
         block.rows.assign(tops.size(), doc::Row(lefts.size()));
         bool any = false;
         for (const auto& cell : cells) {
+            countDropped(cell.shape);
             const auto row = std::lower_bound(tops.begin(), tops.end(), cell.shape.anchor[1]) - tops.begin();
             const auto column = std::lower_bound(lefts.begin(), lefts.end(), cell.shape.anchor[0]) - lefts.begin();
             int type = -1;
