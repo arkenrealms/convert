@@ -107,7 +107,7 @@ extension.
 | Family | Maximum source | Read and write | Read only | Write only |
 | --- | --- | --- | --- | --- |
 | archive | 256 MiB | `brotli`, `bzip2`, `gzip`, `lz4`, `lzma`, `sevenzip`, `tar`, `xz`, `zip`, `zstd` | `cfb` | – |
-| audio | 64 MiB | `aiff`, `alac`, `amr`, `au`, `caf`, `flac`, `mp3`, `opus`, `raw`, `rf64`, `vorbis`, `w64`, `wav`, `wavpack` | `awb`, `m4a`, `mp1`, `mp2` | – |
+| audio | 64 MiB | `aac`, `aiff`, `alac`, `amr`, `au`, `caf`, `flac`, `m4a`, `mp3`, `opus`, `raw`, `rf64`, `vorbis`, `w64`, `wav`, `wavpack` | `awb`, `mp1`, `mp2` | – |
 | bibliography | 64 MiB | `bibtex`, `csljson`, `ris` | `endnotexml`, `medline` | – |
 | calendar | 64 MiB | `ical` | – | – |
 | code | 64 MiB | – | – | `py` |
@@ -117,15 +117,15 @@ extension.
 | ebook | 32 MiB | `epub`, `fb2` | `azw3`, `mobi` | – |
 | email | 64 MiB | – | `eml`, `emlx`, `mbox`, `msg`, `tnef` | – |
 | encoding | 64 MiB | `ascii85`, `base32`, `base64`, `bin`, `der`, `hex`, `pem`, `uue` | – | – |
-| font | 32 MiB | `otf`, `ttc`, `ttf`, `woff` | – | – |
+| font | 32 MiB | `otf`, `ttc`, `ttf`, `woff`, `woff2` | – | – |
 | geo | 64 MiB | `geojson`, `gpx`, `kml` | `shapezip`, `shp` | – |
 | image | 64 MiB | `avif`, `bmp`, `farbfeld`, `gif`, `hdr`, `icns`, `ico`, `jpeg`, `pam`, `pbm`, `pfm`, `pgm`, `png`, `pnm`, `ppm`, `qoi`, `ras`, `sgi`, `tga`, `tiff`, `wbmp`, `webp`, `xbm`, `xpm` | `cur`, `dds`, `exr`, `heic`, `kra`, `ora`, `psb`, `psd`, `xcf` | – |
 | localisation | 64 MiB | `androidxml`, `arb`, `po`, `resx`, `strings`, `xliff` | `mo` | – |
-| markup | 8 MiB | `html`, `markdown` | – | `asciidoc`, `bbcode`, `dokuwiki`, `jira`, `mediawiki`, `org`, `rst`, `textile` |
+| markup | 8 MiB | `html`, `markdown` | – | `asciidoc`, `bbcode`, `docbook`, `dokuwiki`, `jira`, `latex`, `man`, `mediawiki`, `org`, `rst`, `textile`, `typst` |
 | model | 64 MiB | `amf`, `glb`, `gltf`, `obj`, `off`, `ply`, `stl`, `threemf` | `dae` | – |
 | playlist | 64 MiB | `asx`, `cue`, `m3u`, `pls`, `wpl`, `xspf` | – | – |
 | subtitle | 8 MiB | `ass`, `lrc`, `microdvd`, `sami`, `sbv`, `scc`, `srt`, `subviewer`, `ttml`, `vtt`, `ytjson` | `ebustl`, `ytxml` | – |
-| table | 32 MiB | `csv`, `dbf`, `sql`, `tsv` | `dta`, `fods`, `ods`, `ots`, `parquet`, `por`, `sas7bdat`, `sav`, `xlsb`, `xlsm`, `xlsx`, `xltm`, `xltx`, `xpt` | – |
+| table | 32 MiB | `csv`, `dbf`, `sql`, `tsv`, `xlsx` | `dta`, `fods`, `ods`, `ots`, `parquet`, `por`, `sas7bdat`, `sav`, `xls`, `xlsb`, `xlsm`, `xltm`, `xltx`, `xpt` | – |
 | video | 64 MiB | – | `avi`, `flv`, `mov`, `mp4`, `mpegps`, `mpegts`, `threegp` | – |
 
 A format's own limits (pixels, samples, cells, pages, nesting) are in its capsule's `NOTES.md`
@@ -155,9 +155,10 @@ and can be lower. For images the family also bounds the decoded pixels; see
 - **JPEG XL**.
 - **JPEG 2000**, also inside ICNS files.
 - **SVG** rendering.
-- **AAC audio.** Tracks in MP4, MOV, MKV and MPEG-TS that hold AAC are rejected by name.
+- **AAC outside `.aac` and MP4-family files**: AAC in AVI, FLV, MPEG-TS and Matroska is rejected by name, as are
+  LATM, ADIF and xHE-AAC. HE-AAC and multichannel AAC are read, not written. The AAC codec's licence grants no
+  patent licence; see the audit in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **RAR, CAB, LHA, cpio and ISO** archives.
-- **XLS** workbooks (Excel 97-2003).
 
 Each capsule's `NOTES.md` ends with its own list of known gaps.
 
