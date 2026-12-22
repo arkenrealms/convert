@@ -98,8 +98,14 @@ void prepare(const fs::path& root) {
  };
  const auto converted=[&](Json arguments,const std::string& from,const std::string& to,const R::Registry::Conversion& reference,const std::string& label) {
   const auto name=std::to_string(conversions++);write(root/"expected"/name,reference.bytes);
+  // The fields convert_file adds to the report of the conversion, from the names in the request.
+  const auto source=arguments.at("source_path").get<std::string>(),output=arguments.at("output_path").get<std::string>();
+  const auto* named=arguments.contains("input_format")?nullptr:r.formatForFileName(source);const auto* suggested=r.formatForFileName(output);
+  Json added{{"input_format_source",arguments.contains("input_format")?"argument":named&&named->id==from?"name":"content"}};
+  if(named&&named->id!=from)added["name_format"]=named->id;
+  if(suggested&&std::ranges::none_of(r.format(to)->extensions,[&](const auto& e){return output.ends_with("."+e);}))added["output_extension_format"]=suggested->id;
   call("convert_file",arguments,"converted",label,{{"expected",name},{"output",arguments.at("output_path")},{"input_format",from},{"output_format",to},
-   {"media_type",r.format(to)->mediaType},{"route",reference.route},{"lossy",lossy(reference)},{"report_entries",reference.report.size()}});
+   {"media_type",r.format(to)->mediaType},{"route",reference.route},{"lossy",lossy(reference)},{"report_entries",reference.report.size()},{"added",added}});
  };
  send({{"method","initialize"},{"params",{{"protocolVersion","2025-11-25"},{"capabilities",Json::object()},{"clientInfo",{{"name","convert-format-proof"},{"version","1"}}}}}},"any","initialize");
  call("list_formats",Json::object(),"listing","list_formats",{{"family",""}});
@@ -158,6 +164,9 @@ void prepare(const fs::path& root) {
   if(from.empty()||to.empty())continue;
   inferredFrom.insert(pair.from);
   const auto& bytes=r.samples()[pair.sample].bytes;const auto input="inputs/inferred-"+pair.from+"."+from;write(root/"files"/input,bytes);
+  if(const auto matches=R::SniffFormats(r,bytes);r.format(pair.from)->sniff&&matches.size()==1&&matches.front()!=pair.from) {
+   notes+="content of "+pair.from+" named ."+from+" is taken for "+matches.front()+"\n";continue;
+  }
   const auto label="name-inferred "+pair.from+" to "+pair.to;
   converted({{"source_path",input},{"output_path","outputs/inferred-"+pair.from+"."+to}},pair.from,pair.to,convert(pair.from,pair.to,bytes,{},label),label);
  }
@@ -194,6 +203,38 @@ void prepare(const fs::path& root) {
  for(std::size_t i=0;i<r.transcoders().size();++i){const auto& t=r.transcoders()[i];exercise(t.options,assembly.transcoderOwners[i],[&](const Pair& p){return p.from==t.from&&p.to==t.to;});}
  for(std::size_t i=0;i<r.transforms().size();++i){const auto& t=r.transforms()[i];exercise(t.options,assembly.transformOwners[i],[&](const Pair& p){return reads(p,t.from)&&writes(p,t.to);});}
  for(std::size_t i=0;i<r.filters().size();++i){const auto& f=r.filters()[i];exercise(f.options,assembly.filterOwners[i],[&](const Pair& p){return reads(p,f.model)&&writes(p,f.model);});}
+
+ // Names that contradict the content, or the output format.
+ const auto sampleOf=[&](std::string_view id)->const Buffer& {for(const auto& s:r.samples())if(s.format==id)return s.bytes;throw std::runtime_error("no sample of "+std::string(id));};
+ const auto& png=sampleOf("png");
+ for(const char* name:{"inputs/really-png.jpg","inputs/really-png.csv","inputs/right.png"})write(root/"files"/name,png);
+ const auto bmp=convert("png","bmp",png,{},"png to bmp under other names");check(bool(bmp),"png sample to bmp");
+ converted({{"source_path","inputs/really-png.jpg"},{"output_path","outputs/content-wins.bmp"}},"png","bmp",bmp,"a PNG named .jpg");
+ converted({{"source_path","inputs/right.png"},{"output_path","outputs/name-agrees.bmp"}},"png","bmp",bmp,"a PNG named .png");
+ converted({{"source_path","inputs/really-png.jpg"},{"output_path","outputs/argument.bmp"},{"input_format","png"}},"png","bmp",bmp,"a PNG named .jpg with input_format");
+ converted({{"source_path","inputs/right.png"},{"output_path","outputs/other-extension.jpg"},{"output_format","bmp"}},"png","bmp",bmp,"BMP written to a .jpg name");
+ rejected({{"source_path","inputs/right.png"},{"output_path","outputs/c1.bmp"},{"input_format","jpeg"}},"an explicit wrong input_format is obeyed","The content looks like png, not jpeg. (");
+ rejected({{"source_path","inputs/really-png.csv"},{"output_path","outputs/c2.tsv"}},"a PNG named .csv","The content looks like png, not csv. (");
+ write(root/"files/inputs/really-png.docx",png);
+ rejected({{"source_path","inputs/really-png.docx"},{"output_path","outputs/c6.txt"}},"content without a conversion","The content is png although the file name suggests docx. (conversion_unavailable)");
+ rejected({{"source_path","inputs/really-png.csv"},{"output_path","outputs/c7.png"}},"a PNG named .csv to an image","No conversion is registered from csv to png. The content looks like png, not csv. (conversion_unavailable)");
+ // A format without a signature keeps its name, whatever the content looks like.
+ const auto kept=[&](const char* from,const char* to,const char* other,std::string_view text) {
+  const auto bytes=std::as_bytes(std::span(text));const auto label=std::string(other)+"-like content named ."+from;
+  check(!r.format(from)->sniff&&R::SniffFormats(r,bytes)==std::vector<std::string>{other},label+" is not a useful case");
+  const auto input=std::string("inputs/kept.")+from;write(root/"files"/input,bytes);
+  const auto reference=convert(from,to,bytes,{},label);check(bool(reference),label+" does not convert");
+  converted({{"source_path",input},{"output_path",std::string("outputs/kept-")+from+"."+to}},from,to,reference,label);
+ };
+ kept("csv","tsv","mp3","ID3,name\n1,a\n");
+ kept("txt","html","html","<!DOCTYPE html>\n<html><body><p>a</p></body></html>\n");
+ write(root/"files/inputs/text.png",std::as_bytes(std::span("plain text",10)));
+ rejected({{"source_path","inputs/text.png"},{"output_path","outputs/c3.bmp"}},"a text file named .png","The content has no png signature and matches no other registered format. (");
+ auto both=png;for(const char c:std::string_view("TRUEVISION-XFILE.\0",18))both.push_back(std::byte(c));
+ write(root/"files/inputs/two-signatures.bmp",both);
+ rejected({{"source_path","inputs/two-signatures.bmp"},{"output_path","outputs/c5.png"}},"several signatures leave the name in charge","The content looks like png, tga, not bmp. (");
+ auto large=png;large.resize(R::FamilyLimits("image").maximumSourceBytes+1);write(root/"files/inputs/large.png",large);
+ rejected({{"source_path","inputs/large.png"},{"output_path","outputs/c4.bmp"}},"an image above its family limit","no larger than "+std::to_string(R::FamilyLimits("image").maximumSourceBytes/(1024*1024))+" MiB.","RangeError");
 
  // Rejections: nothing below may create a file.
  check(!pairs.empty(),"no sample converts to anything");
@@ -293,7 +334,10 @@ void verify(const fs::path& root) {
   if(!output||!reference){failures.add(label+": output file missing");continue;}
   failures.expect(*output==*reference,label+": the server's bytes differ from the in-process conversion (not deterministic)");
   failures.expect(value.at("output_path")==data.at("output")&&value.at("output_bytes")==output->size()&&value.at("sha256")==digest(*output)&&value.at("durable")==true,label+": file metadata: "+value.dump());
-  const auto report=Json::parse(value.at("report").get<std::string>(),nullptr,false);
+  auto report=Json::parse(value.at("report").get<std::string>(),nullptr,false);Json added=Json::object();
+  if(report.is_object())for(const char* field:{"input_format_source","name_format","output_extension_format"})
+   if(report.contains(field)){added[field]=report.at(field);report.erase(field);}
+  failures.expect(added==data.at("added"),label+": report says "+added.dump()+", expected "+data.at("added").dump());
   failures.expect(report.is_object()&&report.empty()==(data.at("report_entries")==0),label+": report is not the JSON object of the conversion report");
   for(const char* field:{"input_format","output_format","media_type","route","lossy"})
    failures.expect(value.at(field)==data.at(field),label+": "+field+" is "+value.at(field).dump()+", expected "+data.at(field).dump());

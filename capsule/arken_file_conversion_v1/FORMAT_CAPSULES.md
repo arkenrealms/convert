@@ -119,7 +119,10 @@ process and through the server, and requires identical bytes. A sample must be a
 of its format's readers and convert within 20 CPU seconds.
 
 `capsule/arken_file_conversion_v1/formats.hpp` holds the per-family limits and the built-in formats.
-Report entries become JSON: `true`/`false` and whole numbers as such, a repeated name as an array;
+Report entries become JSON strings, a repeated name an array; `true`/`false` and whole numbers become
+JSON scalars only under a count or flag name of the built-in formats or a name ending in `_dropped` or
+`_count`, so name counters that way. `convert_file` adds `input_format_source`, `name_format` and
+`output_extension_format` itself.
 `{"lossy_output", "true"}` marks a result lossy when only some options make it so.
 
 After adding a format, regenerate the catalogue that `ConvertFormats.Catalogue` checks:
