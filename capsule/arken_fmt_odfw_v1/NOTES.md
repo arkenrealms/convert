@@ -26,7 +26,7 @@ OASIS ODF 1.3 RELAX NG schemas; the one extension used is `calcext:value-type="e
 | skipped list level | an item without a paragraph around the deeper list (no label appears) |
 | table | `table:table`, one column width, thin borders; short rows are padded with cells |
 | block quote | paragraph style `Quotations` |
-| code block | one paragraph, style `Preformatted Text`, line breaks inside; one final line end is a terminator and starts no line |
+| code block | one paragraph, style `Preformatted Text`, line breaks inside; one final line end (LF, CR LF or CR, also split across runs) is a terminator and starts no line |
 | thematic break | empty paragraph with a bottom border (`Horizontal Line`), or a page break |
 | empty document | one empty paragraph |
 
