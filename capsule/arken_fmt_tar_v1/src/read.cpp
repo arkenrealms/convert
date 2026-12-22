@@ -167,6 +167,11 @@ private:
                 // An empty tar is only zero blocks; one short zero run is not evidence of a tar.
                 if (number_ == 0 && (source_.size() < 2 * block || !AllZero(source_))) return Error::not_tar;
                 const auto rest = source_.subspan(at_);
+                // One zero block with another header right behind it is damage, not the end: stopping would lose entries.
+                if (rest.size() >= 2 * block && !AllZero(rest.subspan(block, block)) && ChecksumMatches(rest.subspan(block, block))) {
+                    ++number_;
+                    return Error::invalid_header;
+                }
                 const auto extra = std::find_if(rest.begin(), rest.end(), [](std::byte b) { return b != std::byte{0}; });
                 statistics.trailingBytesIgnored = static_cast<std::uint64_t>(rest.end() - extra);
                 return Error::none;

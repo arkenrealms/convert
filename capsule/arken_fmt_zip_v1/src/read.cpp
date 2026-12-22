@@ -148,6 +148,8 @@ private:
                 if (needed) return Error::malformed_directory;
                 return admit(disk, startDisk, here, total, size, offset, limit);
             }
+            // A version 2 record with an algorithm id announces an encrypted central directory, whose counts may be masked.
+            if (Le64(source_, at + 4) >= 44 + 28 && Le16(source_, at + 14) >= 62 && Le16(source_, at + 74) != 0) return Error::encrypted;
             if (Le32(source_, locator + 4) != 0 || Le32(source_, locator + 16) > 1) return Error::multi_volume;
             const auto agree = [](std::uint64_t narrow, std::uint64_t sentinel, std::uint64_t wide) { return narrow == sentinel || narrow == wide; };
             const std::uint64_t disk64 = Le32(source_, at + 16), start64 = Le32(source_, at + 20), here64 = Le64(source_, at + 24),
@@ -226,7 +228,7 @@ private:
         const auto raw = AsText(item.rawName);
         std::string path;
         bool unicode = (item.flags & 0x800) != 0 || archive_rules::IsAscii(raw) || options_.unflaggedNamesAreUtf8;
-        bool owner = false, aes = false, timed = false;
+        bool owner = false, aes = false, timed = false, fraction = false, unknown = false;
         std::int64_t modified = 0, ntfs = 0;
         bool hasNtfs = false;
         std::string_view unicodePath;
@@ -238,14 +240,17 @@ private:
                     const std::uint64_t ticks = Le64(data, 8);
                     ntfs = static_cast<std::int64_t>(ticks / 10'000'000) - fileTimeEpoch;
                     hasNtfs = ticks != 0;
+                    fraction = ticks % 10'000'000 != 0;
                 } else if (id == extraUnixUid || id == extraUnixUid16) owner = true;
                 else if (id == extraAes) aes = true;
+                else if (id != extraZip64 && id != extraUnicodePath && id != extraTime && id != extraUnixOld && id != extraNtfs) unknown = true;
             })) return Error::malformed_entry;
         if (aes) return Error::encrypted;
         if (!unicodePath.empty() && !(item.flags & 0x800)) { path = unicodePath; unicode = true; }
         else if (unicode) path = raw;
         else { path = FromCp437(raw); ++statistics().cp437Names; }
         if (owner) ++statistics().ownershipDropped;
+        if (unknown) ++statistics().extraFieldsDropped;
 
         auto& entry = item.entry;
         const bool slash = path.ends_with('/');
@@ -258,7 +263,8 @@ private:
                 if (slash) return Error::malformed_entry;
                 entry.kind = ArchiveEntryKind::symlink;
             } else if (form == 0040000) entry.kind = ArchiveEntryKind::directory;
-            else if (form == 0010000 || form == 0020000 || form == 0060000 || form == 0140000) item.skipped = true;
+            // Info-ZIP marks content piped through standard input (`zip out.zip -`) as a FIFO: with data it is a file.
+            else if (form == 0010000 || form == 0020000 || form == 0060000 || form == 0140000) item.skipped = item.size == 0;
         } else if (!slash && (attributes & 0x10) && item.size == 0) entry.kind = ArchiveEntryKind::directory; // DOS directory bit
         if (entry.kind == ArchiveEntryKind::directory && item.size != 0) return Error::malformed_entry;
         const auto rule = FromPathError(archive_rules::CheckPath(path));
@@ -267,7 +273,10 @@ private:
 
         entry.hasModified = true;
         if (timed) entry.modifiedUnixSeconds = modified;
-        else if (hasNtfs) entry.modifiedUnixSeconds = ntfs;
+        else if (hasNtfs) {
+            entry.modifiedUnixSeconds = ntfs;
+            if (fraction) ++statistics().subsecondTimesRounded;
+        }
         else {
             const unsigned time = Le16(header, 12), date = Le16(header, 14);
             const unsigned day = date & 31, month = (date >> 5) & 15, year = 1980 + (date >> 9);
@@ -360,7 +369,7 @@ private:
             const auto packed = Slice(source_, item.dataOffset, item.compressed);
             std::vector<std::byte> data;
             if (item.method == 0) data.assign(packed.begin(), packed.end());
-            else {
+            else if (item.compressed != 0 || item.size != 0) { // some tools mark an empty entry deflate and write no stream
                 const auto error = inflateInto(inflater.stream, packed, item.size, data);
                 if (error != Error::none) return error;
             }
