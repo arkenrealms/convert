@@ -54,11 +54,13 @@ Output pixels are the size rounded up (within 0.001).
 
 ### Limits (all checked before the work)
 
-Source 64 MiB; XML text 32 MiB; 250,000 start tags; nesting 256; 1,024 attributes per element; output 8192
+Source 64 MiB; XML text 32 MiB; 250,000 start tags; nesting 256; 1,024 attributes per element;
+256 namespace declarations in scope; output 8192
 per side and 32 Mpixel (also `maximumModelBytes / 4`); 500,000 elements after `use` expansion; reference,
 expansion and render nesting 512; 256 MiB of attribute values including copies; 512 MiB of live offscreen
 layers and decoded images; 16 Mpixel per embedded image; 2e10 counted work units (about one per blended
-pixel; counted from geometry, never timed, so results are deterministic).
+solid pixel, 5 per gradient pixel and 16 per pattern or image pixel, plus selector conditions and image
+decoding; counted from geometry and headers, never timed, so results are deterministic).
 
 Rejected: any DOCTYPE with an internal subset (`dtd_internal_subset`; older Adobe Illustrator exports
 have one), undefined entities, malformed or truncated XML, anything whose root is not an SVG `svg`.
@@ -83,11 +85,13 @@ Exact-file replacements are under `recipes/patches/generated/{plutovg-1.3.3,luna
   output return failure; images only from `data:`; system fonts compiled out.
 - Bounded: `ResourceBudget` for work, layers, attribute bytes, elements and depth; `use` expansion, clip
   and mask chains, dash counts, curve flattening; offscreen layers clipped to their target.
+- Embedded images: decode work (pixels, progressive scans, inflate and LZW expansion) is counted before
+  decoding, and no decoder allocation exceeds 288 MiB.
 - Hangs fixed: `:first-of-type`/`:last-of-type` after another type, an unterminated `/*` at offset 1, infinite
   segments in the dasher, 2^31 curve subdivisions on non-finite input.
 - Undefined behaviour fixed: float to integer casts, fixed-point overflow, a guard band of 32768 pixels
   around the canvas for huge geometry.
-- Rendering fixed: gradients interpolate straight alpha, equal gradient offsets, strokes under non-uniform
+- Rendering fixed: holes in strokes wider than their shape, several stops at offset 1, gradients interpolate straight alpha, equal gradient offsets, strokes under non-uniform
   scale or skew, start points of circles and rounded rectangles, percentage and automatic radii, exact
   pattern periods, bilinear image sampling with box reduction, automatic image size, `color` before
   `currentColor`, invalid lengths ignored.
@@ -107,4 +111,6 @@ Exact-file replacements are under `recipes/patches/generated/{plutovg-1.3.3,luna
   for an internal subset.
 - AddressSanitizer with UBSan and `float-cast-overflow`, third-party code included: clean over the test
   suite, the resvg corpus and 6,500 mutated corpus files.
+- Independent review: 800 files from matplotlib, simple-icons and SuperTinyIcons (sampled) and 400 random
+  wide strokes against librsvg; adversarial selector, namespace, `url()` run, gradient and image bombs.
 - `svg_tests --render in.svg out.rgba [width]` renders one file for such comparisons.

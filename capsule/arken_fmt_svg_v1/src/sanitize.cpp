@@ -11,6 +11,7 @@ namespace arken::fmt::svg::detail {
 namespace {
 constexpr std::string_view svgNamespace = "http://www.w3.org/2000/svg";
 constexpr std::string_view xlinkNamespace = "http://www.w3.org/1999/xlink";
+constexpr std::size_t maximumBindings = 256; // namespace declarations in scope
 constexpr std::string_view xmlNamespace = "http://www.w3.org/XML/1998/namespace";
 
 void AppendUtf8(std::string& out, std::uint32_t cp) {
@@ -235,6 +236,13 @@ private:
         if (prefix == "xml") { bound = true; return xmlNamespace; }
         return {};
     }
+    // Every name lookup walks the live bindings, so their number is bounded; repeating one is free.
+    void bind(std::string_view prefix, std::string uri) {
+        bool bound = false;
+        if (resolve(prefix, bound) == uri && bound) return;
+        if (bindings_.size() >= maximumBindings) throw Failure{Error::attribute_limit};
+        bindings_.push_back({prefix, std::move(uri)});
+    }
     void endTag() {
         at_ += 2;
         const auto tag = name();
@@ -332,8 +340,8 @@ private:
         frame.name = tag;
         frame.bindings = bindings_.size();
         for (const auto& item : attributes_) {
-            if (item.name == "xmlns") bindings_.push_back({{}, DecodeEntities(item.raw)});
-            else if (item.name.starts_with("xmlns:")) bindings_.push_back({item.name.substr(6), DecodeEntities(item.raw)});
+            if (item.name == "xmlns") bind({}, DecodeEntities(item.raw));
+            else if (item.name.starts_with("xmlns:")) bind(item.name.substr(6), DecodeEntities(item.raw));
         }
         const auto colon = tag.find(':');
         const auto prefix = colon == std::string_view::npos ? std::string_view() : tag.substr(0, colon);

@@ -1101,6 +1101,10 @@ static void plutovg_blend_gradient(plutovg_canvas_t* canvas, const plutovg_gradi
         data.colortable[pos] = last_color;
     }
 
+    /* Several stops may share offset 1; everything beyond it has the last colour. */
+    if(data.spread == PLUTOVG_SPREAD_METHOD_PAD)
+        data.colortable[COLOR_TABLE_SIZE - 1] = last_color;
+
     if(gradient->type == PLUTOVG_GRADIENT_TYPE_LINEAR) {
         data.values.linear.x1 = gradient->values[0];
         data.values.linear.y1 = gradient->values[1];

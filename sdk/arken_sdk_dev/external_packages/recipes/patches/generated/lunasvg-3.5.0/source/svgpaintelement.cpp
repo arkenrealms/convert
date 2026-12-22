@@ -120,7 +120,7 @@ static GradientStops buildGradientStops(const SVGGradientElement* element, float
     GradientStops gradientStops;
 
     const auto& children = element->children();
-    element->document()->budget().work(2000 + 50 * children.size());
+    element->document()->budget().work(2000 + 150 * children.size());
     gradientStops.reserve(children.size());
     for(const auto& child : children) {
         auto childElement = toSVGElement(child);
