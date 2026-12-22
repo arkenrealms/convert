@@ -1,4 +1,5 @@
 #include "arken_fmt_dbf_v1/dbf.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "code_pages.hpp"
 #include <algorithm>
 #include <bit>
@@ -424,7 +425,7 @@ private:
     [[nodiscard]] bool real(std::uint64_t bits, TableCell& out) {
         const double value = std::bit_cast<double>(bits);
         char buffer[40];
-        const auto end = std::to_chars(buffer, buffer + sizeof buffer, value).ptr;
+        const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value).ptr;
         if (!std::isfinite(value)) ++result_.report.invalidValues;
         out.kind = std::isfinite(value) ? CellKind::number : CellKind::text;
         out.value.assign(buffer, end);

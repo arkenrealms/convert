@@ -1,4 +1,5 @@
 #include "xml.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <cmath>
 
 namespace arken::fmt::threemf::detail {
@@ -285,7 +286,7 @@ double Number(std::string_view text) {
     if (text.size() > 1 && text[0] == '+' && text[1] != '-' && text[1] != '+') text.remove_prefix(1);
     double value = 0;
     const auto* end = text.data() + text.size();
-    const auto parsed = std::from_chars(text.data(), end, value);
+    const auto parsed = arken::number_text::FromChars(text.data(), end, value);
     if (parsed.ptr != end || parsed.ec == std::errc::invalid_argument) Syntax("The model has a value that is not a number.");
     if (parsed.ec == std::errc::result_out_of_range) {
         const auto exponent = text.find_first_of("eE");

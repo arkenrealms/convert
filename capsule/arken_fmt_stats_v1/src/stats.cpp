@@ -1,10 +1,12 @@
 #include "arken_fmt_stats_v1/stats.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "dates.hpp"
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <unordered_map>
@@ -123,8 +125,8 @@ std::string NumberText(double value) {
     char text[64];
     const double size = std::fabs(value);
     const bool plain = size == 0 || (size >= 1e-4 && size < 1e15);
-    const auto end = (plain ? std::to_chars(text, text + sizeof(text), value, std::chars_format::fixed)
-                            : std::to_chars(text, text + sizeof(text), value)).ptr;
+    const auto end = (plain ? arken::number_text::ToChars(text, text + sizeof(text), value, std::chars_format::fixed)
+                            : arken::number_text::ToChars(text, text + sizeof(text), value)).ptr;
     return {text, end};
 }
 

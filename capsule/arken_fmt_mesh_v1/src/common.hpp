@@ -1,5 +1,6 @@
 #pragma once
 #include "arken_fmt_mesh_v1/mesh.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -131,7 +132,7 @@ public:
     }
     void number(float value) {
         char buffer[32];
-        const auto end = std::to_chars(buffer, buffer + sizeof buffer, value).ptr;
+        const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value).ptr;
         text({buffer, static_cast<std::size_t>(end - buffer)});
     }
     void number(std::uint64_t value) {

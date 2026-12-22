@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <bit>
 #include <charconv>
@@ -635,8 +636,8 @@ private:
             return;
         }
         char text[40]; // shortest form that reads back as the same float or double
-        const auto end = single ? std::to_chars(text, text + sizeof text, static_cast<float>(value))
-                                : std::to_chars(text, text + sizeof text, value);
+        const auto end = single ? arken::number_text::ToChars(text, text + sizeof text, static_cast<float>(value))
+                                : arken::number_text::ToChars(text, text + sizeof text, value);
         out.kind = CellKind::number;
         out.value.assign(text, end.ptr);
     }

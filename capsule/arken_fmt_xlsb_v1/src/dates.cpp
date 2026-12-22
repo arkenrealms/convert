@@ -1,4 +1,5 @@
 #include "biff12.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <cmath>
 
 namespace arken::fmt::xlsb::detail {
@@ -116,7 +117,7 @@ std::string NumberText(double value) {
     const double magnitude = std::fabs(value);
     std::array<char, 64> text;
     const auto format = magnitude >= 1e-5 && magnitude < 1e17 ? std::chars_format::fixed : std::chars_format::scientific;
-    const auto end = std::to_chars(text.data(), text.data() + text.size(), value, format);
+    const auto end = arken::number_text::ToChars(text.data(), text.data() + text.size(), value, format);
     return std::string(text.data(), end.ptr);
 }
 } // namespace arken::fmt::xlsb::detail
