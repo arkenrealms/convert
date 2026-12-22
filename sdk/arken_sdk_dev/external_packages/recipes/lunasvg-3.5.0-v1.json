@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "lunasvg-3.5.0-v1",
+  "packageId": "lunasvg",
+  "upstreamVersion": "3.5.0",
+  "dependencyClass": "tracked-source",
+  "supportedPlatforms": [
+    "macos",
+    "linux"
+  ],
+  "source": {
+    "kind": "tracked-source",
+    "root": "sdk",
+    "path": "third_party/lunasvg",
+    "commit": "83c58df8103dc7dca423dfd824992af94d49bed6",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "e008ab9f8b36ec517cc47be20e776e68d69f5ba75f8f774d506ae4696d0e50c4"
+      },
+      {
+        "path": "include/lunasvg.h",
+        "sha256": "336af79e64ae2744736e1ca01b8b7ad967c931d240f571cb13d615aa0e01d7c6"
+      },
+      {
+        "path": "source/graphics.cpp",
+        "sha256": "2d792759148d30262429af20ffc5d03aaa2c2f3117825f8d953fab9b08000c65"
+      },
+      {
+        "path": "source/graphics.h",
+        "sha256": "c419214c166968379c7da32e11dcc1051f289bd6b2ba4cbc2ffac6f49bcfe01e"
+      },
+      {
+        "path": "source/lunasvg.cpp",
+        "sha256": "402568f6a7c3d2d1b1cf6f596b59c36b6a4f10c8be5ed62538369083011f86dc"
+      },
+      {
+        "path": "source/svgelement.cpp",
+        "sha256": "dbe951b07c9ca86b6849331b8d69cf0f89b867051e3912596060deeb974c4652"
+      },
+      {
+        "path": "source/svgelement.h",
+        "sha256": "6c76a4de0c8fa4b053c59a0aa8b59d466fa14d1c1d490e9cf8a64756dbcef056"
+      },
+      {
+        "path": "source/svggeometryelement.cpp",
+        "sha256": "693614be1049a221ffb2ad160b21abbde834bbcac917d7e7612ffb1db707d794"
+      },
+      {
+        "path": "source/svggeometryelement.h",
+        "sha256": "f3193064303b7cbfe6ca80f417d4f5c052a8ce5912c67054103cf5ad67e38da4"
+      },
+      {
+        "path": "source/svglayoutstate.cpp",
+        "sha256": "87b46b4016c44a90af390cc3e25fe9d828c1db1ab8a00412df0091ce2e85aa42"
+      },
+      {
+        "path": "source/svglayoutstate.h",
+        "sha256": "3f5a09fa1b76b6708ccf9373138751800e199c4ea70f6e886cc6892987b6c379"
+      },
+      {
+        "path": "source/svgpaintelement.cpp",
+        "sha256": "e996aa4b92a78725602ac99edb310779028d6fdc69118fd78ec7975e919a1b20"
+      },
+      {
+        "path": "source/svgpaintelement.h",
+        "sha256": "dcd853d64c8279ed5a535c8f44720511c51e8803b29138d27e4032c5cfa11a0c"
+      },
+      {
+        "path": "source/svgparser.cpp",
+        "sha256": "b3ce5e32c01ec733279b1dc1c1677c5847da3554eb83dd1b9fcf8e7abb649f96"
+      },
+      {
+        "path": "source/svgparserutils.h",
+        "sha256": "b387e316656cd5eb98a5598740454e452fa8e4b8f9230eb19f5a47efa8d3f79f"
+      },
+      {
+        "path": "source/svgproperty.cpp",
+        "sha256": "bf782811caf2018c2b1e841915fc96ea33e8c6ab800f5bb12529816da94abca7"
+      },
+      {
+        "path": "source/svgproperty.h",
+        "sha256": "a08863b9d2e0d1bcd38234acea85411261b43ae85bae6d0c4d57d8968567984a"
+      },
+      {
+        "path": "source/svgrenderstate.cpp",
+        "sha256": "4b0dbfe9eda1ec8a5d063d650c298f7dc2d3b76c9bdcc9ccde37bf2e7b94ad6d"
+      },
+      {
+        "path": "source/svgrenderstate.h",
+        "sha256": "8a7628f5e9e832e83d95933f714e343c75fad01ed1f98a03c0480f0ff7ac88e2"
+      },
+      {
+        "path": "source/svgtextelement.cpp",
+        "sha256": "b821aec21e9a1c2a41fc0f0500dc89cc387b13c8c78d9c856e2e0379565bee27"
+      },
+      {
+        "path": "source/svgtextelement.h",
+        "sha256": "f83b8f3731c82fe40da88ba7233ef207e8fdcae2c7e8626edc5081fd637aa752"
+      }
+    ]
+  },
+  "patches": [
+    {
+      "path": "patches/generated/lunasvg-3.5.0/include/lunasvg.h",
+      "sha256": "4b5f4f303945d9492265851854169f3af9d8a73e102fc3239efae1720bd784b1",
+      "replacementPath": "include/lunasvg.h",
+      "expectedSourceSha256": "336af79e64ae2744736e1ca01b8b7ad967c931d240f571cb13d615aa0e01d7c6"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/graphics.cpp",
+      "sha256": "567fda70a8372d2d8df13dcd36a5387d8dc6d11259d27bd3eb67c4ea5f62bfdf",
+      "replacementPath": "source/graphics.cpp",
+      "expectedSourceSha256": "2d792759148d30262429af20ffc5d03aaa2c2f3117825f8d953fab9b08000c65"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/graphics.h",
+      "sha256": "289dd09cb931abc8ef42b0ff75afab36b0f145082a67a5e62a40d397d2938413",
+      "replacementPath": "source/graphics.h",
+      "expectedSourceSha256": "c419214c166968379c7da32e11dcc1051f289bd6b2ba4cbc2ffac6f49bcfe01e"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/lunasvg.cpp",
+      "sha256": "079fb754a278431b40ccd4b5b271538d6f49060e37a255aa3e2c835b2e62f908",
+      "replacementPath": "source/lunasvg.cpp",
+      "expectedSourceSha256": "402568f6a7c3d2d1b1cf6f596b59c36b6a4f10c8be5ed62538369083011f86dc"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/svgelement.cpp",
+      "sha256": "31fea57e61c414ad34b0215eb2c083dcfde98242b6b65d23bcb9b7584e7c91c1",
+      "replacementPath": "source/svgelement.cpp",
+      "expectedSourceSha256": "dbe951b07c9ca86b6849331b8d69cf0f89b867051e3912596060deeb974c4652"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/svgelement.h",
+      "sha256": "b7915d72669148baa9adb0c8cf5ee1bafdef25c74661e5681e7787124cfddadb",
+      "replacementPath": "source/svgelement.h",
+      "expectedSourceSha256": "6c76a4de0c8fa4b053c59a0aa8b59d466fa14d1c1d490e9cf8a64756dbcef056"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/svgpaintelement.cpp",
+      "sha256": "e73bd4e9c1e151621c13d2dd952759d92b2c12fd6214c108da11a9d23c6f9da9",
+      "replacementPath": "source/svgpaintelement.cpp",
+      "expectedSourceSha256": "e996aa4b92a78725602ac99edb310779028d6fdc69118fd78ec7975e919a1b20"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/svgparser.cpp",
+      "sha256": "bf1e1d8bbba678338dcf6f1f99fd806c315824815fbc15a88f57392355446ed8",
+      "replacementPath": "source/svgparser.cpp",
+      "expectedSourceSha256": "b3ce5e32c01ec733279b1dc1c1677c5847da3554eb83dd1b9fcf8e7abb649f96"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/svgrenderstate.cpp",
+      "sha256": "e6fd31f237abe46afa1b87b756681a2d4dcc54e319fd7974d8be3389d2d2a19e",
+      "replacementPath": "source/svgrenderstate.cpp",
+      "expectedSourceSha256": "4b0dbfe9eda1ec8a5d063d650c298f7dc2d3b76c9bdcc9ccde37bf2e7b94ad6d"
+    },
+    {
+      "path": "patches/generated/lunasvg-3.5.0/source/svgrenderstate.h",
+      "sha256": "9e64e56d61d7a3788cb284f4f6d0f472c226724a844912fe51352821fb4aa8c8",
+      "replacementPath": "source/svgrenderstate.h",
+      "expectedSourceSha256": "8a7628f5e9e832e83d95933f714e343c75fad01ed1f98a03c0480f0ff7ac88e2"
+    }
+  ],
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "MIT",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "e008ab9f8b36ec517cc47be20e776e68d69f5ba75f8f774d506ae4696d0e50c4"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "renderer",
+      "target": "arken::external_lunasvg_v1",
+      "kind": "static",
+      "includeDirectories": [
+        "source"
+      ],
+      "systemIncludeDirectories": [
+        "include"
+      ],
+      "sources": [
+        "source/graphics.cpp",
+        "source/lunasvg.cpp",
+        "source/svgelement.cpp",
+        "source/svggeometryelement.cpp",
+        "source/svglayoutstate.cpp",
+        "source/svgpaintelement.cpp",
+        "source/svgparser.cpp",
+        "source/svgproperty.cpp",
+        "source/svgrenderstate.cpp",
+        "source/svgtextelement.cpp"
+      ],
+      "compileFeatures": [
+        "cxx_std_17"
+      ],
+      "compileDefinitions": [
+        "LUNASVG_BUILD",
+        "LUNASVG_BUILD_STATIC",
+        "PLUTOVG_BUILD_STATIC",
+        "LUNASVG_DISABLE_LOAD_SYSTEM_FONTS"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ],
+      "linkLibraries": [
+        "arken::external_plutovg_v1"
+      ]
+    }
+  ],
+  "dependencies": [
+    "plutovg-1.3.3-v1"
+  ]
+}
