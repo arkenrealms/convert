@@ -19,7 +19,8 @@ are 16-bit. A leading Xing/Info/VBRI frame and ID3 tags are skipped and counted.
 
 The AVI scan is always done; the index is accepted only if each of its entries for the track
 names a real chunk of the same id and size in file order. A valid index bridges damage
-(`avi_index=repaired`); a clean scan that finds chunks the index misses wins (`incomplete`).
+(`avi_index=repaired`). A scan that finds chunks the index misses wins (`incomplete`), and damage it
+met is then reported as damage.
 
 ## Options
 
@@ -54,7 +55,7 @@ limits. Sizes are checked against the file before use and the output size before
   (`audio_start_delay_ignored` reports a declared AVI delay).
 - MP3 encoder delay is not trimmed (`encoder_delay_trimmed=false`).
 - The IMA ADPCM expansion is the reference shift-and-add form; FFmpeg multiplies instead, so the
-  two differ slightly (59-64 dB). MPEG CRC mismatches are counted, not rejected (Layer III only).
+  two drift apart inside a block (38-64 dB, more on noisy audio). MPEG CRC mismatches are counted, not rejected (Layer III only).
 - DVD LPCM with more than two channels carries no channel mask; it and 20-bit LPCM are covered
   only by hand-built files or not by the oracle.
 

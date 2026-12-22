@@ -46,7 +46,7 @@ arken::audio::v1::Audio Flv(Context& ctx) {
     std::size_t p = std::size_t(start) + 4; // first back pointer
     std::vector<Stream> streams;
     std::optional<unsigned> audioFlags, videoCodec;
-    std::uint64_t scripts = 0, others = 0, videoTags = 0, backPointers = 0;
+    std::uint64_t scripts = 0, others = 0, videoTags = 0, backPointers = 0, skipped = 0;
     Elementary track;
     while (p < v.size) {
         if (!v.has(p, 11)) {
@@ -67,7 +67,7 @@ arken::audio::v1::Audio Flv(Context& ctx) {
             };
             while (next < stop && !valid(next)) ++next;
             if (next >= stop && stop != v.size) Fail("corrupt_stream", "The FLV file has no valid tag within the search limit.");
-            ctx.add("skipped_container_bytes", std::uint64_t(next - p));
+            skipped += next - p; // reported once: a file can hold millions of gaps
             p = next;
             continue;
         }
@@ -114,6 +114,7 @@ arken::audio::v1::Audio Flv(Context& ctx) {
         s.label = *videoCodec == 0x100u ? "enhanced video" : VideoName(*videoCodec);
         streams.push_back(std::move(s));
     }
+    ctx.count("skipped_container_bytes", skipped);
     ctx.count("video_tags_ignored", videoTags);
     ctx.count("script_tags_ignored", scripts);
     ctx.count("other_tags_ignored", others);
