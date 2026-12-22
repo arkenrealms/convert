@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_databridge_v1",
+  "name": "Arken Format: table, data and document bridges",
+  "version": "1.0.0",
+  "description": "Format capsule without a format: bounded memory-only model transforms (table to data, data to table, table to document, document to table, data to document) registered with the standalone converter's format registry, with typed cells kept typed and every approximation counted.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
