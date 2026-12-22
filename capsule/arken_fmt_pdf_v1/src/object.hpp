@@ -121,6 +121,7 @@ private:
     std::uint32_t encryptNumber_ = 0;
     std::uint64_t parsed_ = 0, expanded_ = 0;
     std::uint32_t section_ = 0;
-    bool repaired_ = false;
+    bool repaired_ = false, truncated_ = false; // truncated: rebuilt, and the end of the file is missing
+    std::size_t noEndstreamFrom_ = std::string_view::npos, noEndobjFrom_ = std::string_view::npos;
 };
 } // namespace arken::fmt::pdf::detail

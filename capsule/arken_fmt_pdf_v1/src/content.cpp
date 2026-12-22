@@ -79,15 +79,10 @@ bool Interpreter::layerHidden(const Object& raw) {
     const auto value = document_.resolve(raw);
     if (!value.isDict()) return false;
     if (!value.raw("Type").isName("OCMD")) return off(raw);
-    const auto& groups = value.raw("OCGs");
-    if (groups.is(Type::reference)) {
-        const auto list = document_.resolve(groups);
-        if (!list.is(Type::array)) return off(groups);
-        return !list.items().empty() && std::all_of(list.items().begin(), list.items().end(), off);
-    }
-    work(groups.items().size() / 16);
+    const auto groups = document_.get(value, "OCGs");
+    const auto list = groups.is(Type::array) ? groups.items() : groups.isDict() ? std::vector<Object>{value.raw("OCGs")} : std::vector<Object>{};
+    work(list.size() / 4);
     const auto policy = document_.get(value, "P");
-    const auto& list = groups.items();
     if (list.empty()) return false;
     if (policy.isName("AllOn")) return std::any_of(list.begin(), list.end(), off);
     if (policy.isName("AnyOff")) return std::none_of(list.begin(), list.end(), off);
@@ -181,15 +176,22 @@ void Interpreter::annotations(const Object& page, const Matrix& base, const Page
             const auto action = document_.get(annotation, "A");
             const auto uri = document_.get(action, "URI");
             if (uri.is(Type::string) && !uri.text().empty() && uri.text().size() <= 4096 && text_.links.size() < 4096) {
+                work(uri.text().size() / 16);
                 const double x0 = r[0] * base.a + r[1] * base.c + base.e, y0 = r[0] * base.b + r[1] * base.d + base.f;
                 const double x1 = r[2] * base.a + r[3] * base.c + base.e, y1 = r[2] * base.b + r[3] * base.d + base.f;
                 text_.links.push_back({std::min(x0, x1), std::min(y0, y1), std::max(x0, x1), std::max(y0, y1), TextString(uri.text())});
             }
         }
         if ((flags & (2 | 32)) || subtype.isName("Popup") || layerHidden(annotation.raw("OC"))) continue;
+        const bool widget = subtype.isName("Widget");
+        if (!widget && !subtype.isName("Link") && !subtype.isName("FreeText") && !document_.get(annotation, "Contents").text().empty()) ++document_.statistics().commentsDropped;
         auto appearance = document_.get(document_.get(annotation, "AP"), "N");
         if (appearance.is(Type::dictionary)) appearance = document_.get(appearance, document_.get(annotation, "AS").text());
-        if (!appearance.is(Type::stream)) continue;
+        if (!appearance.is(Type::stream)) {
+            if (widget && fieldHasText(annotation)) ++document_.statistics().fieldsWithoutAppearance;
+            else if (subtype.isName("FreeText") && !document_.get(annotation, "Contents").text().empty()) ++document_.statistics().commentsDropped;
+            continue;
+        }
         // ISO 32000-1 12.5.5: the transformed form box is mapped onto the annotation rectangle.
         const auto boxArray = document_.get(appearance, "BBox"), matrixArray = document_.get(appearance, "Matrix");
         Matrix matrix;
@@ -217,6 +219,17 @@ void Interpreter::annotations(const Object& page, const Matrix& base, const Page
         while (!marked_.empty()) endMarked();
         if (pageGlyphs_ != before) ++document_.statistics().annotationsRead;
     }
+}
+// A text or choice field with a value; both may be inherited from the parent field.
+bool Interpreter::fieldHasText(Object field) {
+    Object type, value;
+    for (int level = 0; level < 16 && field.isDict(); ++level) {
+        if (type.is(Type::null)) type = document_.get(field, "FT");
+        if (value.is(Type::null)) value = document_.get(field, "V");
+        field = document_.get(field, "Parent");
+    }
+    if (type.isName("Btn") || type.isName("Sig")) return false;
+    return value.is(Type::stream) || (value.is(Type::string) && !value.text().empty()) || !value.items().empty();
 }
 void Interpreter::form(const Object& object, const Object& resources, unsigned depth) {
     if (depth > document_.limits().maximumFormDepth) { ++document_.statistics().contentIssues; return; }
@@ -278,8 +291,8 @@ void Interpreter::show(std::string_view bytes) {
     const auto& font = *state_.font;
     std::string text, clean;
     while (!bytes.empty()) {
-        work(1);
         const auto code = font.next(bytes, text);
+        work(font.codeCost() + text.size() / 4);
         bytes.remove_prefix(code.length);
         const Matrix local{state_.size * state_.scale, 0, 0, state_.size, 0, state_.rise};
         const auto m = local.then(textMatrix_).then(state_.ctm);
@@ -352,6 +365,11 @@ void Interpreter::show(std::string_view bytes) {
             else if (c == 0xc2 && following >= 0x80 && following < 0xa0) { ++statistics.controlCharacters; ++i; }
             else { clean.push_back(text[i]); blank = false; }
         }
+        if (text.empty() && !text_.glyphs.empty()) { // part of the cluster before it: only its width counts
+            auto& last = text_.glyphs.back();
+            if (!last.spaceAfter && std::hypot(glyph.x - last.x - last.dx, glyph.y - last.y - last.dy) < 0.05 * size) { last.dx += glyph.dx; last.dy += glyph.dy; }
+            continue;
+        }
         if (blank) {
             if (!clean.empty() && !text_.glyphs.empty()) {
                 auto& last = text_.glyphs.back();
@@ -381,6 +399,7 @@ void Interpreter::beginMarked(const std::vector<Object>& operands, bool properti
             const auto actual = document_.get(dictionary, "ActualText");
             if (actual.is(Type::string) && actual.text().size() <= 65536 && !actualDepth_) {
                 marked.actual = true;
+                work(actual.text().size() / 4);
                 actualText_ = TextString(actual.text());
                 actualSeen_ = false;
             }
@@ -415,6 +434,7 @@ void Interpreter::endMarked() {
     add(actualGlyph_, clean);
 }
 void Interpreter::run(std::string_view data, const Object& resources, unsigned depth) {
+    document_.spend(data.size()); // white space, comments and operands cost time without an operator
     Lexer lexer(data);
     std::vector<Object> operands;
     std::vector<State> saved;
@@ -429,6 +449,7 @@ void Interpreter::run(std::string_view data, const Object& resources, unsigned d
         auto token = lexer.next(false);
         if (token.is(Type::end)) break;
         if (!token.is(Type::keyword)) {
+            if (token.payload) document_.spend(lexer.nodes() * 8);
             if (operands.size() < 64) operands.push_back(std::move(token));
             else work(1);
             continue;

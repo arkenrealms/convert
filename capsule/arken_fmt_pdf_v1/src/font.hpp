@@ -8,11 +8,12 @@ class CMap {
 public:
     void parse(std::string_view data);
     void finish(); // sorts; call once after parse
-    [[nodiscard]] bool text(std::uint32_t code, std::string& out) const; // UTF-8; false when unmapped
+    [[nodiscard]] bool text(std::uint32_t code, std::string& out) const; // UTF-8; false when unmapped. An empty text is a mapping: another glyph of the cluster carries it
     [[nodiscard]] std::optional<std::uint32_t> cid(std::uint32_t code) const;
     // Length of the code at the start of `data` (1..4), 0 when no codespace range is declared.
     [[nodiscard]] unsigned codeLength(std::string_view data) const;
     [[nodiscard]] bool hasCodespace() const noexcept { return !spaces_.empty(); }
+    [[nodiscard]] std::size_t codespaces() const noexcept { return spaces_.size(); }
     [[nodiscard]] bool hasText() const noexcept { return !text_.empty(); }
     [[nodiscard]] std::size_t weight() const noexcept { return text_.size() + cids_.size(); }
     bool identity = false; // code is the UTF-16 value (Identity-H given as a ToUnicode name)
@@ -20,8 +21,8 @@ public:
 
 private:
     struct Space { unsigned length; std::uint32_t low, high; };
-    struct TextRange { std::uint32_t low, high, serial; std::u32string value; }; // last value unit increments over the range
-    struct CidRange { std::uint32_t low, high, serial, cid; };
+    struct TextRange { std::uint32_t low, high, serial; std::u32string value; std::uint32_t parent = 0; }; // last value unit increments over the range
+    struct CidRange { std::uint32_t low, high, serial, cid; std::uint32_t parent = 0; };
     std::vector<Space> spaces_;
     std::vector<TextRange> text_;
     std::vector<CidRange> cids_;
@@ -40,6 +41,8 @@ public:
     static std::shared_ptr<const Font> load(const Object& dictionary, Document& document);
     // Reads the next code of `data` (not empty) and its text. Consumes at least one byte.
     [[nodiscard]] Code next(std::string_view data, std::string& text) const;
+    // Relative cost of next(): long lists of codespace ranges are searched for every code.
+    [[nodiscard]] std::uint64_t codeCost() const noexcept { return 1 + (encoding_ ? encoding_->codespaces() / 4 : 0); }
     [[nodiscard]] bool vertical() const noexcept { return vertical_; }
     bool bold = false, italic = false;
     double sizeFactor = 1; // visible height of one text-space unit (Type 3 only)
@@ -61,7 +64,7 @@ private:
     std::array<double, 256> widths_{};
     std::array<std::string, 256> texts_{};
     std::array<bool, 256> assumed_{};
-    struct WidthRange { std::uint32_t low, high; std::vector<float> list; float width; }; // list or constant
+    struct WidthRange { std::uint32_t low, high; std::vector<float> list; float width; std::uint32_t parent = 0; }; // list or constant
     std::vector<WidthRange> ranges_;
     double defaultWidth_ = 1.0;
 };

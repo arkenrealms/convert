@@ -41,6 +41,7 @@ private:
     [[nodiscard]] Object lookup(const Object& resources, std::string_view category, std::string_view name, bool resolved = true);
     [[nodiscard]] std::shared_ptr<const std::string> content(const Object& stream);
     void work(std::uint64_t amount);
+    [[nodiscard]] bool fieldHasText(Object field);
 
     Document& document_;
     std::unordered_map<std::uint32_t, std::shared_ptr<const Font>> fonts_;
