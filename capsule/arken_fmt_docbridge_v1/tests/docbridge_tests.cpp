@@ -360,9 +360,9 @@ void Hostile() {
     };
     std::size_t index = 0;
     for (const auto& [html, source] : sources) {
-        const auto start = std::chrono::steady_clock::now();
+        const auto start = std::clock(); // Processor time, as below.
         const auto read = html ? bridge::ReadHtml(Bytes(source)) : bridge::ReadMarkdown(Bytes(source));
-        const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        const auto seconds = static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC;
         Check(bool(read) != read.document.blocks.empty(), "failure carried a document");
         if (std::getenv("DOCBRIDGE_TIMES")) std::printf("hostile %zu: %.2f s %s\n", index, seconds, std::string(bridge::ErrorCode(read.error)).c_str());
         Check(seconds < 120, "hostile source " + std::to_string(index) + " took too long");
