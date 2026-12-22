@@ -446,9 +446,7 @@ void Registry() {
         Check(bool(converted) && converted.bytes == sample.bytes && converted.mediaType == "application/zip" && !converted.lossy, "sample route");
         const auto tarred = formats.convert("zip", "tar", sample.bytes);
         Check(bool(tarred), "zip to tar");
-        const auto back = formats.convert("tar", "zip", tarred.bytes);
-        // tar has no "unknown time", so the sample's untimed entries come back as 1970.
-        Check(bool(back) && zip::ZipRead(back.bytes).archive.entries.size() == zip::ZipRead(bytes).archive.entries.size(), "tar to zip");
+        Check(formats.convert("tar", "zip", tarred.bytes).bytes == sample.bytes, "tar to zip");
     }
     Check(!bytes.empty(), "sample missing");
     registry::Options options;
