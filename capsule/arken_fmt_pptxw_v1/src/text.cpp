@@ -181,12 +181,14 @@ Rich Flatten(const std::vector<arken::document::v1::Run>& runs, Shape shape, Rep
         for (const auto& run : runs) AddNormalized(out, run.text, false, false, {}, carriage);
         return out;
     }
+    // A text of nothing but white space would be left out together with its link.
+    const bool blank = std::all_of(runs.begin(), runs.end(), [](const auto& run) { return run.text.find_first_not_of(" \t\r\n") == std::string::npos; });
     for (std::size_t i = 0; i < runs.size();) {
         auto j = i + 1;
         while (j < runs.size() && runs[j].link == runs[i].link) ++j;
         std::string link;
         bool empty = true;
-        for (auto k = i; k < j; ++k) empty = empty && runs[k].text.empty();
+        if (!blank) for (auto k = i; k < j; ++k) empty = empty && runs[k].text.empty();
         if (!runs[i].link.empty()) {
             if (auto encoded = EncodeLink(runs[i].link)) {
                 link = std::move(*encoded);
@@ -201,7 +203,7 @@ Rich Flatten(const std::vector<arken::document::v1::Run>& runs, Shape shape, Rep
     return out;
 }
 
-std::vector<Line> Wrap(const Rich& rich, const Measure& measure) {
+std::vector<Line> Wrap(const Rich& rich, const Measure& measure, std::size_t maximumLines) {
     constexpr std::size_t maximumLinePoints = 4096; // Bounds lines of zero-width characters.
     const Meter meter(measure);
     const auto available = Meter::fromEmu(std::max<std::int64_t>(measure.widthEmu, 1));
@@ -211,7 +213,7 @@ std::vector<Line> Wrap(const Rich& rich, const Measure& measure) {
     std::int64_t width = 0, widthAfter = 0; // Since `begin`, since `opportunity`.
     bool joined = false; // The previous character forbids a break after it.
     std::size_t at = 0;
-    while (at < text.size()) {
+    while (at < text.size() && lines.size() <= maximumLines) {
         const auto point = Next(text, at);
         if (point.value == '\n') {
             lines.push_back({begin, at});

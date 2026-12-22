@@ -28,14 +28,14 @@ PresentationML. Fonts are named, not embedded: Calibri and Courier New.
   becomes the subtitle; otherwise the text after a title slide goes on a slide that repeats the title.
   With `title`, level-1 headings are ordinary headings.
 - **Headings** up to `split_level` start a slide and are its title. Deeper ones are bold
-  paragraphs, never left at the foot of a slide. Titles shrink to fit; one over 300 characters is cut
+  paragraphs that move on with the text or table below them, never left at the foot of a slide. Titles shrink to fit; one over 300 characters is cut
   at a word with an ellipsis and repeated in full in the body.
 - **Lists**: paragraph levels 0..8 with master bullets or `arabicPeriod` numbering. Numbers follow the
   Markdown serializer's rules and go on across slides (`startAt`).
 - **Quotes** are indented italics. **Code** is one 14 pt Courier New paragraph with line breaks; spaces
   and tabs are kept exactly. A line break in text is `a:br`.
 - **Links**: `http`, `https`, `mailto`, percent-encoded, at most 2048 bytes, with a plausible host and
-  no user information. Others keep their text and are counted. A link without text shows its address.
+  no user information. Others keep their text and are counted. A link without text, or in a blank paragraph, shows its address.
 - **Tables** are `a:tbl` graphic frames with the first row as header. Columns are sized by content;
   short rows are padded. More than 20 columns become several tables of 20. A table that does not fit
   continues with its header repeated; a row taller than a slide is cut between lines.
@@ -56,7 +56,8 @@ because fonts are not measured.
 1 000 000 blocks and 8 000 000 runs and cells (`block_limit`), 64 MiB of text and link targets (`text_limit`),
 1 000 000 table cells including padding (`table_limit`), 10 000 slides (`slide_limit`), 512 MiB of slide XML
 and 64 MiB of output (`output_limit`). The registry's budgets lower these. Also `invalid_options`,
-`invalid_document` (unknown block kind), `allocation_failed`, `package_failed`. No recursion.
+`invalid_document` (unknown block kind), `allocation_failed`, `package_failed`. Text needing more than 40 lines per
+admitted slide is refused before its lines are stored. No recursion over the document.
 
 The report always has `slides_written`; other counts appear when not zero, among them `links_dropped`,
 `code_languages_dropped`, `empty_blocks_skipped`, `characters_replaced` (invalid UTF-8 or characters XML

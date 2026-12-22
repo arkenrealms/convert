@@ -329,6 +329,30 @@ void Continuation() {
         Check(BodyText(Reread(deck)) == Dense(text), "unbreakable text changed");
     }
 }
+// A heading, or a table's header row, is never the last thing on a slide that has other content.
+void Company() {
+    for (int before = 0; before <= 14; ++before)
+        for (int after = 0; after < 5; ++after) {
+            Document d;
+            d.blocks.push_back(H(2, "Section"));
+            for (int i = 0; i < before; ++i) d.blocks.push_back(P("p" + std::to_string(i)));
+            d.blocks.push_back(H(3, "Outer"));
+            d.blocks.push_back(H(4, "Inner"));
+            if (after < 3) d.blocks.push_back(P("tail " + Words(after == 0 ? 80 : after == 1 ? 170 : 900)));
+            else d.blocks.push_back(T({{"Head", "Text"}, {"k", Words(after == 3 ? 100 : 1200)}, {"l", "m"}}));
+            const auto read = Reread(Encoded(d));
+            Text heads;
+            for (std::size_t i = 0; i < read.blocks.size(); ++i) {
+                const auto& block = read.blocks[i];
+                const bool last = i + 1 == read.blocks.size() || read.blocks[i + 1].kind == BlockKind::heading;
+                if (block.kind == BlockKind::table) Check(block.rows.size() > 1, "a header row on its own");
+                if (block.kind != BlockKind::paragraph || block.runs.empty() || !block.runs.front().bold) continue;
+                heads += block.runs.front().text;
+                Check(!last, "a heading at the foot of a slide");
+            }
+            Same(heads, "OuterInner", "headings moved with their text");
+        }
+}
 void Links() {
     const auto one = [](const Text& target) {
         const auto result = Encoded(Document{{B(BlockKind::paragraph, {R("t", false, false, target)})}});
@@ -348,11 +372,16 @@ void Links() {
     // A link without text shows its address.
     const auto result = Encoded(Document{{B(BlockKind::paragraph, {R("", false, false, "mailto:a@b.c")})}});
     Check(Reread(result).blocks.back().runs.front().text == "a@b.c", "link without text");
+    const auto blank = Encoded(Document{{B(BlockKind::paragraph, {R(" ", false, false, "https://e.com/x")})}});
+    const auto kept = Reread(blank);
+    Check(!kept.blocks.empty() && blank.report.emptyBlocksSkipped == 0 && !kept.blocks.back().runs.empty() && kept.blocks.back().runs.front().link == "https://e.com/x", "link of a blank paragraph");
 }
 void Characters() {
     auto result = Encoded(Document{{H(1, "a\x01" "b\xff"), P(Text("nul\0end", 7) + "\xef\xbf\xbf"), P("cr\r\nlf\rx")}});
     Check(result.report.charactersReplaced == 6, "replaced characters " + std::to_string(result.report.charactersReplaced)); // Title slide, repeated title, body.
     Check(Reread(result).blocks.back().runs.front().text == "cr\nlf\nx", "carriage returns");
+    // A table that is left out does not end the list around it.
+    Check(Encoded(Document{{L(0, true, "a"), T({{"", ""}}), L(0, true, "b")}}).bytes == Encoded(Document{{L(0, true, "a"), L(0, true, "b")}}).bytes, "numbering around an empty table");
     // Numbering beyond what the format can state.
     Document d;
     for (int i = 0; i < 40000; ++i) d.blocks.push_back(L(0, true, "i"));
@@ -378,6 +407,13 @@ void Limits() {
     Check(error(d, {}, limits) == E::none, "slide limit too tight");
     limits.maximumSlides = 5;
     Check(error(d, {}, limits) == E::slide_limit, "slide limit ignored");
+    // Text that needs more lines than all slides hold fails.
+    limits.maximumSlides = 50;
+    for (const char filler : {'\n', '\t', '1'}) {
+        const Text filled = "1" + Text(1u << 20, filler) + "1";
+        Check(error(Document{{P(filled)}}, {}, limits) == E::slide_limit, "endless paragraph");
+        Check(error(Document{{T({{"h"}, {filled}})}}, {}, limits) == E::slide_limit, "endless cell");
+    }
     limits.maximumSlides = 0;
     Check(error(d, {}, limits) == E::invalid_options, "zero slide limit");
     limits = {};
@@ -650,6 +686,7 @@ int main(int argc, char** argv) {
         Mapping();
         Structure();
         Continuation();
+        Company();
         Links();
         Characters();
         Limits();
