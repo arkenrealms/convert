@@ -82,7 +82,7 @@ Column types come from the non-empty cells:
     pyshp, fiona, pyogrio, go-shp, shapefile, shapefile-js, rgeo-shapefile, NetTopologySuite, javadbf,
     DbfDataReader, dbfread, infused/dbf). 347 are read, 16 rejected: 6 without fields, 4 GBK/Mazovia text,
     4 MiraMon or damaged version bytes, 2 damaged headers.
-  - 673,599 cells compared with dbfread: 330 files equal. The rest were looked at: 6 dBASE II and 7
+  - 673,599 cells compared with dbfread: 330 files equal. The rest were looked at: 6 dBASE II and dBASE 7
     files dbfread does not support, 3 it cannot open, 3 with duplicate names it merges, 3 with another
     record count (records beyond the declared count, NUL record flags, the noisy length byte that
     dbfread misreads), 2 with NUL inside values. No unexplained difference.
@@ -92,6 +92,8 @@ Column types come from the non-empty cells:
   - The corpus led to: record-length arbitration of the decimal byte, stray header terminators, NUL
     record flags, field flags honoured for Visual FoxPro only, and the `O` byte order.
 - AddressSanitizer and UBSan: the test program and all corpus files, clean.
+- Linked into the server: `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass.
+  `ConvertFormats.Catalogue` needs `docs/FORMATS.md` regenerated when the capsule is merged.
 
 ## Known gaps
 
