@@ -552,6 +552,17 @@ void LimitBoundaries() {
     Check(bool(gltf::ReadGlb(Raw(b.glb()), limits)), "source at the limit rejected");
     --limits.mesh.maximumSourceBytes;
     Failed(gltf::ReadGlb(Raw(b.glb()), limits), "source_limit", "source limit");
+    // Two million one-triangle primitives, as one group and as many, take linear time.
+    for (const bool grouped : {true, false}) {
+        auto tiny = Square();
+        for (int i = 0; i < 1000; ++i) {
+            const int own = grouped ? 0 : tiny.accessor(0, 5126, 4, "VEC3");
+            tiny.primitive("\"POSITION\":" + std::to_string(own));
+        }
+        const int moves = tiny.accessor("{\"componentType\":5126,\"count\":2000,\"type\":\"VEC3\"}");
+        tiny.rest = "\"nodes\":[{\"mesh\":0,\"extensions\":{\"EXT_mesh_gpu_instancing\":{\"attributes\":{\"TRANSLATION\":" + std::to_string(moves) + "}}}}]";
+        Check(gltf::ReadGlb(Raw(tiny.glb())).mesh.triangleCount() == 2'000'000, "many tiny primitives");
+    }
     // Expansion through instances is refused before it is carried out.
     auto bomb = Square();
     const int zeros = bomb.accessor("{\"componentType\":5126,\"count\":3000000,\"type\":\"VEC3\"}");

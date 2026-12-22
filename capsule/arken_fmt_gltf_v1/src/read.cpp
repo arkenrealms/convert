@@ -406,6 +406,7 @@ private:
         if (index >= vertices) Fail("index_range", "A primitive refers to a vertex that does not exist.");
         corners_.push_back(index);
     }
+    // Appends without reserve(): exact growth would make many tiny primitives quadratic.
     void collect(const Primitive& primitive, const Accessor& positions) {
         if (primitive.mode < 4) (primitive.mode == 0 ? counts_.points : counts_.lines) += 1;
         if (points_ ? primitive.mode != 0 : primitive.mode < 4) return;
@@ -428,7 +429,6 @@ private:
             const auto n = static_cast<std::uint32_t>(i);
             return indices ? indices->index(n) : n;
         };
-        corners_.reserve(corners_.size() + static_cast<std::size_t>(corners));
         if (points_ || list) {
             for (std::uint64_t i = 0; i < corners; ++i) corner(at(i), positions.count);
             return;
@@ -520,7 +520,6 @@ private:
             }
             if (colors) pushColor(*colors, v);
         }
-        mesh_.triangles.reserve(mesh_.triangles.size() + (points_ ? 0 : corners_.size()));
         for (std::size_t i = 0; !points_ && i < corners_.size(); i += 3) {
             mesh_.triangles.push_back(base + corners_[i]);
             mesh_.triangles.push_back(base + corners_[i + (mirrored ? 2 : 1)]);
