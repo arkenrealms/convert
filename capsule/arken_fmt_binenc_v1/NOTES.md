@@ -39,9 +39,11 @@ Steps: `bin` to and from `base64`, `hex`, `base32`, `ascii85`, `uue`; `pem` to `
 - **Hex**. Write: `uppercase`, `wrap` (even, default 64). Read: digit pairs in either case,
   whitespace, `0x`/`0X` at the start of a group, single `:` or `-` between bytes (also at a line
   end, as openssl prints). Rejected: a byte split by whitespace or an odd group (`odd_digits`),
-  doubled, leading or trailing separators, commas. Intel HEX records and xxd or
-  `openssl s_client` dumps with addresses are `unsupported_variant`: read as plain hex they
-  would silently give wrong bytes.
+  doubled, leading or trailing separators, commas. Intel HEX records and dumps with addresses
+  (xxd, `openssl s_client`, tcpdump, and `od -Ax` or Wireshark style when the second line's
+  address equals the byte count of the first) are `unsupported_variant`: read as plain hex they
+  would silently give wrong bytes. A one-line dump with a bare zero address and no colon looks
+  exactly like grouped hex and is read as such.
 - **Base32** (RFC 4648). `hex_alphabet` selects base32hex both ways; write also has `padding`
   and `wrap` (default 76). Reading ignores case; otherwise as Base64.
 - **Ascii85** (Adobe). Write: `<~ ~>` frame unless `raw`, `z` for four zero bytes, `wrap`

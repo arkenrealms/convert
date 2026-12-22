@@ -234,6 +234,37 @@ bool AddressedDump(Bytes source, std::size_t at) {
     const auto rest = View(source, at + digits, std::min(source.size(), at + digits + 3));
     return (digits == 8 && rest.starts_with(": ")) || (digits == 4 && rest.starts_with(" - "));
 }
+// Dumps whose addresses only show by their values, looked for once where the text begins: an
+// all-zero address with a colon and a blank ("0x0000:  4500 ...", tcpdump), or a zero address
+// whose next line starts with the number of bytes on the first one (od -Ax, Wireshark).
+struct Address {
+    std::size_t digits = 0, end = 0; // end: after the digits and a colon
+    std::uint64_t value = 0;
+    bool colon = false;
+};
+Address ReadAddress(Bytes source, std::size_t at, std::size_t end) {
+    Address address;
+    if (end - at >= 2 && At(source, at) == '0' && (At(source, at + 1) | 0x20) == 'x') at += 2;
+    for (; at < end && address.digits < 17 && ValuesHex[At(source, at)] != Invalid; ++at, ++address.digits)
+        address.value = address.value << 4 | ValuesHex[At(source, at)];
+    address.colon = at < end && At(source, at) == ':';
+    address.end = at + address.colon;
+    if (address.digits < 4 || address.digits > 16 || (address.end < end && !IsSpace(At(source, address.end)))) return {};
+    return address;
+}
+bool CountedDump(Bytes source, std::size_t at) {
+    const auto line = ReadLine(source, at);
+    const auto first = ReadAddress(source, at, line.end);
+    if (!first.digits || first.value) return false;
+    std::uint64_t digits = 0;
+    for (auto i = first.end; i < line.end; ++i) digits += ValuesHex[At(source, i)] != Invalid;
+    if (!digits) return false;
+    if (first.colon) return true;
+    auto next = line.next;
+    while (next < source.size() && IsSpace(At(source, next))) ++next;
+    const auto second = ReadAddress(source, next, ReadLine(source, next).end);
+    return second.digits == first.digits && second.value == digits / 2;
+}
 } // namespace
 Result DecodeHex(Bytes source, const Limits& limits) {
     if (source.size() > limits.maximumSourceBytes) return SourceLimit();
@@ -264,7 +295,7 @@ Result DecodeHex(Bytes source, const Limits& limits) {
             ++i;
             continue;
         }
-        if (lineStart && AddressedDump(source, i))
+        if (lineStart && (AddressedDump(source, i) || (result.bytes.empty() && CountedDump(source, i))))
             return FailAt("unsupported_variant", "Hex dumps with addresses are not plain hex: an address begins", i);
         lineStart = false;
         if (tokenStart && c == '0' && i + 1 < source.size() && (At(source, i + 1) == 'x' || At(source, i + 1) == 'X')) {
