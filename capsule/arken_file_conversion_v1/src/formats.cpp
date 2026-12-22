@@ -205,7 +205,7 @@ void RegisterImages(Registry& target) {
     ImageDecoder(target, "gif", ImageFormat::gif, "The first frame only; source_frames reports how many the file holds.");
     ImageDecoder(target, "ico", ImageFormat::ico, "The largest rendition; source_frames reports how many the file holds. AND masks become transparency.");
     ImageDecoder(target, "cur", ImageFormat::ico, "The largest rendition; source_frames reports how many the file holds. The cursor hotspot is ignored.");
-    ImageDecoder(target, "tiff", ImageFormat::tiff, "The first page; source_frames reports the page count. None, LZW, Deflate, PackBits or JPEG compression; 16-bit samples are rounded to 8 bits. CCITT, old-style JPEG, floating-point and Lab TIFF are rejected.");
+    ImageDecoder(target, "tiff", ImageFormat::tiff, "The first page; source_frames reports the page count. None, LZW, Deflate, PackBits, JPEG or CCITT (Modified Huffman, Group 3, Group 4) compression, and old-style JPEG when the file holds one complete JPEG stream; 16-bit samples are rounded to 8 bits. Floating-point and Lab TIFF are rejected.");
     ImageDecoder(target, "webp", ImageFormat::webp, "Lossy and lossless stills and the first frame of an animation; source_frames reports the frame count. An embedded ICC profile is applied.");
     ImageDecoder(target, "dds", ImageFormat::dds, "Supported DDS texture profiles only; others are rejected.");
 
