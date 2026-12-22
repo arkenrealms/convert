@@ -137,7 +137,7 @@ typed tool accepts them.
   encoding; zlib inflation for TIFF Deflate and JPEG for TIFF and BLP) and
   `arken_document_extraction_v1` (memory-only raw-deflate inflation of ZIP members for DOCX,
   XLSX, ODS, PPTX, ODT, ODP and EPUB). Format capsules compile their own private copies of the
-  same headers, mostly for inflation. All capsules that name the recipe: `arken_document_extraction_v1`, `arken_fmt_avro_v1`, `arken_fmt_comic_v1`, `arken_fmt_exr_v1`, `arken_fmt_hwp_v1`, `arken_fmt_matroska_v1`, `arken_fmt_odfw_v1`, `arken_fmt_officealias_v1`, `arken_fmt_ora_v1`, `arken_fmt_parquet_v1`, `arken_fmt_pdf_v1`, `arken_fmt_pdfw_v1`, `arken_fmt_shapefile_v1`, `arken_fmt_threemf_v1`, `arken_fmt_woff_v1`, `arken_fmt_xcf_v1`, `arken_fmt_xps_v1`, `arken_image_codecs_v1`.
+  same headers, mostly for inflation. All capsules that name the recipe: `arken_document_extraction_v1`, `arken_fmt_avro_v1`, `arken_fmt_comic_v1`, `arken_fmt_exr_v1`, `arken_fmt_geo2_v1`, `arken_fmt_hwp_v1`, `arken_fmt_matroska_v1`, `arken_fmt_odfw_v1`, `arken_fmt_officealias_v1`, `arken_fmt_ora_v1`, `arken_fmt_parquet_v1`, `arken_fmt_pdf_v1`, `arken_fmt_pdfw_v1`, `arken_fmt_shapefile_v1`, `arken_fmt_threemf_v1`, `arken_fmt_woff_v1`, `arken_fmt_xcf_v1`, `arken_fmt_xps_v1`, `arken_image_codecs_v1`.
 - Modified: no. Headers are used as published.
 
 `LICENSE` (sha256 `bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63`):

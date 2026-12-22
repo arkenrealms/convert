@@ -133,7 +133,7 @@ extension.
 | email | 64 MiB | – | `eml`, `emlx`, `mbox`, `msg`, `tnef` | – |
 | encoding | 64 MiB | `ascii85`, `base32`, `base64`, `bin`, `der`, `hex`, `pem`, `uue` | – | – |
 | font | 32 MiB | `otf`, `ttc`, `ttf`, `woff`, `woff2` | – | – |
-| geo | 64 MiB | `geojson`, `gpx`, `kml` | `shapezip`, `shp` | – |
+| geo | 64 MiB | `geojson`, `gpx`, `kml`, `tcx`, `wkt` | `fit`, `kmz`, `shapezip`, `shp`, `topojson` | – |
 | image | 64 MiB | `avif`, `bmp`, `farbfeld`, `gif`, `hdr`, `icns`, `ico`, `j2k`, `jp2`, `jpeg`, `pam`, `pbm`, `pfm`, `pgm`, `png`, `pnm`, `ppm`, `qoi`, `ras`, `sgi`, `tga`, `tiff`, `wbmp`, `webp`, `xbm`, `xpm` | `cur`, `dds`, `exr`, `heic`, `jpx`, `kra`, `ora`, `psb`, `psd`, `xcf` | – |
 | localisation | 64 MiB | `androidxml`, `arb`, `po`, `resx`, `strings`, `xliff` | `mo` | – |
 | markup | 8 MiB | `asciidoc`, `html`, `markdown`, `mediawiki`, `org`, `rst`, `textile` | – | `bbcode`, `docbook`, `dokuwiki`, `jira`, `latex`, `man`, `typst` |
