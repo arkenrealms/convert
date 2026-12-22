@@ -52,7 +52,8 @@ spline and boundary representation geometries beside a readable one.
 64 MiB of source; 2 million XML elements, four times as many attributes and 64 per element; XML depth 256;
 16 million numbers read from arrays plus components taken from them; `maximumModelBytes / 72` vertices;
 4 million triangles; 1 million scene elements visited (instanced ones every time), 1024 nested nodes;
-256 inputs per primitive, 32 per `vertices`. `registry::Limits` lowers them. Everything is checked while
+256 inputs per primitive, 32 per `vertices`. Element and attribute lookups share a budget of 100
+million steps, so that many elements referring to one crowded or long-named element cannot multiply the work. `registry::Limits` lowers them. Everything is checked while
 reading, before the matching storage grows. Worst documents tried (24 to 66 MB: millions of elements,
 polygons, instances or primitives): at most 2.5 s and 340 MB.
 

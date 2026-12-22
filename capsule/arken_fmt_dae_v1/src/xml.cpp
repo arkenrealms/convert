@@ -266,9 +266,11 @@ void Document::parse(std::uint64_t maximumElements, std::uint32_t maximumDepth) 
 
 std::optional<std::string> Document::attribute(std::uint32_t e, std::string_view name) const {
     const auto& element = elements_[e];
+    spend(1 + element.attributeCount);
     for (std::uint32_t i = 0; i < element.attributeCount; ++i) {
         const auto& attribute = attributes_[element.firstAttribute + i];
         if (view(attribute.name) != name) continue;
+        spend((attribute.value.end - attribute.value.begin) / 8);
         std::string value;
         ResolveAll(view(attribute.value), &value);
         return value;
