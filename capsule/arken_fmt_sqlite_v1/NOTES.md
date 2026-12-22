@@ -106,7 +106,7 @@ build JSON), `clock_refused` (`'now'`), `view_refused` (table-valued functions),
   The rest: 13 ZIP archives that merely contain the magic (`not_sqlite`), 10 WAL databases or empty
   databases without a table (`no_tables`; Python finds none either), 3 over 64 MiB (`source_limit`),
   1 truncated MBTiles file (`truncated`; Python reports it malformed). Their views were read too: of
-  about 220, one was refused for using the current time and one for the cell limit. The corpus led to
+  about 220, one was refused for using the current time and two for the cell limit. The corpus led to
   longer values in views (MBTiles keeps its tiles behind a view).
 
 ## Known gaps
