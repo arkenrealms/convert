@@ -102,8 +102,8 @@ linear in the model; there is no recursion.
 
 ## Known gaps
 
-1. Not checked with EPUBCheck, which needs a Java runtime this host does not have. Conformance rests on
-   the two validators above.
+1. Not checked with EPUBCheck: installing Java and running its release was not permitted where this
+   was written. Conformance rests on the two validators above; run EPUBCheck when it is available.
 2. The model has no images, footnotes, covers or cell spans, so books have none.
 3. Chapters are not split at level 2 when a document has no level-1 heading; use `split_level`.
 4. A single list or table larger than 1 MiB stays in one file, which some reading devices load slowly.
