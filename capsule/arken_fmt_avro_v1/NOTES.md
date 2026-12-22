@@ -115,3 +115,10 @@ The corpus led to the Adler-32 trailer rule and to accepting repeated identical 
 3. No writer; no reader-schema resolution; single-object encoding and bare datums (no container)
    are not recognised.
 4. Union branch names and the schema itself are not carried.
+
+## Toolchains
+
+Tests pass with GCC 13 in Release and under AddressSanitizer plus UndefinedBehaviorSanitizer. With
+Clang and libstdc++ in C++20 mode the shared header `arken_file_conversion_v1/models/data.hpp` does
+not compile (`std::vector<Member>` is used in-class while `Member` is incomplete), so this capsule
+cannot be built with Clang until that header changes.
