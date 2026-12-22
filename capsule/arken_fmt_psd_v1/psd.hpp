@@ -44,6 +44,10 @@ struct Info {
     std::uint32_t droppedChannels = 0;        // stored channels that are neither colour nor alpha
     std::uint32_t spotChannels = 0;           // of those, declared spot colours
     ProfileUse profile = ProfileUse::absent;
+    bool transparentIndexIgnored = false;     // indexed: another channel is the alpha, or the policy is ignore
+    std::uint32_t metadataBlocks = 0;         // IPTC, Exif and XMP resources, not carried
+    std::uint32_t paths = 0;                  // saved and working vector paths, not carried
+    bool pixelAspectIgnored = false;          // the document's pixels are not square; no resampling is done
     std::uint64_t unmattedPixels = 0;         // white matte removed from partly transparent pixels
     std::uint64_t clippedSamples = 0;         // 32-bit samples outside 0..1 (or not a number)
     std::uint64_t trailingBytes = 0;          // after the composite, not read

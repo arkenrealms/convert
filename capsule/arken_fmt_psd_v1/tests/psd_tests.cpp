@@ -596,6 +596,37 @@ void Registry() {
         return std::ranges::find(converted.report, std::pair<std::string, std::string>(name, value)) != converted.report.end();
     };
     Check(reports("alpha", "merged_transparency") && reports("layers_not_carried", "1") && reports("white_matte_removed_pixels", "1"), "report");
+    // Content that is left behind is named in the report.
+    const auto reported = [&](const Bytes& bytes, const registry::Options& chosen = {}) {
+        const auto done = formats.convert("psd", "rgba", bytes, chosen);
+        Check(bool(done), "report case did not convert");
+        std::string all = ";";
+        for (const auto& [name, value] : done.report) all += name + "=" + value + ";";
+        return all;
+    };
+    auto indexed = Make(2, 2, 8, 1, 1).samples({5, 9});
+    indexed.colourData.resize(768);
+    indexed.resource(1047, {std::byte{0}, std::byte{5}});
+    Check(reported(indexed.build()).find(";transparency_index_ignored=true;") != std::string::npos, "lost palette transparency");
+    registry::Options opaque, own;
+    opaque.set("alpha", "ignore");
+    own.set("alpha", "transparency");
+    Check(reported(indexed.build(), opaque).find(";transparency_index_ignored=true;") != std::string::npos, "ignored palette transparency");
+    Check(reported(indexed.build(), own).find("transparency_index_ignored") == std::string::npos, "used palette transparency reported as lost");
+    const auto withAspect = [](double ratio) {
+        auto s = Make(1, 1, 8, 1, 1).samples({5});
+        Bytes aspect;
+        Be(aspect, 2, 4);
+        Be(aspect, std::bit_cast<std::uint64_t>(ratio), 8);
+        return s.resource(1064, aspect);
+    };
+    const auto plain = reported(withAspect(1).resource(1058, {}).build());
+    for (const char* name : {"metadata_blocks_dropped", "paths_dropped", "pixel_aspect_ratio_ignored"})
+        Check(plain.find(name) == std::string::npos, std::string(name) + " reported without cause");
+    const auto rich = reported(withAspect(1.0926).resource(1028, Bytes(3)).resource(1058, Bytes(8)).resource(1060, Bytes(5))
+        .resource(1025, Bytes(26)).resource(2000, Bytes(26), "Path 1").resource(2997, Bytes(26)).resource(2999, Bytes(4)).build());
+    for (const char* entry : {";metadata_blocks_dropped=3;", ";paths_dropped=3;", ";pixel_aspect_ratio_ignored=true;"})
+        Check(rich.find(entry) != std::string::npos, std::string("missing report ") + entry);
     registry::Limits limits;
     limits.maximumModelBytes = 23;
     Check(formats.convert("psd", "rgba", sample, {}, limits).failure->code == "pixel_limit", "model limit ignored");
