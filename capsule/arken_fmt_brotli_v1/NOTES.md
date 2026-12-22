@@ -73,7 +73,7 @@ A consumer must list `common` with `dec` or `enc` in its manifest.
 
 - Tests: every quality over ten sizes and three data shapes; every standard and large window from
   hand-written streams; truncation at every byte; 20,000 mutated and 20,000 random inputs;
-  each limit at its boundary; encoder memory budgets from 1 kB to 43 MB; every sample through the
+  each limit at its boundary; encoder memory budgets from 1 kB to 59 MB; every sample through the
   registry. Also clean under AddressSanitizer and UBSan.
 - Oracles: brotli command-line tool 1.1.0 and python brotli 1.2.1.
 - Corpus: 259 files with a Brotli-like name in google/brotli, dropbox/rust-brotli, madler/brotli,
