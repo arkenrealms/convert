@@ -70,10 +70,13 @@ std::uint64_t Characters(std::string_view s) {
 
 class Builder {
 public:
-    explicit Builder(const std::vector<std::string>& links) : links_(links) {}
+    Builder(Session& session, const std::vector<std::string>& links) : session_(session), links_(links) {}
     void text(const GlyphRun& run) {
         const std::string_view link = run.link >= 0 ? std::string_view(links_[static_cast<std::size_t>(run.link)]) : std::string_view();
         if (runs.empty() || runs.back().link != link || runs.back().bold != run.bold || runs.back().italic != run.italic) {
+            // Every run carries its own copy of the target.
+            if (link.size() > session_.textLeft) Fail(Error::text_limit);
+            session_.textLeft -= link.size();
             Run next;
             next.link = std::string(link);
             next.bold = run.bold;
@@ -92,6 +95,7 @@ public:
     std::vector<Run> runs;
 
 private:
+    Session& session_;
     const std::vector<std::string>& links_;
 };
 
@@ -178,7 +182,7 @@ std::vector<LaidParagraph> LayOut(Session& session, Page&& page) {
             lines.back().items.push_back(&item);
         }
         LaidParagraph paragraph;
-        Builder builder(page.links);
+        Builder builder(session, page.links);
         std::map<std::int64_t, std::uint64_t> sizes; // characters per size in half units
         double previousBase = 0, previousSize = 0, previousStart = 0, beforeStart = 0, firstSpacing = 0;
         bool previousColumns = false;

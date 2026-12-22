@@ -388,6 +388,39 @@ void LimitBoundaries() {
     boundary(&xps::Limits::maximumTextBytes, 6, Error::text_limit, "text");
     boundary(&xps::Limits::maximumBlocks, 3, Error::text_limit, "blocks");
 }
+// Small files whose markup asks for the same large thing again and again.
+void Amplification() {
+    const auto limited = [](const std::string& file, auto member, std::uint64_t value, Error error, const std::string& what) {
+        Check(bool(xps::Decode(Raw(file))), what + " within the default limits");
+        xps::Limits limits;
+        limits.*member = value;
+        const auto r = xps::Decode(Raw(file), {}, limits);
+        Check(r.error == error && r.document.blocks.empty(), what + ": " + std::string(xps::ErrorCode(r.error)));
+    };
+    const auto repeat = [](const std::string& text, int n) { std::string out; for (int i = 0; i < n; ++i) out += text; return out; };
+    // Attributes of a brush are read again for every path it fills.
+    limited(One("<FixedPage.Resources><ResourceDictionary><VisualBrush x:Key=\"b\" Viewbox=\"0,0,9,9\" Viewport=\"0,0,9,9\"><VisualBrush.Visual><Path Data=\"M0,0" + repeat(" 1,1", 1000)
+        + "\"/></VisualBrush.Visual></VisualBrush></ResourceDictionary></FixedPage.Resources>" + repeat("<Path Data=\"M0,0\" Fill=\"{StaticResource b}\"/>", 100) + Glyphs(1, 1, 10, "t")),
+        &xps::Limits::maximumWork, 100'000, Error::work_limit, "replayed attributes");
+    // A remote dictionary is copied for every canvas that names it.
+    auto parts = Package({Page(repeat("<Canvas><Canvas.Resources><ResourceDictionary Source=\"/d\"/></Canvas.Resources></Canvas>", 50) + Glyphs(1, 1, 10, "t"))});
+    std::string dictionary = "<ResourceDictionary xmlns=\"" + ms + "\" xmlns:x=\"" + ms + "/resourcedictionary-key\">";
+    for (int i = 0; i < 100; ++i) dictionary += "<MatrixTransform x:Key=\"" + std::string(200, 'k') + std::to_string(i) + "\" Matrix=\"1,0,0,1,0,0\"/>";
+    parts.push_back({"d", dictionary + "</ResourceDictionary>"});
+    limited(Zip(parts), &xps::Limits::maximumWork, 100'000, Error::work_limit, "copied dictionaries");
+    // Every output run holds its own copy of a link target.
+    std::string runs;
+    for (int i = 0; i < 20; ++i) runs += Glyphs(10 + 20 * i, 10, 10, "a", i % 2 ? "StyleSimulations=\"BoldSimulation\"" : "");
+    limited(One("<Canvas FixedPage.NavigateUri=\"" + std::string(1000, 'u') + "\">" + runs + "</Canvas>"), &xps::Limits::maximumTextBytes, 10'000, Error::text_limit, "copied link targets");
+    // ProcessContent names are compared with every foreign element.
+    const auto names = [&](int distinct, int times) {
+        std::string list;
+        for (int i = 0; i < distinct; ++i) list += "v:e" + std::to_string(i) + " ";
+        return Zip(Package({Page("<v:e0>" + Glyphs(1, 1, 10, "t") + "</v:e0>", ms, "xmlns:mc=\"" + mc + "\" xmlns:v=\"urn:v\" mc:Ignorable=\"" + repeat("v ", times) + "\" mc:ProcessContent=\"" + repeat(list, times) + "\"")}));
+    };
+    Expect(names(32, 50), "t", "32 names, repeated");
+    Expect(names(33, 1), "error:xml_limit", "33 names");
+}
 void Sweeps() {
     std::uint32_t seed = 20240611;
     const auto random = [&] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
@@ -527,7 +560,7 @@ int main(int argc, char** argv) {
         if (!std::strcmp(argv[i], "--extract") && i + 1 < argc) return Extract(argv[i + 1]);
     }
     try {
-        Variants(); Report(); LinksAndStyles(); OptionsAndHeadings(); Rejections(); LimitBoundaries(); RegistryRoute(); Sweeps(); Reference(argv[0]);
+        Variants(); Report(); LinksAndStyles(); OptionsAndHeadings(); Rejections(); LimitBoundaries(); Amplification(); RegistryRoute(); Sweeps(); Reference(argv[0]);
     } catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("XPS format checks passed: %u\n", checks);
     return 0;

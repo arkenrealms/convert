@@ -34,7 +34,7 @@ struct Limits {
     std::uint64_t maximumGlyphRuns = 4'000'000;
     std::uint64_t maximumTextBytes = 64ull * 1024 * 1024;           // UTF-8 bytes of glyph run text
     std::uint64_t maximumBlocks = 1'000'000;
-    std::uint64_t maximumWork = 1'000'000'000;                      // resource lookups and link tests
+    std::uint64_t maximumWork = 1'000'000'000;                      // resource lookups and copies, replayed attributes, link tests
     std::uint64_t maximumResourceItems = 4'000'000;                 // recorded, and separately replayed, brush markup
 };
 struct Options {
