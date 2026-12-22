@@ -1869,6 +1869,18 @@ static int process_head_file(struct archive_read* a, struct rar5* rar,
 		return ARCHIVE_FATAL;
 	}
 
+	/* ARKEN: every file outside a solid archive clears two buffers of its own
+	 * window size, whatever its length. Twice the file length is all it can
+	 * reach, so many tiny files no longer cost many large windows. */
+	if(rar->main.solid == 0 && rar->file.solid == 0 && rar->file.dir == 0) {
+		uint64_t needed = 0x2000;
+
+		while(needed < window_size && needed / 2 < unpacked_size)
+			needed <<= 1;
+		if(needed < window_size)
+			window_size = needed;
+	}
+
 	if(rar->file.solid > 0) {
 		/* Re-check if current window size is the same as previous
 		 * window size (for solid files only). */
