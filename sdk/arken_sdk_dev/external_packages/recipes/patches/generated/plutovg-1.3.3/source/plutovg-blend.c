@@ -1050,7 +1050,6 @@ static void plutovg_blend_gradient(plutovg_canvas_t* canvas, const plutovg_gradi
     int i, pos = 0, nstops = gradient->nstops;
     const plutovg_gradient_stop_t *curr, *next, *start, *last;
     uint32_t curr_color, next_color, last_color;
-    uint32_t dist, idist;
     float delta, t, incr, fpos;
     float opacity = state->opacity;
 
@@ -1071,15 +1070,24 @@ static void plutovg_blend_gradient(plutovg_canvas_t* canvas, const plutovg_gradi
     for(i = 0; i < nstops - 1; i++) {
         curr = (start + i);
         next = (start + i + 1);
-        if(curr->offset == next->offset)
+        if(curr->offset == next->offset) {
+            curr_color = premultiply_color_with_opacity(&next->color, opacity);
             continue;
+        }
+
         delta = 1.f / (next->offset - curr->offset);
         next_color = premultiply_color_with_opacity(&next->color, opacity);
         while(fpos < next->offset && pos < COLOR_TABLE_SIZE) {
+            /* Colours interpolate without premultiplication, as SVG and CSS images level 3 require. */
             t = (fpos - curr->offset) * delta;
-            dist = (uint32_t)(255 * t);
-            idist = 255 - dist;
-            data.colortable[pos] = INTERPOLATE_PIXEL_255(curr_color, idist, next_color, dist);
+            t = plutovg_clamp(t, 0.f, 1.f);
+            const plutovg_color_t color = {
+                curr->color.r + (next->color.r - curr->color.r) * t,
+                curr->color.g + (next->color.g - curr->color.g) * t,
+                curr->color.b + (next->color.b - curr->color.b) * t,
+                curr->color.a + (next->color.a - curr->color.a) * t
+            };
+            data.colortable[pos] = premultiply_color_with_opacity(&color, opacity);
             ++pos;
             fpos += incr;
         }
@@ -1136,7 +1144,7 @@ static void plutovg_blend_texture(plutovg_canvas_t* canvas, const plutovg_textur
     } else {
         if(texture->type == PLUTOVG_TEXTURE_TYPE_PLAIN) {
             blend_transformed_argb(canvas->surface, state->op, &data, span_buffer);
-        } else if(fabsf(matrix->b) > 1e-6f || fabsf(matrix->c) > 1e-6f) {
+        } else if(fabsf(matrix->b) > 1e-6f || fabsf(matrix->c) > 1e-6f || fabsf(matrix->a - 1.f) > 1e-6f || fabsf(matrix->d - 1.f) > 1e-6f) {
             blend_transformed_bilinear_tiled_argb(canvas->surface, state->op, &data, span_buffer);
         } else {
             blend_transformed_tiled_argb(canvas->surface, state->op, &data, span_buffer);
