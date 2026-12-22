@@ -11,6 +11,10 @@ linear pass, so a document reader of the same format can take over. The built-in
 `markdown` transcoders still come first for those pairs; an option only this capsule declares
 (such as `table_index`) selects the single-table route.
 
+With `arken_fmt_databridge_v1` these steps also open indirect routes (`docx` -> table -> `html`,
+`html` -> table -> `txt`) that carry **one table only**. Same-model routes are planned first, so
+document readers and writers of html replace them as soon as they are registered.
+
 ## Options
 
 | Step | Options (default) |
@@ -90,20 +94,21 @@ cells x sizeof(TableCell) plus text and is checked before every copy of a spanne
   through both formats, every limit at its boundary, hostile repetitive input (up to 1 MB) with a
   time bound, truncation at every byte, 6,000 seeded mutations per source, the registry routes. Clean
   under AddressSanitizer and UndefinedBehaviorSanitizer.
+- Root build: `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass with this capsule linked;
+  `docs/FORMATS.md` has to be regenerated when it is merged.
 - HTML oracle **html5lib** (tree, then an independent span expansion in Python; text compared
-  without white space). 273 pages with tables from 25 public repositories (pandas test data,
+  without white space). 273 pages with tables from 10 public repositories (pandas test data,
   mozilla/readability, DataTables, pandoc and others): 269 readable, 443 of 445 tables equal; the two
-  differences are one undeclared UTF-8 file per table that html5lib reads as Windows-1252. 4 pages
-  are neither UTF-8 nor Windows-1252 as declared and are rejected. 4,000 random tag soups: 3,133 of
+  differences are pages in undeclared UTF-8 that html5lib reads as Windows-1252. The other 4 pages
+  are rejected: 3 declare another encoding, 1 is undeclared Latin-1 (`charset` reads it). 4,000 random tag soups: 3,133 of
   3,157 tables equal, the rest differ only in where text misplaced inside a *nested* table goes.
 - HTML oracle **pandas 3.0 / lxml** (`read_html` parser): 415 of 442 tables equal. The differences
   were reviewed: pandas adds the rows of nested tables to the outer one, keeps script and `select`
   text, and libxml2 repairs broken nesting differently; html5lib agrees with this reader there.
 - Markdown oracle **cmark-gfm** (cmarkgfm): 2,205 Markdown files, 632 of 632 pipe tables equal and
-  the table count equal in every file; 11 files used the HTML fallback. 10,000 random files (5,000 per
-  seed): about 11,000 tables, 47 differences: autolinks swallowing markup, cmark-gfm
-  quirks around `~`, and reference definitions inside a paragraph that turns into a table; a row that
-  is only `|` accounted for most and was fixed.
+  the table count equal in every file; 11 files used the HTML fallback. 10,000 random
+  files: 11,123 of 11,142 tables equal. The rest: cmark-gfm quirks around `~`, its bare-URL
+  autolinks swallowing markup, and reference definitions in a paragraph that turns into a table.
 
 ## Known gaps
 
