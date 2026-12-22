@@ -69,14 +69,20 @@ std::string ToUtf8(std::string_view s) {
     }
     return std::string(s);
 }
-// libyaml compares every %TAG directive with all earlier ones: bound a directive block first.
+// libyaml compares every %TAG directive with all earlier ones and copies its prefix into every tag
+// that uses it: bound a directive block and each directive line first. Other lines starting with
+// '%' are ignored directives or text. The scanner skips a byte order mark at the start of a line.
+constexpr std::size_t maximumDirectiveBytes = 4096;
 void BoundDirectives(std::string_view s, std::uint32_t maximum) {
     std::uint32_t run = 0;
     std::uint64_t line = 1;
     for (std::size_t at = 0; at < s.size(); ++line) {
-        if (s[at] == '%') { if (++run > maximum) Fail(Error::directive_limit, line); }
-        else if (s.substr(at, 3) == "---") run = 0;
+        while (s.substr(at, 3) == "\xef\xbb\xbf") at += 3;
         const auto end = s.find_first_of("\r\n", at);
+        const auto text = s.substr(at, end == std::string_view::npos ? end : end - at);
+        if (text.starts_with("%TAG") || text.starts_with("%YAML")) {
+            if (++run > maximum || text.size() > maximumDirectiveBytes) Fail(Error::directive_limit, line);
+        } else if (text.starts_with("---")) run = 0;
         if (end == std::string_view::npos) break;
         at = end + (s.substr(end, 2) == "\r\n" ? 2 : 1);
     }
@@ -113,7 +119,8 @@ struct Event {
 };
 struct Parser {
     yaml_parser_t raw{};
-    explicit Parser(std::string_view text) {
+    std::string_view source;
+    explicit Parser(std::string_view text) : source(text) {
         if (!yaml_parser_initialize(&raw)) Fail(Error::allocation_failed);
         yaml_parser_set_input_string(&raw, reinterpret_cast<const unsigned char*>(text.data()), text.size());
         yaml_parser_set_encoding(&raw, YAML_UTF8_ENCODING);
@@ -125,6 +132,13 @@ struct Parser {
         event.clear();
         if (!yaml_parser_parse(&raw, &event.raw)) {
             if (raw.error == YAML_MEMORY_ERROR) Fail(Error::allocation_failed);
+            if (raw.error == YAML_READER_ERROR) { // only the byte offset is set
+                std::uint64_t line = 1;
+                const auto before = source.substr(0, std::min(raw.problem_offset, source.size()));
+                for (std::size_t i = 0; i < before.size(); ++i)
+                    if (before[i] == '\n' || (before[i] == '\r' && source.substr(i + 1, 1) != "\n")) ++line;
+                Fail(Error::syntax_error, line, raw.problem ? std::string_view(raw.problem) : std::string_view());
+            }
             Fail(Error::syntax_error, raw.problem_mark.line + 1, raw.problem ? std::string_view(raw.problem) : std::string_view());
         }
         event.filled = true;
@@ -301,14 +315,27 @@ void Reader::resolveTagged(Node& node, std::string_view tag, bool plain) {
     }
 }
 
-// "! text" carries the non-specific tag, which libyaml reports like an untagged plain scalar.
-bool HasNonSpecificTag(std::string_view source) {
-    std::size_t at = 0;
-    if (!source.empty() && source[0] == '&') {
-        while (at < source.size() && !Cursor::Blank(source[at])) ++at;
-        while (at < source.size() && Cursor::Blank(source[at])) ++at;
+// The anchor and tag written before a scalar, up to its content.
+struct Properties {
+    std::size_t end = 0;
+    std::uint64_t comments = 0;
+    bool nonSpecificTag = false; // "! text": libyaml reports it like an untagged plain scalar
+};
+Properties ReadProperties(std::string_view source) {
+    Properties out;
+    auto& at = out.end;
+    while (at < source.size()) {
+        if (source[at] == '#') {
+            ++out.comments;
+            while (at < source.size() && source[at] != '\n' && source[at] != '\r') ++at;
+        } else if (source[at] == '&' || source[at] == '!') {
+            const auto start = at;
+            while (at < source.size() && !Cursor::Blank(source[at])) ++at;
+            if (source[start] == '!' && at == start + 1) out.nonSpecificTag = true;
+        } else if (Cursor::Blank(source[at])) ++at;
+        else break;
     }
-    return at < source.size() && source[at] == '!' && (at + 1 == source.size() || Cursor::Blank(source[at + 1]));
+    return out;
 }
 
 void Reader::readScalar(Document& document, const yaml_event_t& event, std::string_view source) {
@@ -317,16 +344,17 @@ void Reader::readScalar(Document& document, const yaml_event_t& event, std::stri
     node.line = event.start_mark.line + 1;
     node.text.assign(reinterpret_cast<const char*>(data.value), data.length);
     const bool plain = data.style == YAML_PLAIN_SCALAR_STYLE;
+    const auto properties = ReadProperties(source);
+    cursor_.comments += properties.comments;
     if (data.style == YAML_LITERAL_SCALAR_STYLE || data.style == YAML_FOLDED_SCALAR_STYLE) {
         // A comment may follow the block scalar indicator on the header line.
-        std::size_t at = 0;
-        while (at < source.size() && !((source[at] == '|' || source[at] == '>') && (at == 0 || Cursor::Blank(source[at - 1])))) ++at;
+        auto at = properties.end;
         while (at < source.size() && source[at] != '#' && source[at] != '\n' && source[at] != '\r') ++at;
         if (at < source.size() && source[at] == '#') ++cursor_.comments;
     }
     const auto tag = Text(data.tag);
     if (tag.empty() || tag == "!") {
-        if (plain && tag.empty() && !HasNonSpecificTag(source)) {
+        if (plain && tag.empty() && !properties.nonSpecificTag) {
             bool value = false;
             std::string normalized;
             if (options_.mergeKeys && node.text == "<<") node.mergeKey = true;

@@ -44,7 +44,9 @@ Rejected (typed): `syntax_error` (with the line and the parser's reason), `inval
 Registry limits for source, output, model bytes and items. Items bound three things separately: nodes
 in the stream, nodes after alias expansion, and entries visited by merges; expansion is charged before
 it allocates, so alias bombs stop at the budget. Depth 256 (syntax, alias chains, merge chains, writer).
-64 directives per block (libyaml compares each `%TAG` with all earlier ones). A key must end within 1024
+64 `%TAG`/`%YAML` directives per block and 4096 bytes per directive (libyaml compares each `%TAG` with all
+earlier ones and copies its prefix into every tag that uses it); text lines at column 0 that start with these
+names count too. A key must end within 1024
 characters of its start, also in flow mappings, where YAML 1.2 has no such limit.
 
 ## Writing
