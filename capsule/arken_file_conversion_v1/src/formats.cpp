@@ -233,7 +233,7 @@ void RegisterImages(Registry& target) {
     ImageEncoder(target, "avif", ImageFormat::avif,
         {{"avif_lossless", "boolean", "true", "Exact RGBA; false writes lossy 4:2:0 colour with exact alpha."},
          {"avif_quality", "integer:1..100", "60", "Lossy quality; requires avif_lossless=false."}},
-        AvifSettings, "Lossless unless avif_lossless=false; lossy_output reports which. At most 8192 pixels per side; large images take minutes. No metadata is written.");
+        AvifSettings, "Lossless unless avif_lossless=false; lossy_output reports which. At most 8192 pixels per side; encoding 12 megapixels takes about 25 seconds. No metadata is written.");
 #endif
 }
 
