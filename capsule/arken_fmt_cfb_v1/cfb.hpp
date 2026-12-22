@@ -116,6 +116,7 @@ struct OpenResult {
 [[nodiscard]] bool HasSignature(Bytes) noexcept; // D0 CF 11 E0 A1 B1 1A E1
 // Parses the header, allocation tables and directory. Stream data is only touched by read().
 [[nodiscard]] OpenResult Open(Bytes source, const Limits& = {}) noexcept;
+OpenResult Open(std::vector<std::byte>&&, const Limits& = {}) = delete; // the file would outlive its bytes
 
 // "00020906-0000-0000-C000-000000000046"
 [[nodiscard]] std::string ClassIdText(const std::array<std::uint8_t, 16>&);

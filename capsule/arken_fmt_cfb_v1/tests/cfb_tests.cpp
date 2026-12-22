@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <string>
 
-// No arguments: every check. --dump FILE...: one line per file and stream for an external oracle.
+// No arguments: every check. --emit DIR: writes generated files for an external oracle. --dump FILE...: one line per file and stream for an external oracle.
 namespace {
 namespace cfb = arken::fmt::cfb;
 namespace models = arken::file_conversion::v1::models;
@@ -295,7 +295,8 @@ void Rejections() {
         return copy;
     };
     const auto rejects = [&](std::size_t at, std::uint64_t value, unsigned width, cfb::Error error, const char* what) {
-        Is(cfb::Open(with(at, value, width)).error, error, what);
+        const auto bytes = with(at, value, width);
+        Is(cfb::Open(bytes).error, error, what);
     };
     rejects(0, 0x50, 1, cfb::Error::wrong_magic, "magic");
     rejects(28, 0xfeff, 2, cfb::Error::invalid_header, "byte order");
@@ -348,7 +349,8 @@ void Rejections() {
 
     // Tolerated deviations are counted.
     const auto anomalies = [&](std::size_t at, std::uint64_t value, unsigned width) {
-        const auto opened = cfb::Open(with(at, value, width));
+        const auto bytes = with(at, value, width);
+        const auto opened = cfb::Open(bytes);
         Check(bool(opened) && opened.file.anomalies() == 1, "deviation not counted at " + std::to_string(at));
         Verify(Tree(), opened.file, 0);
     };
@@ -357,7 +359,8 @@ void Rejections() {
     anomalies(44, 99, 4);
     anomalies(64, 77, 4);
     // Orphans, repaired names, duplicates.
-    const auto orphan = cfb::Open(with(built.slot(top) + 68, freeMark, 4));
+    const auto cut = with(built.slot(top) + 68, freeMark, 4);
+    const auto orphan = cfb::Open(cut);
     Check(bool(orphan) && orphan.file.orphanEntries() > 0, "orphans not counted");
     const auto odd = Build({Stream(u"a\xd800" u"b", {})});
     const auto repaired = cfb::Open(odd.bytes);
@@ -403,8 +406,9 @@ void Boundaries() {
         outer.children.push_back(std::move(nest));
         nest = std::move(outer);
     }
-    Is(cfb::Open(Build({nest}).bytes).error, cfb::Error::depth_limit, "129 levels");
-    Is(cfb::Open(Build(nest.children).bytes).error, cfb::Error::none, "128 levels");
+    const auto over = Build({nest}), exact = Build(nest.children);
+    Is(cfb::Open(over.bytes).error, cfb::Error::depth_limit, "129 levels");
+    Is(cfb::Open(exact.bytes).error, cfb::Error::none, "128 levels");
 }
 // Archive -> flat text, so that the registry can run a complete conversion.
 Data Flatten(const models::Archive& archive) {
@@ -549,6 +553,16 @@ void Dump(const char* name) {
     }
     std::printf("archive\t%s\n", std::string(cfb::ErrorCode(cfb::ToArchive(file, 1ull << 30).error)).c_str());
 }
+void Emit(const std::string& directory) {
+    const auto write = [&](const std::string& name, const Built& built) {
+        std::ofstream out(directory + "/" + name, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(built.bytes.data()), static_cast<std::streamsize>(built.bytes.size()));
+    };
+    for (int i = 0; i < 8; ++i) write("tree-" + std::to_string(i) + ".cfb", Build(Tree(), i & 1, i & 2, i & 4));
+    write("difat-v3.cfb", Build({Stream(u"huge", Pattern(16'000'000, 9))}, false, true));
+    write("large-v4.cfb", Build({Stream(u"huge", Pattern(16'000'000, 9))}, true, true));
+    write("empty.cfb", Build({}));
+}
 }
 int main(int argc, char** argv) {
     if (argc > 1 && !std::strcmp(argv[1], "--version")) {
@@ -557,6 +571,10 @@ int main(int argc, char** argv) {
     }
     if (argc > 1 && !std::strcmp(argv[1], "--dump")) {
         for (int i = 2; i < argc; ++i) Dump(argv[i]);
+        return 0;
+    }
+    if (argc == 3 && !std::strcmp(argv[1], "--emit")) {
+        Emit(argv[2]);
         return 0;
     }
     try {
