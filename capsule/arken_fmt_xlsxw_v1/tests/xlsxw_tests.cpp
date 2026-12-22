@@ -152,6 +152,9 @@ void Dates() {
     const auto serial = xlsxw::Write(Column({D("2023-01-01T00:00:00", "44927.000000001"), D("2023-01-01", "43465"), D("2023-01-01", "1/1/23"), D("2023-01-01", "44927.0")}));
     const auto kept = Reread(serial);
     Check(serial.counts.displayTextsDropped == 1, "only a display text is dropped");
+    // A bare number that is no serial of the date is a display text too (an ODS date shown as its year).
+    const auto shown = xlsxw::Write(Column({D("2024-05-06", "2024"), D("2024-05-06", "45418"), D("2024-05-06", "43956"), D("1904-01-01", "0"), D("12:00:00", "0.5"), D("12:00:00", "12")}));
+    Check(shown.counts.displayTextsDropped == 2 && shown.counts.lossy(), "numeric display text of a date not counted");
     Check(kept.rows[0][0].formatted == "44927.000000001" && kept.rows[1][0].formatted == "44927" && kept.rows[2][0].formatted == "44927" && kept.rows[3][0].formatted == "44927.0", "source serial");
 }
 void Texts() {
