@@ -1,7 +1,7 @@
 #include "arken_fmt_tablemarkup_v1/tablemarkup.hpp"
-#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <stdexcept>
 #include <string>
 
@@ -387,7 +387,7 @@ void References() { // a reference label holds no unescaped bracket
 }
 void Linear() {
     const auto repeat = [](std::string_view s, std::size_t bytes) { std::string out; while (out.size() < bytes) out += s; return out; };
-    const auto start = std::chrono::steady_clock::now();
+    const auto start = std::clock(); // processor time: independent of the load of the machine
     markup::Limits limits;
     limits.maximumCellBytes = 4 << 20;
     for (const auto* piece : {"[", "]", "![", "[a](", "[a](<b", "*a_ ", "a**b", "*a **b ", "`", "`a``", "<!--", "<?", "<!a", "<![CDATA[", "<a b='", "<a ", "&", "\\", "~a~~", "[a](b)", "[a]", "_*", "a_b*c "})
@@ -398,8 +398,8 @@ void Linear() {
     for (const auto* piece : {"> ", "- ", "a|b\n", "-|-\n", "a|b\n-|-\n\n", "<!--\n", "[a]: b\n", "```\n", "    \n", "|", "<table>\n", "1. a\n"})
         (void)markup::ReadMarkdown(Bytes(repeat(piece, 1'000'000)));
     Check(bool(markup::ReadMarkdown(Bytes("|a|\n|-|\n|" + repeat("<!a", 4'000'000) + "|\n"), {}, limits)), "unterminated declarations"); // quadratic: minutes
-    const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
-    Check(spent.count() < 120, "hostile input is not handled in linear time");
+    const double spent = static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC;
+    Check(spent < 120, "hostile input is not handled in linear time");
 }
 void Sweeps(const registry::Registry& formats) {
     std::vector<std::pair<Read, std::string>> sources;
