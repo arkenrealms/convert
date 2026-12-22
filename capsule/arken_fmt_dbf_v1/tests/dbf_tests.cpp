@@ -180,6 +180,20 @@ void Classic() {
     auto noisy = Build({3, 0, {{"A", 'C', 3}}, {" abc"}, {}, true, 0, 0, "\x1a"});
     noisy[32 + 17] = std::byte{2};
     Is(At(dbf::Decode(noisy), 1, 0), CellKind::text, "abc");
+    // Two long fields, one with a damaged high byte: neither length reading fits the record.
+    auto damaged = Build({3, 0, {{"A", 'C', 10}, {"B", 'C', 44, 1}, {"C", 'C', 5}}, {" " + std::string(315, 'q')}, {}, true, 0, 0, "\x1a"});
+    Check(bool(dbf::Decode(damaged)), "long field baseline");
+    damaged[32 + 17] = std::byte{1};
+    Error(dbf::Decode(damaged), dbf::Error::invalid_header, "damaged long field length");
+    // A date field wider than its eight digits.
+    f = {};
+    f.columns = {{"D", 'D', 10}};
+    f.records = {" 20180101  ", "           ", " 2018-01-01"};
+    const auto wide = dbf::Decode(Build(f));
+    Is(At(wide, 1, 0), CellKind::date, "2018-01-01", "20180101");
+    Is(At(wide, 2, 0), CellKind::empty, "");
+    Is(At(wide, 3, 0), CellKind::text, "2018-01-01");
+    Check(wide.report.invalidValues == 1, "wide date report");
 }
 void FoxPro() {
     File f;
@@ -308,6 +322,15 @@ void Encodings() {
     Check(r.report.encoding == "utf-8" && r.report.replacedCharacters == 1, "UTF-8 detection");
     f.records = {" abc\xc3"};
     Check(decode(0).report.encoding == "cp1252", "a lone lead byte is not UTF-8");
+    // pyshp 2 cuts UTF-8 field names at 10 bytes, inside a character.
+    f.columns[0].name = "\xe4\xba\xba\xe5\x8f\xa3\xe7\xbb\x9f\xe8";
+    f.records = {" \xc3\xa9  "};
+    r = decode(0);
+    Is(At(r, 0, 0), CellKind::text, "\xe4\xba\xba\xe5\x8f\xa3\xe7\xbb\x9f\xef\xbf\xbd");
+    Is(At(r, 1, 0), CellKind::text, "\xc3\xa9");
+    Check(r.report.encoding == "utf-8" && r.report.replacedCharacters == 1, "UTF-8 detection with a cut name");
+    f.columns[0].name.resize(7); // malformed in a short name, so not UTF-8
+    Check(decode(0).report.encoding == "cp1252", "a short malformed name is not UTF-8");
 }
 void Rejections() {
     File f;
@@ -335,6 +358,7 @@ void Rejections() {
     Error(patched(32 + 11, '@'), dbf::Error::unsupported_field_type, "dBASE 7 timestamp");
     Error(patched(32 + 11, 'Q'), dbf::Error::unsupported_field_type, "varbinary outside FoxPro");
     Error(patched(32 + 11, 'I'), dbf::Error::unsupported_field_type, "three-byte integer");
+    Error(patched(32 + 11, 'D'), dbf::Error::unsupported_field_type, "three-byte date");
     Error(patched(97, 'x'), dbf::Error::invalid_record, "unknown record flag");
     Error(patched(32, 0x0d), dbf::Error::no_fields, "no fields");
     auto zero = good;

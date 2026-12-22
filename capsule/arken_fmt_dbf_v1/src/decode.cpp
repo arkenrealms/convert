@@ -73,7 +73,7 @@ bool SupportedField(const Field& f, const Header& h) {
         case 'C': case 'N': case 'F': case 'L': case 'V': return f.length > 0;
         case 'M': case 'G': case 'P': case 'W': return f.length == 4 || f.length == 10;
         case 'B': return f.length == 4 || f.length == 8 || f.length == 10;
-        case 'D': return f.length == 8;
+        case 'D': return f.length >= 8; // some writers pad the date with blanks
         case 'I': return f.length == 4;
         case '+': return h.layout == Layout::level7 && f.length == 4;
         case 'O': case 'Y': return f.length == 8;
@@ -154,6 +154,8 @@ Error ReadHeader(Bytes source, Header& h) {
     }
     if (plain > h.recordBytes) return Error::invalid_header;
     h.padding = h.recordBytes - plain;
+    // Long fields whose high length bytes match neither reading: the columns cannot be placed.
+    if (h.padding >= 256 && extended != plain) return Error::invalid_header;
     if (!h.terminator && h.padding) return Error::invalid_header;
     std::uint32_t offset = 1;
     int bit = 0;
@@ -307,7 +309,12 @@ private:
                 at += step.length;
             }
         };
-        for (const auto i : shown_) scan(nameBytes(h_.fields[i]), false);
+        // Names are cut like values, at 10 bytes (31 in dBASE 7), sometimes inside a character.
+        const std::size_t longestName = h_.layout == Layout::level7 ? 31 : 10;
+        for (const auto i : shown_) {
+            const auto name = nameBytes(h_.fields[i]);
+            scan(name, name.size() >= longestName);
+        }
         for (std::uint64_t r = 0; r < h_.records && (utf8 || ascii); ++r) {
             if (!included(r)) continue;
             const auto record = source_.subspan(static_cast<std::size_t>(recordAt(r)), static_cast<std::size_t>(h_.recordBytes));
