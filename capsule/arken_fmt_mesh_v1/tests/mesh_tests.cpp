@@ -337,12 +337,33 @@ void Ply() {
     ascii(many, "", "invalid_header");
     Fails(mesh::ReadPly, PlyHeader("binary_little_endian", v3 + "element junk 1\nproperty list uint double a\n") + std::string(36, '\0') + "\xff\xff\xff\xff" + std::string(64, '\0'), "truncated");
 }
+void ReviewRegressions() {
+    // One component just above 1 must not turn a 0..1 file black.
+    auto r = Reads(mesh::ReadObj, "v 0 0 0 1.000001 0.5 0\nv 1 0 0 0 1 0\n");
+    Check(r.mesh.colors == Colors({255, 128, 0, 255, 0, 255, 0, 255}) && Value(r.report, "color_scale").empty()
+        && Value(r.report, "attribute_values_replaced") == "1", "unit colours slightly above 1");
+    // Wedge coordinates that do not match the polygon are reported.
+    r = Reads(mesh::ReadPly, "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\n"
+        "property list uchar int vertex_indices\nproperty list uchar float texcoord\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2 4 .1 .2 .3 .4\n");
+    Check(r.mesh.uvs.empty() && Value(r.report, "faces_with_unusable_texture_coordinates") == "1", "mismatched wedge coordinates");
+    r.mesh.name = "a#b\\c";
+    const auto obj = mesh::WriteObj(r.mesh);
+    Check(Text(obj.bytes).starts_with("o a_b_c\n") && Value(obj.report, "name_characters_replaced") == "2", "OBJ name characters");
+}
 void Off() {
     auto r = Reads(mesh::ReadOff, "# lead\n OFF4 2 0 # counts\n0 0 0\n\n1 0 0#x\n1 1 0 9\n0 1 0\n4 0 1 2 3 0.5 0 0 1\n3 0 1 2\nrest");
     Check(r.mesh.triangles == Indices({0, 1, 2, 0, 2, 3, 0, 1, 2}) && Value(r.report, "face_colors_dropped") == "1"
         && Value(r.report, "vertex_extra_values_dropped") == "1" && Value(r.report, "trailing_bytes_ignored") == "4", "OFF");
     r = Reads(mesh::ReadOff, "OFF\r\n3 1\r\n0 0 0\r\n1 0 0\r\n0 1 0\r\n3\r\n0 1 2");
     Check(r.mesh.triangleCount() == 1, "OFF without an edge count");
+    // The edge count on its own line must not become a coordinate.
+    for (const auto* counts : {"3\n1\n7\n", "3 1\n7 # edges\n", "3 1 7\n", "3 1\n"}) {
+        r = Reads(mesh::ReadOff, std::string("OFF\n") + counts + "4 0 0\n1 0 0\n0 1 0\n3 0 1 2\n");
+        Check(r.mesh.positions == Floats({4, 0, 0, 1, 0, 0, 0, 1, 0}) && Value(r.report, "vertex_extra_values_dropped").empty(), "OFF count lines");
+    }
+    // Bytes of at most 1 are ambiguous in COFF and must survive our own round trip.
+    r.mesh.colors = {1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 1};
+    Check(mesh::ReadOff(mesh::WriteOff(r.mesh).bytes).mesh.colors == r.mesh.colors, "darkest COFF colours");
     r = Reads(mesh::ReadOff, "COFF 3 1 0\n0 0 0 1 0 0.5\n1 0 0 0 0 0 0.5\n0 1 0\n3 0 1 2");
     Check(r.mesh.colors == Colors({255, 0, 128, 255, 0, 0, 0, 128, 255, 255, 255, 255}) && Value(r.report, "vertices_without_color") == "1", "unit COFF");
     r = Reads(mesh::ReadOff, "STCNOFF 1 0 0\n1 2 3  0 0 1  10 20 30 40  0.25 0.75\n");
@@ -506,6 +527,7 @@ int main(int argc, char** argv) {
         Obj();
         Ply();
         Off();
+        ReviewRegressions();
         LimitBoundaries();
         Registry();
     } catch (const std::exception& error) {

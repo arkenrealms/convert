@@ -127,7 +127,7 @@ bool FinishColors(const std::vector<float>& raw, const bool (&automatic)[4], std
                   std::uint64_t& replaced) {
     bool bytes = false;
     for (std::size_t i = 0; i < raw.size(); ++i)
-        if (automatic[i % 4] && std::isfinite(raw[i]) && raw[i] > 1.0f) bytes = true;
+        if (automatic[i % 4] && std::isfinite(raw[i]) && raw[i] >= 2.0f) bytes = true;
     out.resize(raw.size());
     for (std::size_t i = 0; i < raw.size(); ++i) {
         float value = raw[i];
