@@ -429,7 +429,8 @@ void Document::repair() {
     const auto merge = [&](const Object& candidate) {
         if (!candidate.isDict() || candidate.raw("Root").is(Type::null)) return;
         auto payload = std::make_shared<Payload>();
-        for (const char* key : {"Root", "Encrypt", "ID"}) { // all that is read from a trailer after a rebuild
+        // All that is read from a trailer after a rebuild; Info by the page operations (arken_fmt_pdfx_v1).
+        for (const char* key : {"Root", "Encrypt", "ID", "Info"}) {
             const auto& own = candidate.raw(key);
             const auto& value = own.is(Type::null) ? merged.raw(key) : own;
             if (!value.is(Type::null)) payload->entries.emplace_back(key, value);
