@@ -65,7 +65,7 @@ public:
 private:
     Error decode() {
         if (source_.size() > limits_.maximumSourceBytes) return Error::source_limit;
-        if (std::abs(options_.exposureMilliStops) > maximumMilliStops) return Error::invalid_options;
+        if (options_.exposureMilliStops > maximumMilliStops || options_.exposureMilliStops < -maximumMilliStops) return Error::invalid_options;
         if (const auto error = header(); error != Error::none) return error;
         if (const auto error = resolution(); error != Error::none)
             return result_.details.signatureMissing && result_.details.formatAssumed ? Error::wrong_magic : error;
@@ -128,7 +128,7 @@ private:
                 signature = name == "#?RADIANCE" || name == "#?RGBE";
                 if (signature) continue;
             }
-            if (Trim(text).empty()) break;
+            if (text.empty() || text == "\r") break; // a line of spaces is a comment, not the end
             if (text.starts_with("FORMAT=")) {
                 const auto format = Trim(text.substr(7));
                 const bool isXyze = format == "32-bit_rle_xyze";
