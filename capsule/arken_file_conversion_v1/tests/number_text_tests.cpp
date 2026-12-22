@@ -113,6 +113,8 @@ void Known() {
     Require(Text(1234.5678, std::chars_format::general, 6) == "1234.57" && Text(1234.5678, std::chars_format::fixed, 2) == "1234.57" &&
             Text(1234.5678, std::chars_format::scientific, 3) == "1.235e+03", "precision texts");
     char small[3];
+    int whole = 0;
+    Require(nt::ToChars(small, small + 3, 214).ptr == small + 3 && nt::FromChars(small, small + 3, whole).ec == std::errc{} && whole == 214, "integers");
     Require(nt::portable::ToChars(small, small + 3, 0.25).ec == std::errc::value_too_large, "short buffer accepted");
     const auto parse = [](std::string_view text, std::chars_format format = std::chars_format::general) {
         double v = 42;
