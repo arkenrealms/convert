@@ -17,7 +17,7 @@ stored, no extra field), `META-INF/container.xml`, `EPUB/style.css`,
 | paragraph | `p` |
 | bold, italic, link | `strong`, `em`, `a` (one `a` across runs with the same target) |
 | line feed in text | `br` |
-| list item, level 0-8 | nested `ul`/`ol`; a depth jump adds an unmarked `li class="gap"` (`list_levels_bridged`) |
+| list item, level 0-8 | nested `ul`/`ol`; a depth jump adds an unmarked `li class="gap"` (`list_levels_bridged`), numbered 0 in an `ol` so that the next item is 1 |
 | table | `table`/`tbody`/`tr`/`td`; ragged rows stay ragged |
 | consecutive block quotes | one `blockquote`, one `p` each |
 | code block | `pre` > `code class="language-x"`, text exact |
@@ -70,7 +70,7 @@ Dropped links, languages and rows, replaced characters and clamped levels also s
 ## Failures
 
 `empty_document`, `invalid_options`, `invalid_model` (unknown block kind), `block_limit`,
-`cell_limit` (rows or cells), `content_limit` (uncompressed members), `output_limit`,
+`cell_limit` (rows or cells), `content_limit` (uncompressed members, or more than ZIP can list), `output_limit`,
 `allocation_failed`. Nothing is returned with a failure. There is no recursion; markup is
 written against the content budget and text is escaped in 64 KiB pieces.
 

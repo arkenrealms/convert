@@ -19,9 +19,11 @@
 
 namespace {
 long allocationsLeft = -1; // Negative: never fail.
+std::size_t allocatedBytes = 0; // Total ever requested.
 void* Allocate(std::size_t size) {
     if (allocationsLeft == 0) throw std::bad_alloc();
     if (allocationsLeft > 0) --allocationsLeft;
+    allocatedBytes += size;
     if (void* p = std::malloc(size ? size : 1)) return p;
     throw std::bad_alloc();
 }
@@ -313,6 +315,11 @@ void Exact() {
     Check(split.report.chapters == 7 && split.report.tocEntries == 8, "split level 3");
     Contains(Part(split.bytes, "EPUB/chapter-0007.xhtml"), "<thead>\n<tr><th scope=\"col\">a</th><th scope=\"col\">b</th></tr>\n</thead>\n<tbody>\n");
 
+    // An item added where the depth jumps does not use up a number of an ordered list.
+    const auto jump = epubw::Encode(Document{{L(2, "deep", true), L(1, "middle", true), L(0, "first", true), P("x"), L(1, "bullet")}});
+    Contains(Part(jump.bytes, "EPUB/chapter-0001.xhtml"), "<ol>\n<li class=\"gap\" value=\"0\"><ol>\n<li class=\"gap\" value=\"0\"><ol>\n<li>deep</li>\n</ol>\n</li>\n<li>middle</li>\n</ol>\n</li>\n"
+        "<li>first</li>\n</ol>\n<p>x</p>\n<ul>\n<li class=\"gap\"><ul>\n<li>bullet</li>");
+
     // Automatic titles.
     Contains(Part(epubw::Encode(fixtures[3].document).bytes, "EPUB/package.opf"), "<dc:title>Untitled document</dc:title>");
     Contains(Part(epubw::Encode(fixtures[5].document).bytes, "EPUB/package.opf"), "<dc:title>one</dc:title>");
@@ -394,6 +401,19 @@ void Failures() {
     for (const auto& member : zip.Members()) if (member.name != "mimetype") expanded += member.expandedBytes;
     l = {}; l.maximumExpandedBytes = expanded; Check(epubw::Encode(small, {}, l).bytes == whole.bytes, "content limit boundary");
     for (std::uint64_t cut = 1; cut < expanded; cut += 13) { l.maximumExpandedBytes = expanded - cut; fails(small, {}, l, Error::content_limit, "content limit"); }
+
+    // More members than a ZIP archive holds is a content limit, not an internal failure.
+    Document wide;
+    wide.blocks.assign(66000, P("x"));
+    l = {}; l.splitChapterBytes = 1;
+    fails(wide, {}, l, Error::content_limit, "member limit");
+    // Escaped contents labels can outgrow the text; they stop at the content budget as well.
+    Document quotes;
+    quotes.blocks.assign(8000, H(2, std::string(256, '"')));
+    l = {}; l.maximumExpandedBytes = 3'000'000;
+    const auto before = allocatedBytes;
+    fails(quotes, {}, l, Error::content_limit, "label budget");
+    Check(allocatedBytes - before < 20'000'000, "labels grew past the content budget: " + std::to_string(allocatedBytes - before));
 
     bool succeeded = false;
     const epubw::Options plain; // Built outside the sweep: only the writer's own allocations fail.

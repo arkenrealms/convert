@@ -47,7 +47,7 @@ struct Metadata {
 void Check(model::Error error) {
     if (error == model::Error::none) return;
     if (error == model::Error::output_limit) throw Stop{Error::output_limit};
-    if (error == model::Error::zip_size_limit) throw Stop{Error::content_limit};
+    if (error == model::Error::zip_size_limit || error == model::Error::zip_entry_limit) throw Stop{Error::content_limit};
     if (error == model::Error::allocation_failed) throw Stop{Error::allocation_failed};
     throw Stop{Error::internal};
 }
@@ -239,6 +239,9 @@ private:
         if (!sink_.size()) chapterLabel_ = escaped;
         if (level <= options_.tocDepth) {
             entries_.push_back({level, escaped, sink_.size() ? file_ + "#" + id : file_});
+            // Every label is written to nav.xhtml: refuse the book before the labels outgrow its budget.
+            labelBytes_ += escaped.size() + file_.size();
+            if (labelBytes_ > limits_.maximumExpandedBytes) throw Stop{Error::content_limit};
             if (label.shortened) ++report_.tocLabelsShortened;
         }
         hasHeading_ = true;
@@ -260,7 +263,8 @@ private:
             sink_.markup(block.ordered ? "<ol>\n" : "<ul>\n");
             lists_.push_back(block.ordered);
             if (lists_.size() > level) break;
-            sink_.markup("<li class=\"gap\">"); // A list may only nest inside an item.
+            // A list may only nest inside an item. In an ordered list the added one must not use up a number.
+            sink_.markup(block.ordered ? "<li class=\"gap\" value=\"0\">" : "<li class=\"gap\">");
             ++report_.listLevelsBridged;
         }
         sink_.markup("<li>");
@@ -493,7 +497,7 @@ private:
     std::vector<Entry> entries_;
     std::vector<bool> lists_; // Open lists, outermost first: ordered or not. Each has an open item.
     std::string file_, chapterLabel_;
-    std::uint64_t sections_ = 0;
+    std::uint64_t sections_ = 0, labelBytes_ = 0;
     bool open_ = false, quote_ = false, hasHeading_ = false;
 };
 }
