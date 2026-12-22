@@ -66,3 +66,10 @@ stream helpers, registry route.
 
 `tests/archive_oracle.py` (manual; shared with the zip and gzip capsules) compares listings and
 rewritten archives with Python's standard library and the command-line tools.
+
+Corpus: 52 files (the 38 tar files of Go's `archive/tar` testdata and 14 tars inside GitHub release
+assets). 29 accepted and equal to Python tarfile, 9,269 entries, before and after rewriting, and accepted by
+GNU tar and 7z. 23 rejected as documented: sparse 6, no end marker or cut data 8, malformed 4, duplicate path 1,
+non-UTF-8 name 1, NUL in a path 1, global path record 1, above the 64 MiB source limit 1. GNU tar and Python read
+some archives without an end marker; this reader does not, because they cannot be told from truncated ones.
+The corpus added the Go 1.7 prefix under GNU magic and zero-padded pax sizes.
