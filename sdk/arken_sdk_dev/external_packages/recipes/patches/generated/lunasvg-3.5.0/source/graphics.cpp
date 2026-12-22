@@ -528,7 +528,9 @@ void Canvas::chargePath(const Path& path, const Transform& transform, const Stro
     const auto limit = [](double value, double maximum) { return value >= 0 && value < maximum ? value : maximum; };
     const auto& matrix = transform.matrix();
     double left = 1e9, top = 1e9, right = -1e9, bottom = -1e9;
-    double deviceLength = 0, userLength = 0;
+    double cells = 0, userLength = 0;
+    const double clipLeft = m_x, clipTop = m_y;
+    const double clipWidth = width(), clipHeight = height();
     uint64_t segments = 0;
     double px = 0, py = 0, ux = 0, uy = 0;
     if(!path.isNull()) {
@@ -541,7 +543,12 @@ void Canvas::chargePath(const Path& path, const Transform& transform, const Stro
                 const double x = double(matrix.a) * points[i].x + double(matrix.c) * points[i].y + matrix.e;
                 const double y = double(matrix.b) * points[i].x + double(matrix.d) * points[i].y + matrix.f;
                 if(command != PathCommand::MoveTo) {
-                    deviceLength += limit(std::abs(x - px) + std::abs(y - py), 131072);
+                    // Cells the scan converter touches: rows inside the canvas, plus the columns
+                    // crossed on them.
+                    const double dx = std::abs(x - px), dy = std::abs(y - py);
+                    const double rows = std::min(std::max(y, py), clipTop + clipHeight) - std::max(std::min(y, py), clipTop);
+                    const double visible = rows > 0 ? rows : 0;
+                    cells += 1 + limit(visible + std::min(dy > 1 ? dx * visible / dy : dx, clipWidth), clipWidth + clipHeight);
                     userLength += limit(std::hypot(points[i].x - ux, points[i].y - uy), 1e300);
                 }
 
@@ -563,12 +570,14 @@ void Canvas::chargePath(const Path& path, const Transform& transform, const Stro
     double factor = 1;
     double margin = 1;
     double dashes = 0;
+    double outline = 0; // extra cells of joins and caps
     if(strokeData) {
         const double xs = std::hypot(double(matrix.a), double(matrix.b));
         const double ys = std::hypot(double(matrix.c), double(matrix.d));
         const double half = 0.5 * strokeData->lineWidth() * std::max(xs, ys);
         const double join = strokeData->lineJoin() == LineJoin::Miter ? std::max(1.f, strokeData->miterLimit()) : 1.0;
         margin = 1 + limit(half * std::max(1.5, join), 1e9);
+        outline = std::min(margin, clipWidth + clipHeight) * 4;
         factor = 3;
         double sum = 0;
         for(auto dash : strokeData->dashArray())
@@ -584,7 +593,10 @@ void Canvas::chargePath(const Path& path, const Transform& transform, const Stro
     const double w = std::min<double>(m_x + width(), right + margin) - std::max<double>(m_x, left - margin);
     const double h = std::min<double>(m_y + height(), bottom + margin) - std::max<double>(m_y, top - margin);
     const double area = w > 0 && h > 0 ? w * h : 0;
-    const double total = 200 + factor * (segments * 40.0 + deviceLength * 4.0 + dashes * 200.0) + area;
+    // Cells of one row form a sorted list, so inserting costs up to its length.
+    cells = factor * cells + (strokeData ? (segments + dashes) * outline : 0.0);
+    const double perRow = std::min(std::min(clipWidth, std::max(w, 1.0)), cells / std::max(1.0, std::min(h, clipHeight)));
+    const double total = 200 + factor * (segments * 40.0 + dashes * 200.0) + cells * (4.0 + perRow * 0.5) + area;
     m_budget->work(static_cast<uint64_t>(limit(total, 1e18)));
 }
 

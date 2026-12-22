@@ -109,7 +109,7 @@
     },
     {
       "path": "patches/generated/lunasvg-3.5.0/source/graphics.cpp",
-      "sha256": "567fda70a8372d2d8df13dcd36a5387d8dc6d11259d27bd3eb67c4ea5f62bfdf",
+      "sha256": "d9e8ead20eb42970d5760d139b9c084d1fc294fa8683bd367daa7d436e2c1ec4",
       "replacementPath": "source/graphics.cpp",
       "expectedSourceSha256": "2d792759148d30262429af20ffc5d03aaa2c2f3117825f8d953fab9b08000c65"
     },

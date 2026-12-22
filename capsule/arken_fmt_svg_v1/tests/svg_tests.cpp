@@ -67,12 +67,26 @@ void Shapes() {
     Expect(Render(Doc("<ellipse cx='10' cy='10' rx='9' ry='4' fill='green'/>")), 10, 4, clear, "ellipse");
     Expect(Render(Doc("<polygon points='0,0 20,0 20,20 0,20' fill='green'/>")), 19, 19, green, "polygon");
     Expect(Render(Doc("<polyline points='0 10 20 10' fill='none' stroke='blue' stroke-width='2'/>")), 3, 9, blue, "polyline");
+    // Strokes follow non-uniform transforms: 2 wide vertically, 8 wide horizontally.
+    auto stroke = Render(Doc("<rect x='2' y='4' width='6' height='12' fill='none' stroke='red' stroke-width='2' transform='scale(2 1)'/>"));
+    Expect(stroke, 3, 10, red, "scaled stroke");
+    Expect(stroke, 7, 10, clear, "scaled stroke inside");
+    Expect(stroke, 10, 4, red, "scaled stroke top");
+    Expect(stroke, 10, 6, clear, "scaled stroke below top");
+    // Circles start at the right and run clockwise; a missing radius follows the other one.
+    stroke = Render(Doc("<circle cx='10' cy='10' r='8' fill='none' stroke='red' stroke-width='4' stroke-dasharray='12 100'/>"));
+    Expect(stroke, 17, 12, red, "circle dash start");
+    Expect(stroke, 17, 7, clear, "circle dash end");
+    Expect(Render(Doc("<ellipse cx='10' cy='10' rx='8' fill='red'/>")), 10, 4, red, "automatic radius");
+    Expect(Render(Doc("<rect width='20' height='20' rx='0' ry='9' fill='red'/>")), 0, 0, red, "zero radius");
     Expect(Render(Doc("<g transform='translate(10 0) scale(2)'><rect width='5' height='5' fill='red'/></g>")), 19, 9, red, "transform");
 }
 void PaintServersAndMasks() {
     auto r = Render(Doc("<linearGradient id='a'><stop offset='0' stop-color='black'/><stop offset='1' stop-color='white'/></linearGradient><rect width='20' height='20' fill='url(#a)'/>"));
     Near(r, 0, 5, 0x060606ff, 3, "gradient start");
     Near(r, 10, 5, 0x868686ff, 3, "gradient middle");
+    Near(Render(Doc("<linearGradient id='a'><stop stop-color='white'/><stop offset='1' stop-color='white' stop-opacity='0'/></linearGradient><rect width='20' height='20' fill='url(#a)'/>")), 14, 5, 0xffffff46, 4, "fade keeps its colour");
+    Near(Render(Doc("<linearGradient id='a'><stop stop-color='white'/><stop offset='1' stop-color='black' stop-opacity='0'/></linearGradient><rect width='20' height='20' fill='url(#a)'/>")), 10, 5, 0x79797979, 6, "straight-alpha interpolation");
     Near(Render(Doc("<radialGradient id='a'><stop stop-color='red'/><stop offset='1' stop-color='blue'/></radialGradient><rect width='20' height='20' fill='url(#a)'/>")), 0, 0, blue, 1, "radial gradient outside");
     Expect(Render(Doc("<defs><linearGradient id='b'><stop stop-color='red'/></linearGradient><linearGradient id='a' xlink:href='#b'/></defs><rect width='20' height='20' fill='url(#a)'/>")), 5, 5, red, "gradient href");
     r = Render(Doc("<pattern id='p' width='4' height='4' patternUnits='userSpaceOnUse'><rect width='2' height='4' fill='red'/></pattern><rect width='20' height='20' fill='url(#p)'/>"));
@@ -266,6 +280,11 @@ void LimitsAndBombs() {
     limits = {}; limits.maximumWork = 100'000'000;
     Fails(Doc(masks + "<rect width='20' height='20' mask='url(#m0)'/>"), Error::render_limit, "mask bomb", {}, limits);
     Fails(Doc("<path d='M0 0H1e9' stroke='red' stroke-dasharray='.001'/>"), Error::render_limit, "dash bomb");
+    // Scan conversion work is counted from the geometry, before it runs.
+    Fails(Doc("<path stroke='red' stroke-width='30' d='M0 0" + Repeat("l300 2000-300-2000", 100000) + "'/>", "width='4000' height='4000'"), Error::render_limit, "dense strokes");
+    limits = {}; limits.maximumWork = 5000;
+    Check(bool(Render(Doc("<rect width='20' height='20'/>"), {}, limits)), "work budget too small for one shape");
+    Fails(Doc(Repeat("<rect width='20' height='20'/>", 20)), Error::render_limit, "work budget", {}, limits);
     limits = {}; limits.maximumLayerBytes = 20 * 20 * 4 * 3;
     Fails(Doc(Repeat("<g opacity='.5'><rect width='20' height='20'/>", 4) + Repeat("</g>", 4)), Error::memory_limit, "layer memory", {}, limits);
     Fails(Doc("<style>" + Repeat("g,", 20000) + "g{" + Repeat("fill:red;", 20000) + "}</style>"), Error::memory_limit, "css product");
