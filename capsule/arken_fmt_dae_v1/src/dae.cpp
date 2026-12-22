@@ -221,6 +221,8 @@ private:
                 foreign[e] = foreign[parent] || name == "extra";
             }
             if (foreign[e]) continue;
+            // Before the children, wherever the asset stands among them.
+            if (const auto own = doc_.child(e, "asset"); own != none) asset(own, e);
             if (parent == 0 && name.starts_with("library_")) library(e, name);
             Ids* ids = nullptr;
             if (name == "geometry") ids = &geometries_;
@@ -229,17 +231,20 @@ private:
             else if (name == "visual_scene") ids = &scenes_;
             else if (name == "source") ids = &sources_;
             else if (name == "float_array") ids = &arrays_;
-            else if (name == "asset" && parent != none) asset(e, parent);
             if (name == "geometry") geometryOrder_.push_back(e);
-            if (name == "visual_scene" && firstScene_ == none) firstScene_ = e;
+            if (name == "visual_scene") {
+                ++sceneCount_;
+                if (firstScene_ == none) firstScene_ = e;
+            }
             if (!ids) continue;
             if (auto id = doc_.attribute(e, "id"))
                 if (!ids->emplace(std::string(xml::Trim(*id)), e).second && ids != &sources_ && ids != &arrays_) ++counts_.duplicates;
         }
     }
     void library(std::uint32_t e, Text name) {
-        static constexpr std::array<Text, 13> ignored{"materials", "effects", "images", "animations", "animation_clips", "cameras", "lights",
-            "force_fields", "physics_models", "physics_materials", "physics_scenes", "kinematics_models", "joints"};
+        static constexpr std::array<Text, 16> ignored{"materials", "effects", "images", "animations", "animation_clips", "cameras", "lights",
+            "force_fields", "physics_models", "physics_materials", "physics_scenes", "kinematics_models", "joints",
+            "kinematics_scenes", "articulated_systems", "formulas"};
         const auto found = std::find(ignored.begin(), ignored.end(), name.substr(8));
         if (found == ignored.end()) return;
         for (auto child = doc_.at(e).firstChild; child != none; child = doc_.at(child).next)
@@ -994,7 +999,7 @@ private:
         add("unit_meter", std::string(number, std::to_chars(number, number + sizeof number, system.meter).ptr));
         if (const auto name = Clean(unitName_); !name.empty()) add("unit_name", name);
         if (fromLibrary_) add("scene_used", "false");
-        count("visual_scenes_ignored", scenes_.size() > 1 ? scenes_.size() - 1 : 0);
+        count("visual_scenes_ignored", sceneCount_ > 1 ? sceneCount_ - 1 : 0);
         count("geometries_not_instanced", geometryOrder_.size() - ranks_.size());
         count("controllers_in_bind_pose", counts_.controllers);
         count("skins_reduced", counts_.skins);
@@ -1039,7 +1044,7 @@ private:
     std::vector<System> systems_;
     Ids geometries_, controllers_, nodes_, scenes_, sources_, arrays_;
     std::vector<std::uint32_t> geometryOrder_;
-    std::uint32_t firstScene_ = none;
+    std::uint32_t firstScene_ = none, sceneCount_ = 0;
     std::map<Text, std::uint64_t> ignored_;
     std::map<std::uint32_t, Affine> locals_;
     std::map<std::uint32_t, Controller> resolved_;

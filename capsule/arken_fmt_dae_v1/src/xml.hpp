@@ -36,8 +36,8 @@ public:
         return text_.substr(elements_[e].local, elements_[e].qname.end - elements_[e].local);
     }
     // First child with that name, or none; next sibling with that name, or none.
-    [[nodiscard]] std::uint32_t child(std::uint32_t e, std::string_view name) const noexcept { return seek(elements_[e].firstChild, name); }
-    [[nodiscard]] std::uint32_t sibling(std::uint32_t e, std::string_view name) const noexcept { return seek(elements_[e].next, name); }
+    [[nodiscard]] std::uint32_t child(std::uint32_t e, std::string_view name) const { return seek(elements_[e].firstChild, name); }
+    [[nodiscard]] std::uint32_t sibling(std::uint32_t e, std::string_view name) const { return seek(elements_[e].next, name); }
     [[nodiscard]] std::optional<std::string> attribute(std::uint32_t e, std::string_view name) const;
     // Character data directly inside the element, references resolved. `storage` backs the view when needed.
     [[nodiscard]] std::string_view text(std::uint32_t e, std::string& storage) const;
@@ -45,8 +45,15 @@ public:
 private:
     struct Attribute { Range name, value; };
     struct Text { Range range; std::uint32_t next = none; bool literal = false; };
-    [[nodiscard]] std::uint32_t seek(std::uint32_t e, std::string_view name) const noexcept {
-        while (e != none && this->name(e) != name) e = elements_[e].next;
+    // Lookups are linear, and a hostile document can make many elements refer to one with millions of children
+    // or a huge attribute. The budget is far above what 2 million elements need when each is read a few times.
+    static constexpr std::uint64_t maximumWork = 100'000'000;
+    void spend(std::uint64_t work) const {
+        work_ += work;
+        if (work_ > maximumWork) Reject("limit_exceeded", "The document needs more lookups than this conversion admits.");
+    }
+    [[nodiscard]] std::uint32_t seek(std::uint32_t e, std::string_view name) const {
+        for (; e != none && this->name(e) != name; e = elements_[e].next) spend(1);
         return e;
     }
     [[nodiscard]] std::string_view view(Range r) const noexcept { return text_.substr(r.begin, r.end - r.begin); }
@@ -60,5 +67,6 @@ private:
     std::vector<Element> elements_;
     std::vector<Attribute> attributes_;
     std::vector<Text> texts_;
+    mutable std::uint64_t work_ = 0;
 };
 } // namespace arken::fmt::dae::xml
