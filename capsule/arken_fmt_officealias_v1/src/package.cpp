@@ -275,6 +275,27 @@ Inspection Inspect(Bytes bytes, Application application) {
     facts.macroParts = std::max(vbaMembers, vbaOverrides) + macroSheets;
     return result;
 }
+// Removes workbook > sheets > sheet entries whose relationship id is empty and counts them.
+std::uint64_t DropModuleSheets(std::string_view xml, std::string& out) {
+    std::vector<std::pair<std::size_t, std::size_t>> cuts;
+    XmlScanner scan(xml);
+    for (auto token = scan.next(); token != Token::end; token = scan.next()) {
+        if (token == Token::malformed || token == Token::declaration || token == Token::too_deep) return 0; // the extractor reports it
+        if (token != Token::empty || scan.depth != 2 || Local(scan.name) != "sheet") continue;
+        for (const auto& a : scan.attributes)
+            if (!Prefix(a.name).empty() && Local(a.name) == "id" && a.value.empty()) {
+                cuts.emplace_back(scan.begin, scan.end);
+                break;
+            }
+    }
+    std::size_t copied = 0;
+    for (const auto& [begin, end] : cuts) {
+        out.append(xml, copied, begin - copied);
+        copied = end;
+    }
+    if (!cuts.empty()) out.append(xml, copied, xml.size() - copied);
+    return cuts.size();
+}
 Adapted Adapt(Bytes bytes, Application application) {
     Adapted result;
     auto opened = Open(bytes);
@@ -283,7 +304,7 @@ Adapted Adapt(Bytes bytes, Application application) {
         return result;
     }
     bool addin = false;
-    std::string types;
+    std::string types, mainPart;
     std::size_t copied = 0;
     const std::string_view source = opened.contentTypes;
     const auto replace = [&](std::string_view value, std::string_view with) {
@@ -292,8 +313,9 @@ Adapted Adapt(Bytes bytes, Application application) {
         types.append(with);
         copied = at + value.size();
     };
-    const auto rewrite = [&](std::string_view element, std::string_view, std::string_view type) {
+    const auto rewrite = [&](std::string_view element, std::string_view key, std::string_view type) {
         const auto* main = FindMainType(type, application);
+        if (main && element == "Override" && key.starts_with('/') && mainPart.empty()) mainPart = std::string(key.substr(1));
         if (main && main->packageType == "addin") addin = true;
         if (main && !main->plain.empty()) replace(type, main->plain);
         else if (element == "Override" && type == vbaProjectType) replace(type, "application/octet-stream"); // never read
@@ -307,11 +329,20 @@ Adapted Adapt(Bytes bytes, Application application) {
         return result;
     }
     types.append(source, copied, source.size() - copied);
+    const Member* workbook = nullptr;
+    std::string workbookXml, cleaned;
+    if (application == Application::excel && !mainPart.empty()) {
+        const auto* member = Find(opened.directory, mainPart);
+        if (member && member != opened.types && ReadMember(bytes, opened.directory, *member, maximumWorkbookBytes, workbookXml))
+            result.moduleSheets = DropModuleSheets(workbookXml, cleaned);
+        if (result.moduleSheets) workbook = member;
+    }
     ZipWriter writer(bytes.first(opened.directory.centralOffset));
-    writer.reserve(bytes.size() + types.size() + 256);
+    writer.reserve(bytes.size() + types.size() + cleaned.size() + 1024);
     writer.addStored(contentTypesName, types);
+    if (workbook) writer.addStored(workbook->name, cleaned);
     for (const auto& m : opened.directory.members)
-        if (&m != opened.types && !VbaMember(AsciiLower(m.name))) writer.copyRecord(bytes.subspan(m.recordOffset, m.recordSize));
+        if (&m != opened.types && &m != workbook && !VbaMember(AsciiLower(m.name))) writer.copyRecord(bytes.subspan(m.recordOffset, m.recordSize));
     result.bytes = writer.finish();
     return result;
 }
