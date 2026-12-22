@@ -9,7 +9,12 @@ namespace arken::image::v1 {
 // (ARKEN_IMAGE_CODECS_V1_HEIF); otherwise unsupported content / unsupported_format.
 enum class Format : std::uint32_t {pcx=1, cel=2, dc6=3, blp=4, dds=5, tga=6, png=7, bmp=8, jpeg=9, gif=10, ico=11, tiff=12, webp=13, heif=14, avif=15};
 // tiledPngImport is an explicit offline decode before splitting source art into bounded pages.
-enum class RasterProfile : std::uint32_t {bounded, largeRaster, tiledPngImport};
+// photographic admits any format up to 64M pixels and 16384 pixels per side (see
+// photographicMaximum* below); only the standalone converter's registry selects it.
+enum class RasterProfile : std::uint32_t {bounded, largeRaster, tiledPngImport, photographic};
+inline constexpr std::uint64_t photographicMaximumPixels=64ull*1024*1024;
+inline constexpr std::uint32_t photographicMaximumDimension=16384;
+inline constexpr std::uint64_t photographicMaximumOutputBytes=256ull*1024*1024;
 struct DecodeOptions {
     std::uint32_t frameIndex=0, directionIndex=0, mipIndex=0;
     std::uint32_t celWidth=0, celFrameHeaderBytes=0;

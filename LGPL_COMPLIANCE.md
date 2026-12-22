@@ -17,7 +17,7 @@ The root build (`CMakeLists.txt`, `lib.manifest.json`) produces one executable,
 
 | Library | Version | Licence | Recipe | Modified | Why it is in the binary |
 | --- | --- | --- | --- | --- | --- |
-| libheif | 1.23.7 | LGPL-3.0-or-later | `libheif-1.23.7-hevc-av1-v1` | yes (6 exact-file replacements; build files, one added `#include`, Wasm-only conditionals) | HEIC decode, still-AVIF decode and encode (`ARKEN_IMAGE_CODECS_V1_HEIF` ON); not admitted by any tool |
+| libheif | 1.23.7 | LGPL-3.0-or-later | `libheif-1.23.7-hevc-av1-v1` | yes (6 exact-file replacements; build files, one added `#include`, Wasm-only conditionals) | HEIC decode, still-AVIF decode and encode (`ARKEN_IMAGE_CODECS_V1_HEIF` ON), admitted by `convert_file` in the standalone server only |
 | libde265 | 1.1.3 | LGPL-3.0-or-later | `libde265-1.1.3-v2` | yes (2 exact-file replacements; build files only) | HEVC decoding for libheif |
 | LAME (libmp3lame) | 3.100 | LGPL-2.0-or-later | `lame-3.100-v1` | no source changes (selected files, explicit compile definitions) | MP3 encoding (`wav_to_mp3`, `flac_to_mp3`, `convert_audio` to `mp3`) |
 
@@ -26,6 +26,10 @@ libvorbis, Opus, minimp3, nlohmann/json, libaom) is under MIT, BSD, CC0 or the A
 and is, in the LGPL's vocabulary, part of the "Application" (LGPL-3.0) or the "work that
 uses the Library" (LGPL-2.0). The C library, C++ standard library and libm are linked
 dynamically from the operating system.
+
+`convert_file` reads HEIC and reads and writes AVIF through libheif, so the LGPL libraries are
+a used feature of the server, not dormant code. The obligations below apply to every
+distributed copy of the binary.
 
 Because the libraries are statically linked, the shared-library route (LGPL-3.0 §4(d)(1))
 is not available, and LGPL-2.0 §6 applies to the whole executable. Version 2.0 of the
@@ -158,8 +162,9 @@ need for section 2 entirely (the remaining licences need only the notices).
   `lib.manifest.json`, so the package is neither linked nor built.
 - Confirm that the link line of `arken-convert-commands` no longer contains `libheif.a`,
   `libde265.a` or `libaom.a`.
-- Tools that disappear: **none**. HEIC and AVIF are not admitted by any MCP tool, format
-  value or conversion profile. What disappears is the in-process
+- What disappears: the `heic` and `avif` formats of `convert_file` (they are then not
+  registered; no other tool or format changes, and `docs/FORMATS.md` and the HEIC/AVIF test
+  expectations must be regenerated or removed with them), the in-process
   `DecodeImage`/`EncodeImage(Format::heif / Format::avif)` path and the native
   qualifications `ArkenImageCodecsV1.Heif`, `ArkenImageCodecsV1.HeifVersion`,
   `ArkenImageCodecsV1.Avif` and `ArkenImageCodecsV1.AvifVersion`. The separate dependency

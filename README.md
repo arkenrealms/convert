@@ -75,8 +75,21 @@ Discover with `tools/list`, then call a tool with relative paths. For example:
 {"name":"convert_file","arguments":{"source_path":"photo.png","output_path":"photo.webp","options":"{\"webp_lossless\":false,\"webp_quality\":80}"}}
 ```
 
-Source limits by family: 8 MiB images, markup and subtitles; 64 MiB audio; 32 MiB
+Source limits by family: 64 MiB images and audio; 8 MiB markup and subtitles; 32 MiB
 documents, e-books, tables and fonts; 256 MiB archives; 64 MiB anything else.
+
+Images through `convert_file` may hold 67,108,864 pixels and 16,384 pixels per side, with
+256 MiB of output; the typed image tools keep the smaller limits under
+[Image profile](#image-profile). Smaller bounds of a format are named in the rejection: WebP
+16,383 pixels per side, AVIF 8,192 per coded image, ICO output 256×256. An uncompressed BMP or
+TIFF of a full 64 megapixels exceeds the output limit by its header.
+
+HEIC/HEIF (`heic`, read only) and AVIF (`avif`, read and written) are available through
+`convert_file` only. The primary still image is converted, 8 bits per channel, SDR;
+`top_level_images` in the report counts the images of a file that holds several. 10-bit and
+HDR images and image sequences are rejected. AVIF output is lossless by default;
+`avif_lossless: false` writes lossy 4:2:0 at `avif_quality` (1–100, default 60). AVIF encoding
+runs on one thread without SIMD and takes minutes for a large photograph.
 
 `docs/FORMATS.md` is generated, and a test compares it with the binary. After adding or
 changing a format, regenerate it:
@@ -180,7 +193,8 @@ Options are accepted only for their own output; anything else is an invalid requ
   with a horizontal predictor.
 - ICO: one PNG-backed rendition of at most 256×256, never resized.
 
-Limits: 8 MiB input and output, 1,048,576 pixels and 4096 pixels per dimension.
+Limits of the typed image tools: 8 MiB input and output, 1,048,576 pixels and 4096 pixels per
+dimension. `convert_file` admits larger images; see [Any format](#any-format).
 
 ## Audio profile
 
@@ -496,16 +510,16 @@ Waygate preserves selected source history. Its native refresh derives dependenci
 from the build and independently qualifies updates before applying them. Third-party
 notices remain with their owners; this package grants no new first-party licence.
 
-## HEIC and AVIF development prerequisites
+## HEIC and AVIF build and qualification
 
-HEIC/HEIF and AVIF are compiled for development qualification only. They are not
-admitted: no tool, format value or conversion profile accepts them.
+HEIC/HEIF and AVIF are admitted by `convert_file` in this standalone server only; no typed
+tool or hosted profile accepts them. Every distributed binary contains libheif and libde265,
+so the obligations in [LGPL_COMPLIANCE.md](LGPL_COMPLIANCE.md) apply to it.
 
 The root build compiles the memory-only HEIC decoder wrapper and the still-AVIF
 decode/encode wrapper (`ARKEN_IMAGE_CODECS_V1_HEIF`) against one combined libheif
 1.23.7 instance with libde265 1.1.3 (HEVC) and libaom 3.15.3 (AV1), and runs their
-native qualifications (`ArkenImageCodecsV1.Heif`, `ArkenImageCodecsV1.Avif`). They
-are reachable only in-process through the codec library. The single-codec
+native qualifications (`ArkenImageCodecsV1.Heif`, `ArkenImageCodecsV1.Avif`). The single-codec
 dependency qualifications remain separate projects:
 
 ```sh
@@ -522,8 +536,9 @@ pins, decoder selection, normative deblocking/SAO and memory-only browser patche
 are preserved. Portable exact-file replacements live under
 `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/`;
 the small original diffs remain as authoring references. Each replacement source
-directory includes the exact upstream `COPYING` notices. Actual platform and
-product-format qualification must precede advertising HEIC or AVIF support.
+directory includes the exact upstream `COPYING` notices. `convert_file` with HEIC and AVIF has
+been exercised on Linux only; see
+[HEIF_NOTES.md](capsule/arken_image_codecs_v1/HEIF_NOTES.md) for the evidence and its gaps.
 
 ## Third-party notices
 
