@@ -47,9 +47,11 @@ std::string Decimal(Bytes magnitude, bool increment) {
 double Half(std::uint16_t bits) {
     const int exponent = (bits >> 10) & 31, fraction = bits & 1023;
     double value = 0;
+    if (exponent == 31 && fraction) // keep sign and payload, as the wider forms do
+        return std::bit_cast<double>((std::uint64_t{bits} >> 15 << 63) | (0x7ffull << 52) | (static_cast<std::uint64_t>(fraction) << 42));
     if (exponent == 0) value = std::ldexp(fraction, -24);
     else if (exponent != 31) value = std::ldexp(fraction + 1024, exponent - 25);
-    else value = fraction ? std::numeric_limits<double>::quiet_NaN() : std::numeric_limits<double>::infinity();
+    else value = std::numeric_limits<double>::infinity();
     return bits & 0x8000 ? -value : value;
 }
 // The half-precision form of a finite non-zero float, when it is exact.
@@ -301,7 +303,10 @@ private:
     void text(std::string_view v) { head(3, v.size()); out_.raw(v); }
     void real(double v) { // the shortest form that keeps the value (RFC 8949 section 4.2.1)
         std::uint16_t half = 0;
-        if (std::isnan(v)) half = 0x7e00;
+        if (std::isnan(v)) {
+            half = 0x7e00;
+            if ((std::bit_cast<std::uint64_t>(v) & 0xfffffffffffffull) != 0x8000000000000ull) counters_.add("nan_payloads_dropped");
+        }
         else if (std::isinf(v)) half = v < 0 ? 0xfc00 : 0x7c00;
         else if (v == 0) half = std::signbit(v) ? 0x8000 : 0;
         else {
@@ -324,6 +329,7 @@ private:
             const double real_ = static_cast<double>(instant.seconds) + static_cast<double>(instant.nanoseconds) / 1e9;
             Instant back;
             bool rounded = false;
+            if (parsed.rounded) return real(real_); // counted above
             if (!InstantFromReal(real_, back, rounded) || rounded || back.seconds != instant.seconds || back.nanoseconds != instant.nanoseconds)
                 counters_.add("timestamps_rounded"); // a double holds about 0.2 microseconds today
             return real(real_);

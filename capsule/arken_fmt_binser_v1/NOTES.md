@@ -45,13 +45,15 @@ content is not valid for its name (for example a decimal that does not fit exact
   when exact), timestamps as extension -1 in the shortest of its three forms.
 - CBOR: core deterministic encoding (shortest integers and floats, definite lengths, keys in bytewise order
   of their encoding; `key_order=source` keeps the order). Timestamps as tag 0 with the text unchanged apart
-  from upper-case T and Z, or `timestamps=epoch` as tag 1; bare dates as tag 1004. NaN is always `f97e00`.
+  from upper-case T and Z, or `timestamps=epoch` as tag 1; bare dates as tag 1004. NaN is always `f97e00`; other
+  NaN payloads are counted in `nan_payloads_dropped`.
 - BSON: int32 when it fits, else int64 (`integers=int64`); integers above int64 fail unless
   `large_integers=decimal128`; datetimes hold milliseconds. The top level must be an object:
   `top_level=wrap` writes `{value: ...}`, `top_level=sequence` writes an array of objects as consecutive documents.
 - Offsets are applied where only an instant is stored (`timestamp_offsets_normalized`), lost precision is
   counted (`timestamps_rounded`), and local date-times, dates and times become text (`timestamps_as_text`);
-  the last two set `lossy_output`.
+  the last two set `lossy_output`. So do the losses of a reader: sub-nanosecond CBOR timestamps, `duplicate_keys=first|last`
+  that dropped a value, and `unknown_tags=drop` that dropped a tag.
 
 ## Limits and failures
 
