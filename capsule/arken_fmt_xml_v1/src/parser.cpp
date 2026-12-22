@@ -223,13 +223,13 @@ private:
         ++at_;
         skipSpace();
     }
-    void charge(std::uint64_t bytes) {
-        if (++items_ > limits_.maximumItems) fail(Error::item_limit);
+    void charge(std::uint64_t bytes, bool item = true) {
+        if (item && ++items_ > limits_.maximumItems) fail(Error::item_limit);
         used_ += bytes;
         if (used_ > limits_.maximumModelBytes) fail(Error::model_limit);
     }
     Event& push(EventKind kind) {
-        charge(eventCost);
+        charge(eventCost, kind != EventKind::end); // an element is one item, not two
         document_.events.push_back({});
         document_.events.back().kind = kind;
         return document_.events.back();
