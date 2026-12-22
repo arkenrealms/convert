@@ -52,7 +52,7 @@ AudioFormat ParseWaveFormat(View v, std::size_t p, std::size_t size) {
     const bool extensible = tag == 0xfffe;
     if (extensible && size >= 40) {
         valid = v.le16(p + 18);
-        if (const auto mask = v.le32(p + 20)) f.channelMask = mask;
+        f.channelMask = v.le32(p + 20); // zero is a declared mask: no speaker assignment
         tag = v.le32(p + 24);
         for (std::size_t i = 0; i < pcmGuidTail.size(); ++i) knownGuid = knownGuid && v[p + 28 + i] == pcmGuidTail[i];
         knownGuid = knownGuid && tag <= 0xffff;
@@ -117,18 +117,20 @@ Scan ScanMovi(const Context& ctx, const Movi& movi, std::size_t track, std::size
     if (movi.clipped) defect("truncated", "The AVI file ends inside its movie data.");
     std::size_t p = movi.body.begin;
     const std::size_t end = movi.body.end;
+    bool odd = false; // the previous chunk had an odd size, so p assumes a padding byte
     while (p < end && end - p >= 8) {
+        // Chunks are padded to even offsets; some writers forget the padding. The shifted header can
+        // look plausible ("0wb" and a size byte that is a letter or digit), so this comes first.
+        if (std::exchange(odd, false) && !ResyncPoint(v, p, end, streams) && ResyncPoint(v, p - 1, end, streams)) {
+            --p;
+            continue;
+        }
         if (v.is(p, "LIST") && end - p >= 12) { // 'rec ' groups hold ordinary chunks: step inside
             p += 12;
             continue;
         }
         const std::uint64_t size = v.le32(p + 4);
         if (!Plausible(v, p)) {
-            // Chunks are padded to even offsets; some writers forget the padding.
-            if (p > movi.body.begin && ResyncPoint(v, p - 1, end, streams)) {
-                --p;
-                continue;
-            }
             // The padding byte of a 'rec ' group, whose end is not tracked.
             if (!v[p] && Plausible(v, p + 1)) {
                 ++p;
@@ -158,7 +160,8 @@ Scan ScanMovi(const Context& ctx, const Movi& movi, std::size_t track, std::size
             scan.chunks.push_back({p + 8, std::size_t(size)});
         } else ++scan.otherChunks;
         p += 8 + std::size_t(size);
-        if (size & 1) ++p;
+        odd = (size & 1) != 0;
+        if (odd) ++p;
     }
     return scan;
 }
@@ -321,9 +324,11 @@ arken::audio::v1::Audio Avi_(Context& ctx) {
     for (std::size_t i = 0; i < avi.movis.size(); ++i) {
         auto scan = ScanMovi(ctx, avi.movis[i], chosen.id, streams.size());
         if (!i && indexValid) {
-            // Every audio chunk the index names is intact, so damage elsewhere costs no audio.
-            // A clean scan that finds chunks the index misses is the more complete source.
-            if (!scan.problem.empty() || indexed.size() >= scan.chunks.size()) {
+            // Every audio chunk the index names is intact, so damage elsewhere costs no audio unless
+            // the scan finds chunks the index misses: then the index is partial and hides nothing.
+            const bool complete = std::includes(indexed.begin(), indexed.end(), scan.chunks.begin(), scan.chunks.end(),
+                [](const Segment& a, const Segment& b) { return a.offset < b.offset; });
+            if (complete) {
                 scan.chunks = indexed;
                 if (!scan.problem.empty()) indexState = "repaired";
                 scan.problem.clear();
