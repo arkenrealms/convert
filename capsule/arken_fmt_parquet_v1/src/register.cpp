@@ -68,6 +68,7 @@ void arken_fmt_parquet_register(registry::Registry& target) {
         note("key_value_metadata_dropped", r.keyValueMetadata);
         note("non_finite_numbers_as_text", r.nonFiniteNumbers);
         note("integers_reduced_to_declared_width", r.wrappedIntegers);
+        note("utc_times_wrapped_at_midnight", r.wrappedTimes);
         note("logical_types_ignored", r.ignoredAnnotations);
         note("binary_columns_as_hex", r.hexColumns);
         note("binary_columns_as_base64", r.base64Columns);
