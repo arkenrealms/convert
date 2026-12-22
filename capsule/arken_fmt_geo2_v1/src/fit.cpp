@@ -46,7 +46,7 @@ constexpr std::array<BaseType, 17> baseTypes{{{1, false, false, false}, {1, true
     {2, false, false, false}, {4, true, false, false}, {4, false, false, false}, {1, false, false, false}, {4, true, true, false}, {8, true, true, false},
     {1, false, false, true}, {2, false, false, true}, {4, false, false, true}, {1, false, false, false}, {8, true, false, false}, {8, false, false, false},
     {8, false, false, true}}};
-constexpr std::uint8_t stringType = 7, byteType = 13;
+constexpr std::uint8_t stringType = 7;
 
 struct Number {
     bool real = false;
