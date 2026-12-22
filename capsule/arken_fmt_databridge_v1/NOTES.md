@@ -41,7 +41,8 @@ the table readers. Rejected: a bare value (`not_table_data`), a list mixing the 
 
 **table -> document.** One table block with each cell's canonical `value`. The document model has
 no header flag and its writers treat the first row as the header, so `header_row=false` puts a
-row of generated `column_N` names above the data instead of promoting a data row.
+row of generated `column_N` names above the data instead of promoting a data row. CR and CRLF
+inside a cell become the model's LF line break (`cells_with_line_breaks_normalized`).
 
 **document -> table.** The text of one table; links, bold/italic and every other block are
 counted and dropped. Cells are text unless `infer_cell_types` is set (JSON-grammar numbers and
