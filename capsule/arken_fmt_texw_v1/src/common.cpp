@@ -409,7 +409,7 @@ std::string_view ErrorMessage(Error error) noexcept {
     case Error::invalid_model: return "The document contains a block kind this writer does not know.";
     case Error::empty_document: return "The document has no text to write.";
     case Error::item_limit: return "The document has more blocks, runs and table cells than this conversion admits.";
-    case Error::table_limit: return "A table has more columns than this conversion admits (1024).";
+    case Error::table_limit: return "A table has more columns than this conversion admits (256 in LaTeX, else 1024).";
     case Error::output_limit: return "The converted file is larger than this conversion admits.";
     case Error::allocation_failed: return "The conversion ran out of memory.";
     }

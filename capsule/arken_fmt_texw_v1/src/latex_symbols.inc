@@ -5,7 +5,7 @@
 {0x00A3, "\\pounds{}", Use::command},
 {0x00A7, "\\S{}", Use::command},
 {0x00A9, "\\copyright{}", Use::command},
-{0x00AD, "\\-", Use::command},
+{0x00AD, "\\-{}", Use::command},
 {0x00B6, "\\P{}", Use::command},
 {0x00C5, "\\AA{}", Use::command},
 {0x00C6, "\\AE{}", Use::command},
