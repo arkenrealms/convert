@@ -30,7 +30,8 @@ struct Measure {
     bool monospace = false, bold = false;
 };
 // Greedy estimated line breaking; at least one line, lines cover the text in order.
-[[nodiscard]] std::vector<Line> Wrap(const Rich& text, const Measure& measure);
+// Stops with more than `maximumLines` lines once the text needs more.
+[[nodiscard]] std::vector<Line> Wrap(const Rich& text, const Measure& measure, std::size_t maximumLines);
 // Estimated width of the longest unwrapped line, at most `cap`.
 [[nodiscard]] std::int64_t NaturalWidth(const Rich& text, const Measure& measure, std::int64_t cap);
 [[nodiscard]] constexpr std::int64_t LineHeight(std::int64_t size) noexcept { return size * 155; } // 1.22 em in EMU
