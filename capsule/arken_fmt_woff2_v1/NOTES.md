@@ -46,7 +46,7 @@ Option: `quality` 0..11 (default 11), the Brotli effort. Output is deterministic
 | `unsupported_flavor` | flavor other than TrueType, `true`, `OTTO` or a collection of them (`typ1` for example) |
 | `unsupported_transform` | a transform version the specification does not define |
 | `invalid_directory`, `invalid_collection` | duplicate or non-ASCII tags, loca before glyf, only one of glyf/loca transformed, bad face lists |
-| `corrupt_data` | Brotli or transform data that is damaged or breaks the rules |
+| `corrupt_data` | Brotli or transform data that is damaged or breaks the rules; a transformed glyf whose loca format disagrees with `head.indexToLocFormat` |
 | `implausible_compression` | expansion above 100 times: the reference decoder, and browsers with it, refuse such files. The encoder reports the same code instead of writing one |
 | `missing_table` | head, maxp, hhea, hmtx or cmap absent; no outlines or bitmaps; one of glyf/loca absent |
 | `invalid_sfnt`, `invalid_head`, `invalid_maxp`, `invalid_loca`, `invalid_hmtx` | inconsistent sfnt structure, on decoded faces and on faces to encode |
@@ -59,8 +59,8 @@ A flavor that disagrees with the outline tables (`OTTO` with glyf) is accepted a
 
 Source and output 64 MiB, model 512 MiB (hard ceiling 1 GiB) by default; the registry's limits replace them. The
 model limit applies separately to uncompressed tables, rebuilt bytes and the sum over all faces. At most 1024 faces,
-4096 tables, and 32 Mi simple-glyph points per face to encode. The capsule reads the header and directories itself and
-checks every size before the library allocates; `ComputeWOFF2FinalSize` is checked too. Peak memory is a small
+4096 tables (in one face, and stored in one file), and 32 Mi simple-glyph points per face to encode. The capsule
+reads the header and directories itself and checks every size before the library allocates; `ComputeWOFF2FinalSize` is checked too. Peak memory is a small
 multiple of the font size (uncompressed tables, rebuilt font, transformed copy).
 
 Quality 11 is slow on large fonts: a 24 MB colour emoji font took 59 CPU seconds.
@@ -77,13 +77,14 @@ glyf normalization, unaligned loads and a contour-size memory bomb; overlap bitm
 changes, marked `Arken` except the first:
 
 1. checksum shifts are done on unsigned values;
-2. room for 4 bytes of padding per glyph in normalization;
+2. room in normalization for 4 bytes of padding per glyph and for glyphs that grow under canonical flags;
 3. a short loca that cannot address its glyf table fails instead of wrapping;
 4. contour counts above 32767 are refused;
 5. tables of a single font are rebuilt in tag order, whatever the directory order;
 6. faces that share glyf can rebuild their own transformed hmtx;
 7. a transformed hmtx works beside a plain glyf;
-8. a rebuilt hmtx has the length that was rebuilt, not the declared one.
+8. a rebuilt hmtx has the length that was rebuilt, not the declared one;
+9. a transformed glyf whose loca format disagrees with head fails instead of giving a misread loca.
 
 ## Evidence
 
@@ -111,6 +112,9 @@ The test executable covers round trips at all 12 qualities, second-generation st
 against hand-computed tables, every prefix of a font and a collection, every model budget up to the font size, all other limits at
 their boundary, 30,000 mutated files, 20,000 mutated transform streams (in stored Brotli blocks, so that damage reaches
 the transforms), and the registry routes. It passes under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+Independent review: 98 further files (npm font packages, bootstrap-icons, Liberation, FreeFont, Carlito, a WenQuanYi TTC)
+compared with fontTools without a content difference; 569 WOFF2 files, the W3C suite included, decode as before the review's fixes.
 
 ## Known gaps
 
