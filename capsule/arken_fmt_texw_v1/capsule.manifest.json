@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_texw_v1",
+  "name": "Arken Format: LaTeX, Typst, DocBook and man writers",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only typesetting and structured-markup writers (compilable LaTeX, Typst, DocBook 5 article, man page source) from the common document block model, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
