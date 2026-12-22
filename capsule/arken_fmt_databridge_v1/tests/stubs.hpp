@@ -1,5 +1,6 @@
 #pragma once
 #include "arken_fmt_databridge_v1/databridge.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <charconv>
 #include <cmath>
 #include <functional>
@@ -134,7 +135,7 @@ private:
             if (const auto r = std::from_chars(first, last, large); r.ec == std::errc{} && r.ptr == last) return Value::Unsigned(large);
         }
         double real = 0;
-        if (const auto r = std::from_chars(first, last, real); r.ec != std::errc{} || r.ptr != last) bad();
+        if (const auto r = arken::number_text::FromChars(first, last, real); r.ec != std::errc{} || r.ptr != last) bad();
         return Value::Real(real);
     }
     std::string_view s_;
@@ -196,7 +197,7 @@ inline Table ReadCsv(std::string_view s) {
         if (body.empty() || body[0] < '0' || body[0] > '9' || (body.size() > 1 && body[0] == '0' && body[1] >= '0' && body[1] <= '9')) return false;
         const auto dot = body.find('.');
         if (dot != std::string_view::npos && (dot + 1 >= body.size() || body[dot + 1] < '0' || body[dot + 1] > '9')) return false;
-        const auto r = std::from_chars(f.data(), f.data() + f.size(), d);
+        const auto r = arken::number_text::FromChars(f.data(), f.data() + f.size(), d);
         return r.ptr == f.data() + f.size();
     };
     const auto cell = [&] {

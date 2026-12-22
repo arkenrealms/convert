@@ -1,4 +1,5 @@
 #include "arken_fmt_radiance_v1/radiance.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 
@@ -15,7 +16,7 @@ radiance::Limits Bounded(const registry::Limits& limits) {
 }
 std::string Number(double value) {
     char text[32];
-    const auto result = std::to_chars(text, text + sizeof text, value, std::chars_format::general, 9);
+    const auto result = number_text::ToChars(text, text + sizeof text, value, std::chars_format::general, 9);
     return std::string(text, result.ptr);
 }
 std::string Number(std::uint64_t value) { return std::to_string(value); }

@@ -1,4 +1,5 @@
 #include "arken_fmt_json_v1/json.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "unicode.hpp"
 #include <algorithm>
 #include <cmath>
@@ -115,7 +116,7 @@ private:
             return put(std::isnan(v.real) ? "NaN" : v.real < 0 ? "-Infinity" : "Infinity");
         }
         char buffer[40]; // the shortest round-trip form needs at most 24 characters
-        const auto written = std::to_chars(buffer, buffer + sizeof buffer, v.real);
+        const auto written = number_text::ToChars(buffer, buffer + sizeof buffer, v.real);
         if (written.ec != std::errc{}) return fail(Error::invalid_model);
         const std::string_view text(buffer, static_cast<std::size_t>(written.ptr - buffer));
         // Keep a whole number a real number for the next reader.

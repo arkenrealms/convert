@@ -1,4 +1,5 @@
 #include "arken_fmt_databridge_v1/databridge.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -103,7 +104,7 @@ bool IsJsonNumber(std::string_view s) {
 // Shortest text that reads back as the same binary64 value; the caller excludes NaN and infinities.
 std::string RealText(double value) {
     char buffer[64];
-    const auto end = std::to_chars(buffer, buffer + sizeof buffer, value).ptr;
+    const auto end = number_text::ToChars(buffer, buffer + sizeof buffer, value).ptr;
     return std::string(buffer, end);
 }
 
@@ -133,7 +134,7 @@ bool ParseNumber(std::string_view s, Value& out) {
         }
     }
     double real = 0;
-    const auto parsed = std::from_chars(first, last, real);
+    const auto parsed = number_text::FromChars(first, last, real);
     if (parsed.ec != std::errc{} || parsed.ptr != last || !std::isfinite(real)) return false;
     // Significant digits as written; an integer's trailing zeros are significant.
     constexpr std::size_t maximumDigits = 800;
@@ -149,7 +150,7 @@ bool ParseNumber(std::string_view s, Value& out) {
         if (real != 0) return false;
     } else {
         char buffer[maximumDigits + 16];
-        const auto written = std::to_chars(buffer, buffer + sizeof buffer, real, std::chars_format::scientific,
+        const auto written = number_text::ToChars(buffer, buffer + sizeof buffer, real, std::chars_format::scientific,
                                            static_cast<int>(digits.size()) - 1);
         if (written.ec != std::errc{}) return false;
         std::string back;
