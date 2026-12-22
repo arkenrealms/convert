@@ -17,7 +17,9 @@ every rejection is typed and a declared size of zero is checked (`LZ4F_decompres
 - Legacy frames (`lz4 -l`, 8 MiB blocks), alone, concatenated or mixed. They have no end mark, so a
   file cut exactly between two legacy blocks cannot be told from a complete one.
 - Linux kernel images: a legacy frame followed by its uncompressed size as four bytes. The value is
-  verified; whatever follows it (the rest of the boot file) is ignored and counted.
+  verified; whatever follows it (the rest of the boot file) is ignored and counted. When the value is
+  also the size of a valid block that follows, it is read as that block (writers that flush short blocks).
+- A match offset of zero, which the library decodes to zero bytes, is `invalid_block` as the format says.
 - Zero padding after the last frame, counted. After a legacy frame it must be at least four bytes.
 - The payload: a tar stream is expanded under the tar capsule's rules (its failures apply),
   anything else becomes one file named `data` (LZ4 stores no name or time).
