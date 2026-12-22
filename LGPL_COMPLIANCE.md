@@ -79,7 +79,8 @@ distributor does each of the following:
 ### 2.2 LAME: Library GPL 2.0 §6
 
 LAME's `COPYING` is the GNU Library General Public License version 2 (June 1991); the
-source headers allow "any later version". Under §6 the executable may be distributed under
+source headers allow "any later version". `libmp3lame/gain_analysis.c` and its header
+instead name version 2.1 "or (at your option) any later version"; the archive holds no copy of that text. Under §6 the executable may be distributed under
 terms of the distributor's choice provided "the terms permit modification of the work for
 the customer's own use and reverse engineering for debugging such modifications", and:
 
