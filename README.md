@@ -89,7 +89,7 @@ HEIC/HEIF (`heic`, read only) and AVIF (`avif`, read and written) are available 
 `top_level_images` in the report counts the images of a file that holds several. 10-bit and
 HDR images and image sequences are rejected. AVIF output is lossless by default;
 `avif_lossless: false` writes lossy 4:2:0 at `avif_quality` (1–100, default 60). AVIF encoding
-runs on one thread without SIMD and takes minutes for a large photograph.
+runs on one thread without SIMD: about 25 s for a 12-megapixel photograph on the test machine.
 
 `docs/FORMATS.md` is generated, and a test compares it with the binary. After adding or
 changing a format, regenerate it:
