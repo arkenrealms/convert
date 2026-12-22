@@ -98,6 +98,7 @@ Runs SrtText(View text, Notes& notes) {
     Depths depths;
     Override override;
     const StyleLookup none = [](View) { return 0u; };
+    std::size_t unclosed = 0; // no '}' closes a brace before this position
     for (std::size_t i = 0; i < text.size();) {
         const auto stop = std::min(text.find_first_of("<{", i), text.size());
         const auto style = [&] { return depths.style() | override.style; };
@@ -106,11 +107,14 @@ Runs SrtText(View text, Notes& notes) {
         if (i == text.size()) break;
         const auto rest = text.substr(i);
         if (rest[0] == '{') {
-            const auto close = rest.find_first_of("}\n");
-            if (rest.size() > 1 && rest[1] == '\\' && close != View::npos && rest[close] == '}') {
-                ApplyOverride(rest.substr(1, close - 1), override, none, notes);
-                i += close + 1;
-                continue;
+            if (rest.size() > 1 && rest[1] == '\\' && i >= unclosed) {
+                const auto close = std::min(rest.find_first_of("}\n"), rest.size());
+                if (close < rest.size() && rest[close] == '}') {
+                    ApplyOverride(rest.substr(1, close - 1), override, none, notes);
+                    i += close + 1;
+                    continue;
+                }
+                unclosed = i + close;
             }
         } else if (Tag tag; ParseTag(rest, tag)) {
             const auto name = Lower(tag.name);

@@ -92,6 +92,8 @@ public:
     [[nodiscard]] std::size_t size() const { return track.cues.size(); }
     void finish(); // sort, derive and repair ends; fails when there is no cue
     models::SubtitleTrack track;
+    // An open end means "until the end of the document" (TTML), not "until the next cue".
+    bool openToTheEnd = false;
 private:
     const registry::Limits& limits_;
     Notes& notes_;

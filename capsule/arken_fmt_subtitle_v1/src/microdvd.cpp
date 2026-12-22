@@ -69,6 +69,7 @@ Runs PipeText(View text, bool codes, Notes& notes) {
         unsigned style = 0;
         if (!first) Append(runs, "\n", cue);
         bool start = true;
+        const auto last = line.rfind('}');
         for (std::size_t i = 0; i < line.size();) {
             if (codes && line[i] == '{') {
                 if (const auto n = ControlCode(line, i)) {
@@ -80,8 +81,8 @@ Runs PipeText(View text, bool codes, Notes& notes) {
                     i += n;
                     continue;
                 }
-                const auto close = line.find('}', i);
-                if (i + 1 < line.size() && line[i + 1] == '\\' && close != View::npos) { // SubStation tags in the wild
+                if (i + 1 < line.size() && line[i + 1] == '\\' && last != View::npos && last > i) { // SubStation tags in the wild
+                    const auto close = line.find('}', i);
                     ApplyOverride(line.substr(i + 1, close - i - 1), override, none, notes);
                     i = close + 1;
                     continue;
