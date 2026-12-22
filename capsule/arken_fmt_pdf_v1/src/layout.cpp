@@ -201,21 +201,23 @@ void Layout::group(const PageText& page, std::vector<std::uint32_t>& list) {
         units.clear();
         std::size_t rtl = 0, ltr = 0;
         const Word* previous = nullptr;
-        // Letterspaced text: nearly every glyph stands alone, so its usual gap is not a word gap.
+        // Text letterspaced through TJ: single glyphs whose usual gap is clearly below a space.
         double wordGap = 0.1;
-        std::vector<double> gaps;
-        std::size_t single = 0;
-        for (std::size_t k = 0; k < own.size(); ++k) {
-            const auto& w = words[own[k]];
-            single += w.end - w.begin == 1;
-            if (k == 0) continue;
-            const auto& p = words[own[k - 1]];
-            if (!glyphs[list[p.end - 1]].spaceAfter) gaps.push_back((w.u0 - p.u1) / std::max(w.size, p.size));
-        }
-        if (gaps.size() >= 3 && single * 5 >= own.size() * 4 && !IsCjk(FirstScalar(textOf(words[own[0]].begin)))) {
-            const auto low = gaps.begin() + static_cast<std::ptrdiff_t>(gaps.size() / 4);
-            std::nth_element(gaps.begin(), low, gaps.end());
-            wordGap = std::max(wordGap, *low + 0.15);
+        if (own.size() >= 5) {
+            std::vector<double> gaps;
+            std::size_t single = 0;
+            for (std::size_t k = 0; k < own.size(); ++k) {
+                const auto& w = words[own[k]];
+                single += w.end - w.begin == 1;
+                if (k == 0) continue;
+                const auto& p = words[own[k - 1]];
+                if (!glyphs[list[p.end - 1]].spaceAfter) gaps.push_back((w.u0 - p.u1) / std::max(w.size, p.size));
+            }
+            if (gaps.size() >= 4 && single * 5 >= own.size() * 4) {
+                const auto low = gaps.begin() + static_cast<std::ptrdiff_t>(gaps.size() / 4);
+                std::nth_element(gaps.begin(), low, gaps.end());
+                if (*low > 0.1 && *low < 0.2) wordGap = *low + 0.1;
+            }
         }
         for (const auto index : own) {
             const auto& w = words[index];

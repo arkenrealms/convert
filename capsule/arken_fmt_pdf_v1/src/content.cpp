@@ -289,18 +289,21 @@ void Interpreter::show(std::string_view bytes) {
         glyph.bold = font.bold;
         glyph.italic = font.italic;
         double tx = 0, ty = 0;
+        // Character spacing belongs to the advance: letterspaced text is not a row of words.
+        const double spacing = std::fabs(state_.size) > 1e-9 ? state_.charSpace / state_.size : 0;
         double ux = m.a, uy = m.b, size = std::hypot(m.c, m.d) * font.sizeFactor;
         if (font.vertical()) {
             glyph.vertical = true;
-            glyph.dx = m.c * code.width;
-            glyph.dy = m.d * code.width;
+            const double along = code.width + spacing;
+            glyph.dx = m.c * along;
+            glyph.dy = m.d * along;
             ux = -m.c;
             uy = -m.d;
             size = std::hypot(m.a, m.b);
             ty = code.width * state_.size + state_.charSpace + (code.space ? state_.wordSpace : 0);
         } else {
-            glyph.dx = m.a * code.width;
-            glyph.dy = m.b * code.width;
+            glyph.dx = m.a * (code.width + spacing);
+            glyph.dy = m.b * (code.width + spacing);
             tx = (code.width * state_.size + state_.charSpace + (code.space ? state_.wordSpace : 0)) * state_.scale;
         }
         advance(tx, ty);
@@ -353,7 +356,9 @@ void Interpreter::show(std::string_view bytes) {
             if (!clean.empty() && !text_.glyphs.empty()) {
                 auto& last = text_.glyphs.back();
                 const double gap = std::hypot(glyph.x - last.x - last.dx, glyph.y - last.y - last.dy);
-                if (gap < last.size) last.spaceAfter = true;
+                // A space whose advance is cancelled (negative spacing) is not visible.
+                const bool visible = font.vertical() || tx * state_.size * state_.scale > 0.03 * state_.size * state_.size * state_.scale * state_.scale;
+                if (gap < last.size && visible) last.spaceAfter = true;
             }
             continue;
         }
