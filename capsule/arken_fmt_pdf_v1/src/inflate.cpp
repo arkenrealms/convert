@@ -71,11 +71,11 @@ FilterStatus Inflate(std::string_view input, std::size_t maximum, std::string& o
     const bool exceeded = block->exceeded || produced > maximum;
     // Some writers omit the end of the deflate data. When every input byte was used the output
     // is complete as far as it was written: the unused tail of the zero-filled buffer is cut.
-    const bool unfinished = !ok && !exceeded && z.hit_zeof_once && z.zbuffer >= z.zbuffer_end;
+    const bool unfinished = !ok && !exceeded && z.zbuffer >= z.zbuffer_end;
     std::size_t size = produced;
     if (unfinished) {
         size = std::min(static_cast<std::size_t>(z.zout_end - z.zout_start), maximum);
-        while (size > 0 && z.zout_start[size - 1] == '\0') --size;
+        while (size > produced && z.zout_start[size - 1] == '\0') --size;
     }
     if ((ok || unfinished) && !exceeded) {
         try { output.assign(z.zout_start, size); }

@@ -26,11 +26,12 @@ std::u32string FromUtf16(std::string_view b) {
     }
     return out;
 }
-std::string_view Find(std::string_view name) {
-    const auto end = std::end(kGlyphNames);
-    const auto it = std::lower_bound(std::begin(kGlyphNames), end, name, [](const GlyphName& g, std::string_view n) { return g.name < n; });
+template <std::size_t N> std::string_view Find(std::string_view name, const GlyphName (&table)[N]) {
+    const auto end = std::end(table);
+    const auto it = std::lower_bound(std::begin(table), end, name, [](const GlyphName& g, std::string_view n) { return g.name < n; });
     return it != end && it->name == name ? it->text : std::string_view();
 }
+std::string_view Find(std::string_view name) { return Find(name, kGlyphNames); }
 bool HexNumber(std::string_view digits, std::uint32_t& value) {
     value = 0;
     if (digits.empty() || digits.size() > 8) return false;
@@ -493,11 +494,13 @@ void Font::loadSimple(const Object& dictionary, Document& document, std::string_
         }
     }
     for (std::size_t i = 0; i < 256; ++i) {
-        if (!names[i].empty() && !GlyphText(names[i], texts_[i])) texts_[i].clear();
+        // ZapfDingbats names ("a65") mean something else in every other font.
+        if (core == Core::zapf) texts_[i] = Find(names[i], kZapfNames);
+        if (texts_[i].empty() && !names[i].empty() && !GlyphText(names[i], texts_[i])) texts_[i].clear();
         assumed_[i] = assumed && !stated[i];
         // Bitmap-font writers name glyphs after their code ("a65", "g65"); printable ASCII only.
         const std::string_view glyph = names[i];
-        if (texts_[i].empty() && i > 32 && i < 127 && glyph.size() > 1 && IsLetterByte(glyph[0]) && glyph.substr(1) == std::to_string(i)) {
+        if (texts_[i].empty() && i >= 32 && i < 127 && glyph.size() > 1 && IsLetterByte(glyph[0]) && glyph.substr(1) == std::to_string(i)) {
             texts_[i] = std::string(1, static_cast<char>(i));
             assumed_[i] = true;
         }
