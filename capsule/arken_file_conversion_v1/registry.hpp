@@ -24,7 +24,7 @@
 // receives complete source bytes plus explicit limits and returns a complete
 // result or a typed failure, never a partial success.
 namespace arken::file_conversion::v1::registry {
-inline constexpr std::string_view revision = "arken-format-registry-v1-r2";
+inline constexpr std::string_view revision = "arken-format-registry-v1-r3";
 using Bytes = std::span<const std::byte>;
 
 // Model kinds: the in-memory interchange a decoder produces and an encoder consumes.
@@ -265,7 +265,8 @@ public:
     // options that no step of the selected route declares, and converts any exception into
     // a typed failure. When several routes exist (a format may have more than one decoder
     // or encoder) they are tried in registration order: the first success wins, otherwise
-    // the first route's failure is returned.
+    // the first route's failure is returned, except that a route which accepts the options
+    // speaks before one that does not declare them (its codec never looked at the source).
     [[nodiscard]] Conversion convert(std::string_view from, std::string_view to, Bytes source,
                                      const Options& options = {}, const Limits& limits = {}) const {
         const auto failed = [](std::string code, std::string message) {
@@ -282,13 +283,18 @@ public:
         const auto routes = plan(from, to);
         if (routes.empty()) return failed("conversion_unavailable", "No conversion is registered between these formats.");
         std::optional<Conversion> first;
+        bool firstAccepts = false;
         for (const auto& route : routes) {
             auto attempt = run(route, source, options, limits);
             if (attempt) {
                 attempt.mediaType = target->mediaType;
                 return attempt;
             }
-            if (!first) first = std::move(attempt);
+            const bool accepted = accepts(route, options);
+            if (!first || (accepted && !firstAccepts)) {
+                first = std::move(attempt);
+                firstAccepts = accepted;
+            }
         }
         return *first;
     }
@@ -341,6 +347,13 @@ private:
         for (const auto& filter : filters_)
             if (filter.model == route.encoder->model && declares(filter.options, name)) return true;
         return false;
+    }
+    [[nodiscard]] bool accepts(const Route& route, const Options& options) const {
+        for (const auto& [name, value] : options.values()) {
+            (void)value;
+            if (!declares(route, name)) return false;
+        }
+        return true;
     }
     [[nodiscard]] Conversion run(const Route& route, Bytes source, const Options& options, const Limits& limits) const {
         Conversion result;

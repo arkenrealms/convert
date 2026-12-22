@@ -27,7 +27,14 @@ function(arken_add_file_conversion_standalone_media)
     target_link_libraries(arken_file_conversion_documents_v1 PUBLIC arken_file_conversion_images_v1 arken_document_extraction_v1)
     add_library(arken_file_conversion_markup_v1 STATIC "${owner}/src/markup.cpp")
     target_link_libraries(arken_file_conversion_markup_v1 PUBLIC arken_file_conversion_images_v1 arken_markup_conversion_v1)
-    foreach(target IN ITEMS arken_file_conversion_audio_v1 arken_file_conversion_documents_v1 arken_file_conversion_markup_v1)
+    # Format registry: the owners above as built-in formats, per-family limits and the
+    # validated assembly of built-ins plus format capsules (formats.hpp).
+    add_library(arken_file_conversion_formats_v1 STATIC "${owner}/src/formats.cpp" "${owner}/src/format_sniffers.cpp"
+        "${owner}/src/format_samples.cpp")
+    target_link_libraries(arken_file_conversion_formats_v1 PUBLIC arken_file_conversion_audio_v1
+        arken_file_conversion_documents_v1 arken_file_conversion_markup_v1)
+    foreach(target IN ITEMS arken_file_conversion_audio_v1 arken_file_conversion_documents_v1 arken_file_conversion_markup_v1
+            arken_file_conversion_formats_v1)
         target_compile_features(${target} PUBLIC cxx_std_20)
         target_include_directories(${target} PUBLIC "${owner}/..")
         if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
