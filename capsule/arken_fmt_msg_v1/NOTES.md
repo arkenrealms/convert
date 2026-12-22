@@ -15,7 +15,7 @@ code: the container comes from `arken_fmt_cfb_v1`, HTML entity names from `arken
 
 - **People.** `Name <address>`. The address is the SMTP property, else the stored address when it contains `@`;
   an Exchange directory name is shown only when there is no display name (`addresses_without_smtp`).
-  Recipients come from the recipient storages; the display list is used when it names more people than the
+  Recipients come from the recipient storages (originators are counted as `recipients_not_shown`); the display list is used when it names more people than the
   storages do. The transport headers (folded, RFC 2047) fill in a missing subject, sender, To, Cc or Bcc.
 - **Date.** UTC, RFC 3339, whole seconds: client submit time, else the `Date` header, delivery time, an
   unparseable `Date` header as written, creation time (`date_source`). Outlook's year-4501 "no date" is absent.
@@ -32,7 +32,8 @@ code: the container comes from `arken_fmt_cfb_v1`, HTML entity names from `arken
 ## Archive
 
 `body.txt` (always, possibly empty; a stored plain body keeps its exact text, in UTF-8) and one file per attachment.
-`all_bodies=true` adds `body.html` as stored and `body.rtf` decompressed. Header fields are not carried.
+`all_bodies=true` adds `body.html` as stored and `body.rtf` decompressed. Header fields are not carried;
+link targets of an HTML body are counted (`body_links_dropped`).
 
 - Names: long name, short name, display name, else `attachment-N`. Characters unsafe in paths,
   control and direction-changing characters become `_`; trailing dots and spaces go; Windows device names get a
@@ -48,8 +49,8 @@ code: the container comes from `arken_fmt_cfb_v1`, HTML entity names from `arken
 `unsupported_code_page` (only when non-ASCII text needs it; UTF-7 included), `body_not_stored`,
 `truncated_rtf`, `corrupt_rtf`, `rtf_checksum_mismatch`, `unsupported_rtf_compression`, `depth_limit`,
 `item_limit`, `model_limit`, `allocation_failed`, and every failure of `arken_fmt_cfb_v1` (`wrong_magic`,
-`truncated`, `corrupt_chain`, `corrupt_directory`, ...). A damaged property that the output needs rejects the
-message. The RTF body is not opened when another body is used.
+`truncated`, `corrupt_chain`, `corrupt_directory`, ...). A damaged property that the output needs, or a listed subject, body
+or attachment whose stream is missing, rejects the message. The RTF body is not opened when another body is used.
 
 ## Limits
 

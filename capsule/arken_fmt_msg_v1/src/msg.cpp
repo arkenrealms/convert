@@ -93,6 +93,19 @@ public:
         const auto found = streams_.find(id << 16 | type);
         return found == streams_.end() ? cfb::noEntry : found->second;
     }
+    // The property list gives this property a content, but no stream holds it.
+    [[nodiscard]] bool lost(std::uint32_t id) const {
+        bool content = false;
+        for (const auto type : {typeUnicode, typeAnsi, typeBinary, typeObject}) {
+            if (streams_.count(id << 16 | type)) return false;
+            const std::uint32_t terminator = type == typeUnicode ? 2 : type == typeAnsi ? 1 : 0;
+            content = content || static_cast<std::uint32_t>(value(id, type).value_or(0)) > terminator;
+        }
+        return content;
+    }
+    void require(std::uint32_t id) const {
+        if (lost(id)) throw Error{"corrupt_property", "The message lists a property whose content is not in the file."};
+    }
     [[nodiscard]] bool declared(std::uint32_t id, std::uint32_t type) const { return fixed_.count(id << 16 | type) != 0; }
     // Unicode first, then the 8-bit form in the message's code page. Trailing NULs are padding.
     [[nodiscard]] std::optional<std::string> text(std::uint32_t id) const {
@@ -322,7 +335,8 @@ struct Message {
     std::string plain;
     bool hasPlain = false, hasHtml = false, hasRtf = false, htmlIsText = false;
     std::uint32_t html = cfb::noEntry, rtf = cfb::noEntry, htmlPage = 0;
-    std::uint64_t recipients = 0, exchangeOnly = 0, propertiesNotCarried = 0;
+    bool htmlLost = false, rtfLost = false; // listed, but the stream is gone
+    std::uint64_t recipients = 0, recipientsNotShown = 0, exchangeOnly = 0, propertiesNotCarried = 0;
     bool partialProperties = false;
     std::vector<Attachment> attachments;
     std::vector<std::pair<const char*, std::string>> details; // appointment, task and contact fields
@@ -369,9 +383,13 @@ void LoadRecipients(Context& context, Message& message, const Properties& root, 
         if (name.empty()) name = LineOf(properties, displayName);
         const auto who = MakeAddress(std::move(name), {LineOf(properties, smtpAddress), LineOf(properties, emailAddress)});
         message.exchangeOnly += who.exchange;
-        auto& list = lists[properties.integer(recipientType, 1) & 3];
+        const auto kind = properties.integer(recipientType, 1) & 3;
+        auto& list = lists[kind];
         const auto shown = Show(who);
-        if (shown.empty()) continue;
+        if (!kind || shown.empty()) { // an originator, or nobody
+            ++message.recipientsNotShown;
+            continue;
+        }
         context.budget.charge(shown.size() * 2);
         if (list.count++) list.text += "; ";
         list.text += shown;
@@ -410,6 +428,7 @@ void LoadAttachments(Context& context, Message& message) {
         item.mime = LineOf(properties, attachMime);
         item.inlined = (properties.value(attachHidden, typeBoolean).value_or(0) & 0xff) != 0 || !LineOf(properties, attachContentId).empty();
         item.modified = UnixTime(properties.value(modificationTime, typeTime));
+        properties.require(attachData);
         const auto object = properties.entry(attachData, typeObject), binary = properties.entry(attachData, typeBinary);
         if (object != cfb::noEntry) {
             item.data = object;
@@ -456,6 +475,7 @@ void LoadDetails(Context& context, Message& message, const Properties& root) {
     else if (StartsWith(message.className, "IPM.Contact")) fields = contact;
     else return;
     const NamedProperties names(context);
+    std::set<std::uint32_t> shown; // damaged maps can give one number to several names
     for (const auto& field : fields) {
         const auto id = field.set ? names.find(field.set, field.name) : field.name;
         if (!id) continue;
@@ -467,7 +487,7 @@ void LoadDetails(Context& context, Message& message, const Properties& root) {
         }
         if (value.empty()) continue;
         message.details.emplace_back(field.label, std::move(value));
-        --message.propertiesNotCarried;
+        if (shown.insert(id).second) --message.propertiesNotCarried;
     }
 }
 
@@ -506,6 +526,10 @@ Message Load(Context& context) {
     for (const char c : LineOf(root, messageClass))
         if (message.className.size() < 64 && ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_'))
             message.className.push_back(c);
+    root.require(subject);
+    root.require(bodyPlain);
+    message.htmlLost = root.lost(bodyHtml);
+    message.rtfLost = root.lost(bodyRtf);
     auto headersText = root.text(transportHeaders);
     const std::string headers = headersText ? std::move(*headersText) : std::string();
     auto title = root.text(subject).value_or("");
@@ -610,7 +634,9 @@ Body LoadBody(Context& context, const Message& message, BodyChoice choice, Dropp
         body.plain = message.plain;
         return body;
     }
-    if (choice == BodyChoice::html || (automatic && message.hasHtml)) {
+    constexpr Error lost{"corrupt_property", "The message lists a body whose content is not in the file."};
+    if (choice == BodyChoice::html || (automatic && (message.hasHtml || message.htmlLost))) {
+        if (message.htmlLost) throw lost;
         if (!message.hasHtml) throw Error{"body_not_stored", "The message does not store an HTML body."};
         body.blocks = HtmlToBlocks(DecodeHtml(context, message, ReadEntry(context, message.html)), context.budget, dropped);
         if (!automatic || !body.blocks.empty()) {
@@ -619,7 +645,8 @@ Body LoadBody(Context& context, const Message& message, BodyChoice choice, Dropp
             return body;
         }
     }
-    if (choice == BodyChoice::rtf || (automatic && message.hasRtf)) {
+    if (choice == BodyChoice::rtf || (automatic && (message.hasRtf || message.rtfLost))) {
+        if (message.rtfLost) throw lost;
         if (!message.hasRtf) throw Error{"body_not_stored", "The message does not store an RTF body."};
         auto text = RtfToText(RawRtf(context, message), context.budget, context.replaced, dropped);
         if (text.html) {
@@ -873,6 +900,7 @@ void Describe(Report& report, const Context& context, const Message& message, co
     if (!message.dateSource.empty()) report.push_back({"date_source", message.dateSource});
     if (!message.delivered.empty()) report.push_back({"delivered", message.delivered});
     add("recipients", message.recipients);
+    add("recipients_not_shown", message.recipientsNotShown);
     add("addresses_without_smtp", message.exchangeOnly);
     add("attachments", message.attachments.size());
     add("attachment_bytes", counts.bytes);
@@ -981,11 +1009,16 @@ ArchiveResult ToArchive(Bytes source, const ArchiveOptions& options, const Limit
             return std::vector<std::byte>(view.begin(), view.end());
         };
         std::string text;
+        std::uint64_t links = 0;
         if (body.structured) {
+            const auto link = [&](const doc::Run& run) { links += !run.link.empty() && run.link != run.text; };
             for (const auto& block : body.blocks) {
                 if (!text.empty()) text += block.kind == doc::BlockKind::list_item ? "\n" : "\n\n";
                 if (block.kind == doc::BlockKind::list_item) text += "- ";
-                for (const auto& run : block.runs) text += run.text;
+                for (const auto& run : block.runs) {
+                    text += run.text;
+                    link(run);
+                }
                 bool firstRow = true;
                 for (const auto& cells : block.rows) {
                     if (!firstRow) text += '\n';
@@ -994,8 +1027,10 @@ ArchiveResult ToArchive(Bytes source, const ArchiveOptions& options, const Limit
                     for (const auto& cell : cells) {
                         if (!firstCell) text += '\t';
                         firstCell = false;
-                        for (const auto& run : cell)
+                        for (const auto& run : cell) {
                             for (const char c : run.text) text += c == '\n' ? ' ' : c;
+                            link(run);
+                        }
                     }
                 }
             }
@@ -1023,6 +1058,7 @@ ArchiveResult ToArchive(Bytes source, const ArchiveOptions& options, const Limit
             add(std::move(name), std::move(data), item.modified);
         }
         Describe(result.report, context, message, body, dropped);
+        result.report.push_back({"body_links_dropped", std::to_string(links)});
         result.report.push_back({"attachment_names_changed", std::to_string(renamed)});
         result.report.push_back({"header_fields_carried", "false"});
         result.report.push_back({"container_anomalies", std::to_string(file.anomalies())});

@@ -153,11 +153,12 @@ public:
                 continue;
             }
             i = tag.end;
-            if (!tag.closing && OneOf(tag.name, {"script", "style", "title", "template", "xml", "noscript"})) {
+            if (!tag.closing && OneOf(tag.name, {"script", "style", "title", "template", "xml"})) {
                 i = skipRaw(i, tag.name);
                 continue;
             }
             // Content under a hidden element is dropped up to the matching end tag.
+            if (hiddenDepth_ && hiddenName_ == "p" && endsParagraph(tag)) hiddenDepth_ = 0; // its end tag may be left out
             if (hiddenDepth_) {
                 if (tag.name == hiddenName_) hiddenDepth_ = tag.closing ? hiddenDepth_ - 1 : hiddenDepth_ + 1;
                 continue;
@@ -185,6 +186,11 @@ private:
         bool ordered = false;
     };
 
+    static bool endsParagraph(const Tag& tag) {
+        if (tag.closing) return OneOf(tag.name, {"div", "td", "th", "tr", "table", "li", "blockquote", "body", "html"});
+        return OneOf(tag.name, {"p", "div", "table", "ul", "ol", "dl", "blockquote", "pre", "hr", "h1", "h2", "h3", "h4", "h5", "h6",
+                                "address", "article", "aside", "center", "fieldset", "figure", "footer", "form", "header", "main", "nav", "section"});
+    }
     std::size_t skipRaw(std::size_t at, const std::string& name) const {
         while (at < in_.size()) {
             at = in_.find("</", at);

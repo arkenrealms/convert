@@ -189,6 +189,56 @@ void CodePages() {
     Equal(body(65000, "a+AGE-"), "unsupported_code_page", "utf-7");
 }
 
+// Properties that are listed or counted but cannot be shown.
+void Losses() {
+    const auto listed = [](std::uint32_t tag, std::uint64_t size, bool plain = false) {
+        Builder b;
+        b.unicode(0x0e1d, u"x").fixed(tag, size);
+        if (plain) b.unicode(0x1000, u"text");
+        const auto file = b.build();
+        const auto code = DocumentCode(file);
+        Equal(ArchiveCode(file), code, "archive and document disagree");
+        return code;
+    };
+    for (const std::uint32_t tag : {0x1000001fu, 0x1000001eu, 0x10130102u, 0x10090102u, 0x0037001fu}) {
+        Equal(listed(tag, 40), "corrupt_property", "lost stream");
+        Equal(listed(tag, tag & 1 ? 2 : tag & 4 ? 1 : 0), "", "listed as empty");
+    }
+    Equal(listed(0x10130102, 40, true), "", "lost body that is not needed");
+    for (const std::uint32_t tag : {0x37010102u, 0x3701000du}) {
+        Builder b;
+        b.unicode(0x0037, u"x").fixed(tag, 40, b.attachment(0, tag & 1 ? 5 : 1, u"a.bin"));
+        Equal(DocumentCode(b.build()), "corrupt_property", "lost attachment");
+    }
+    {
+        Builder b;
+        b.unicode(0x0037, u"x").recipient(0, 0, u"Origin", u"o@example.com");
+        b.recipient(1, 1, u"Bo", u"bo@example.com");
+        const auto result = msg::ToDocument(b.build());
+        Equal(ReportValue(result.report, "recipients_not_shown"), "1", "originator");
+    }
+    {
+        // Three names for one property number: it is still one property.
+        Builder b;
+        b.unicode(0x001a, u"IPM.Contact");
+        const auto storage = b.storage("__nameid_version1.0", 0, 0);
+        std::string entries;
+        for (const std::uint32_t name : {0x8083u, 0x8093u, 0x80a3u}) entries += Le32(name) + Le32(3u << 1);
+        b.stream("__substg1.0_00020102", Builder::Raw("\x04\x20\x06\0\0\0\0\0\xc0\0\0\0\0\0\0\x46"s), storage);
+        b.stream("__substg1.0_00030102", Builder::Raw(entries), storage);
+        b.unicode(0x8000, u"a@example.com");
+        const auto result = msg::ToDocument(b.build());
+        Equal(ReportValue(result.report, "properties_not_carried"), "0", "shared property number");
+    }
+    {
+        Builder b;
+        b.fixed(0x3fde0003, 65001).property(0x10130102, Builder::Raw("<p><a href='http://x/'>here</a> <a href='http://y/'>http://y/</a></p>"));
+        const auto result = msg::ToArchive(b.build());
+        Equal(Text(*Find(result, "body.txt")), "here http://y/\n", "link text");
+        Equal(ReportValue(result.report, "body_links_dropped"), "1", "links counted");
+    }
+}
+
 void Html() {
     const auto html = [](std::string_view text, std::uint32_t page = 65001) {
         Builder b;
@@ -200,9 +250,17 @@ void Html() {
         "P|a *b* _c_ &\xC3\xA9" "A\xE2\x82\xAC\nP|l1\nl2\nP|link(http://x/?a=1&b)", "inline html");
     Equal(html("<h2>T</h2><ul><li>a<ul><li>b</ul><li>c</ul><ol><li><p>d</p></ol><blockquote>q</blockquote><hr><pre>\n x\n  y\n</pre>1 < 2"),
         "H2|T\nL0|a\nL1|b\nL0|c\nO0|d\nQ|q\n---\nC| x\n  y\nP|1 < 2", "block html");
+    {
+        // GB 18030 writes the euro sign as A2 E3, code page 936 as 80.
+        Builder b;
+        b.fixed(0x3ffd0003, 54936).ansi(0x0037, "\xa2\xe3\x80");
+        Equal(Render(b.build()), "H1|\xE2\x82\xAC\xE2\x82\xAC", "GB 18030 euro sign");
+    }
+    Equal(html("<p hidden>x<b>y</b><p>a<div><p style='display:none'>z</div>b<noscript>c</noscript>"), "P|a\nP|bc", "hidden paragraph without an end tag");
     Equal(html("<table><tr><th>h<th>i<tr><td><p>1</p><p>2</p><td>3</table>"), "T|h;i/1\n2;3", "data table");
     Equal(html("<table><tr><td><table><tr><td>a<td>b<tr><td>c<td>d</table></td><td>e</td></tr></table>f"), "T|a;b/c;d\nP|e\nP|f", "nested table");
-    Equal(html("<p style='x; Display : none'>secret<b>s</b><p>in</p></p>seen<img alt=pic><img src=x>"), "P|seenpic", "hidden");
+    Equal(html("<p style='x; Display : none'>secret<b>s</b><p>in</p></p>seen<img alt=pic><img src=x>"), "P|in\nP|seenpic", "hidden");
+    Equal(html("<div hidden>secret<p>in</p><div>x</div>y</div>seen"), "P|seen", "hidden block");
     Equal(html("<meta charset=\"utf-8\">\xc3\xa9", 1252), "P|\xC3\xA9", "markup overrides legacy page for UTF-8");
     Equal(html("\xcf\xf0", 1251), "P|\xD0\x9F\xD1\x80", "internet code page");
     Equal(html("<p>a</p><unclosed attr=\"x"), "P|a", "unterminated tag");
@@ -567,6 +625,7 @@ int main(int argc, char** argv) {
         Headers();
         Details();
         CodePages();
+        Losses();
         Html();
         HtmlAsText();
         Rtf();
