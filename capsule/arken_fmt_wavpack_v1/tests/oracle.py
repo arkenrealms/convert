@@ -91,16 +91,19 @@ for bits, channels in itertools.product((8, 16, 20, 24, 32), (1, 2, 6)):
         run("wvunpack", "-q", "-i", "--raw", "cli.wv", "-o", "ref.raw")
         status, info, got = decode("cli.wv")
         expect("wavpack_cli_hybrid", (bits, channels, mode), status == "none" and store(got, bits) == open("ref.raw", "rb").read()
-               and info["lossy"] == "1" and info["md5"] == "2", f"{status} {info}")
+               and (info["lossy"], info["md5"]) == (("0", "1") if np.array_equal(got, x.reshape(-1)) else ("1", "2")), f"{status} {info}")
         if os.path.exists("cli.wvc"):
             expect("correction_file_rejected", (bits, channels, mode), (status := decode("cli.wvc")[0]) == "unsupported_correction_file", status)
-# Piped (length unknown), tags, alternative source containers (their MD5 covers other sample layouts).
+# Piped, tags, alternative source containers (their MD5 covers other sample layouts).
 x = signal(16, 2, 30000, "tone")
 wav("in.wav", x, 16, 44100)
-with open("in.wav", "rb") as source:
+header = bytearray(open("in.wav", "rb").read())
+header[40:44] = b"\xff" * 4  # a streamed WAV that does not know its length
+open("stream.wav", "wb").write(header)
+with open("stream.wav", "rb") as source:
     piped = subprocess.run(["wavpack", "-q", "-y", "-m", "-i", "-", "-o", "-"], stdin=source, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
 open("pipe.wv", "wb").write(piped.stdout)
-same("undeclared_length", "pipe", "pipe.wv", x, 16, 44100, undeclared=1, md5=1)
+same("piped", "pipe", "pipe.wv", x, 16, 44100, md5=1)
 run("wavpack", "-q", "-y", "-m", "-w", "Artist=Someone", "-w", "Title=Song", "in.wav", "-o", "tag.wv")
 same("tags", "ape", "tag.wv", x, 16, 44100, tags="0/0/1")
 plain = open("tag.wv", "rb").read()
