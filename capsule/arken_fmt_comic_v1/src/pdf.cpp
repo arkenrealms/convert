@@ -155,7 +155,7 @@ Placement Place(std::uint32_t width, std::uint32_t height, std::uint32_t orienta
 
 struct Counts {
     std::uint64_t jpeg = 0, raster = 0, companions = 0, system = 0, others = 0, rotated = 0, extraFrames = 0, reduced = 0, scaled = 0, cmyk = 0,
-        profilesIgnored = 0, masks = 0;
+        profilesIgnored = 0, masks = 0, unrotated = 0;
 };
 class Builder {
 public:
@@ -209,12 +209,16 @@ public:
         text("number", comic.number);
         text("writer", comic.writer);
         if (comic.rightToLeft) report.push_back({"right_to_left", "true"});
+        positive("comic_info_unused_fields", comic.unusedFields);
+        positive("comic_info_shortened_values", comic.shortenedValues);
+        if (listing.comment) report.push_back({"dropped_archive_comment", "true"});
         count("skipped_members", counts_.companions + counts_.system + counts_.others + listing.specialMembers + (metadata ? 1 : 0));
         positive("skipped_companion_files", counts_.companions);
         positive("skipped_system_files", counts_.system);
         positive("skipped_other_files", counts_.others);
         positive("skipped_links_and_devices", listing.specialMembers);
         positive("rotated_pages", counts_.rotated);
+        positive("pages_with_ignored_orientation", counts_.unrotated);
         positive("cmyk_pages", counts_.cmyk);
         positive("transparent_pages", counts_.masks);
         positive("ignored_icc_profiles", counts_.profilesIgnored);
@@ -320,6 +324,7 @@ private:
         ++counts_.raster;
         counts_.extraFrames += page.extraFrames;
         counts_.reduced += page.reducedDepth;
+        counts_.unrotated += page.ignoredOrientation;
         return id;
     }
 

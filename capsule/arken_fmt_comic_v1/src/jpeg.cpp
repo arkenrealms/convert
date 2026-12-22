@@ -6,8 +6,48 @@ namespace arken::fmt::comic::detail {
 namespace {
 constexpr std::uint64_t maximumProfileBytes = 4 * 1024 * 1024;
 
+// The coding tables a scan may refer to. Damage here leaves a page no decoder can show, and the
+// data is never decoded in this capsule, so the tables are checked the way a decoder would.
+struct Tables {
+    std::array<bool, 4> quantisation{}, dc{}, ac{}; // defined and usable
+};
+bool ReadQuantisation(Bytes b, Tables& tables) {
+    for (std::uint64_t p = 0; p < b.size();) {
+        const auto head = U8(b, p);
+        const std::uint64_t size = 1 + 64ull * (1 + (head >> 4));
+        if ((head >> 4) > 1 || (head & 15) > 3 || size > b.size() - p) return false;
+        tables.quantisation[head & 15] = true;
+        p += size;
+    }
+    return true;
+}
+bool ReadHuffman(Bytes b, Tables& tables) {
+    for (std::uint64_t p = 0; p < b.size();) {
+        if (b.size() - p < 17) return false;
+        const auto head = U8(b, p);
+        if ((head >> 4) > 1 || (head & 15) > 3) return false;
+        std::uint32_t symbols = 0, code = 0;
+        bool usable = true;
+        for (std::uint32_t length = 1; length <= 16; ++length) {
+            const auto count = U8(b, p + length);
+            symbols += count;
+            code = (code << 1) + count;
+            if (count && code >= 1u << length) usable = false; // more codes than fit; all ones is reserved
+            code = usable ? code : 0;
+        }
+        if (symbols > 256 || symbols > b.size() - p - 17) return false;
+        const bool ac = (head >> 4) == 1;
+        for (std::uint32_t i = 0; !ac && i < symbols; ++i) usable = usable && U8(b, p + 17 + i) <= 15;
+        (ac ? tables.ac : tables.dc)[head & 15] = usable;
+        p += 17 + symbols;
+    }
+    return true;
+}
+
+}
+
 // Exif orientation (tag 0x0112) of the first image directory; 1 when absent or unusable.
-std::uint32_t Orientation(Bytes exif) {
+std::uint32_t ExifOrientation(Bytes exif) {
     if (exif.size() < 14) return 1;
     const bool little = StartsWith(exif, "II*"), big = StartsWith(exif, std::string_view("MM\0*", 4));
     if (!little && !big) return 1;
@@ -24,6 +64,7 @@ std::uint32_t Orientation(Bytes exif) {
     }
     return 1;
 }
+namespace {
 bool ProfileFits(Bytes profile, std::uint32_t components) {
     if (profile.size() < 132 || profile.size() > maximumProfileBytes || Be32(profile, 0) != profile.size() || !StartsWith(profile, "acsp", 36)) return false;
     return StartsWith(profile, components == 1 ? "GRAY" : components == 3 ? "RGB " : "CMYK", 16);
@@ -35,8 +76,9 @@ Jpeg ParseJpeg(Bytes b) {
     const auto unsupported = [](const char* reason) { Fail("unsupported_jpeg", reason); };
     if (!StartsWith(b, "\xff\xd8")) bad("it does not start as a JPEG");
     Jpeg jpeg;
-    bool frame = false, jfif = false, exif = false, quantisation = false, huffman = false, profileSeen = false;
-    std::array<std::uint32_t, 4> ids{};
+    bool frame = false, progressive = false, jfif = false, exif = false, quantisation = false, huffman = false, profileSeen = false;
+    Tables tables;
+    std::array<std::uint32_t, 4> ids{}, blocks{}, quantiser{};
     std::uint32_t scanned = 0; // one bit per frame component
     std::map<std::uint32_t, Bytes> profileParts;
     std::uint32_t profileCount = 0;
@@ -56,8 +98,10 @@ Jpeg ParseJpeg(Bytes b) {
         const auto segment = b.subspan(static_cast<std::size_t>(p + 2), static_cast<std::size_t>(length - 2));
         p += length;
         if (marker == 0xdb) {
+            if (!ReadQuantisation(segment, tables)) bad("a quantisation table is damaged");
             quantisation = true;
         } else if (marker == 0xc4) {
+            if (!ReadHuffman(segment, tables)) bad("a Huffman table is damaged");
             huffman = true;
         } else if (marker == 0xcc) {
             unsupported("it uses arithmetic coding");
@@ -68,7 +112,7 @@ Jpeg ParseJpeg(Bytes b) {
         } else if (marker == 0xe1) {
             if (!exif && StartsWith(segment, std::string_view("Exif\0\0", 6))) {
                 exif = true;
-                jpeg.orientation = Orientation(segment.subspan(6));
+                jpeg.orientation = ExifOrientation(segment.subspan(6));
             }
         } else if (marker == 0xe2) {
             if (StartsWith(segment, std::string_view("ICC_PROFILE\0", 12)) && segment.size() >= 14) {
@@ -97,21 +141,38 @@ Jpeg ParseJpeg(Bytes b) {
                 const auto sampling = U8(segment, 7 + i * 3);
                 if ((sampling >> 4) < 1 || (sampling >> 4) > 4 || (sampling & 15) < 1 || (sampling & 15) > 4 || U8(segment, 8 + i * 3) > 3)
                     bad("its frame header is inconsistent");
+                blocks[i] = std::uint32_t(sampling >> 4) * (sampling & 15u);
+                quantiser[i] = U8(segment, 8 + i * 3);
                 for (std::uint32_t k = 0; k < i; ++k)
                     if (ids[k] == ids[i]) bad("its frame header is inconsistent");
             }
             frame = true;
+            progressive = marker == 0xc2;
         } else if (marker == 0xda) {
             if (!frame) bad("a scan precedes its frame header");
             if (!quantisation || !huffman) bad("its coding tables are missing");
             const std::uint32_t count = segment.empty() ? 0 : U8(segment, 0);
             if (count < 1 || count > jpeg.components || segment.size() != 4 + count * 2) bad("a scan header is inconsistent");
+            // Spectral band and bit position; sequential decoders ignore them.
+            const std::uint32_t first = U8(segment, 1 + count * 2), last = U8(segment, 2 + count * 2), high = U8(segment, 3 + count * 2) >> 4,
+                low = U8(segment, 3 + count * 2) & 15u;
+            if (progressive && ((first == 0 ? last != 0 : first > last || last > 63 || count != 1) || (high && low + 1 != high) || low > 13))
+                bad("a scan header is inconsistent");
+            const bool needsDc = !progressive || (first == 0 && high == 0), needsAc = !progressive || first != 0;
+            std::uint32_t inScan = 0, unit = 0;
             for (std::uint32_t i = 0; i < count; ++i) {
                 std::uint32_t match = 0;
                 while (match < jpeg.components && ids[match] != U8(segment, 1 + i * 2)) ++match;
                 if (match == jpeg.components) bad("a scan names an unknown component");
-                scanned |= 1u << match;
+                if (inScan >> match & 1u) bad("a scan names a component twice");
+                inScan |= 1u << match;
+                unit += blocks[match];
+                const std::uint32_t selector = U8(segment, 2 + i * 2), dc = selector >> 4, ac = selector & 15u;
+                if (!tables.quantisation[quantiser[match]] || (needsDc && (dc > 3 || !tables.dc[dc])) || (needsAc && (ac > 3 || !tables.ac[ac])))
+                    bad("a scan uses a coding table that is missing or damaged");
             }
+            if (count > 1 && unit > 10) bad("a scan interleaves too many blocks");
+            scanned |= inScan;
             // Entropy-coded data runs to the next marker that is neither stuffing nor a restart.
             const auto start = p;
             for (;;) {

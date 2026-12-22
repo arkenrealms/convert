@@ -28,20 +28,24 @@ or `.cbt` that really holds RAR or 7z data gets the typed failure `rar_container
   TAR symlinks and devices. Skipped members are not expanded, so their checksums are not checked.
 - JPEG: baseline, extended and progressive, 8-bit, 1, 3 or 4 components; the member's bytes are
   the DCTDecode stream, unchanged. The marker structure is walked to the end marker; entropy data
-  is not decoded. Exif orientation becomes the page matrix; a complete ICC profile that matches
+  is not decoded, but quantisation and Huffman tables, scan parameters and the tables each scan
+  uses are checked, so damage that leaves a page undecodable is rejected. Exif orientation becomes the page matrix; a complete ICC profile that matches
   the component count becomes an ICCBased colour space (shared between pages); CMYK with an Adobe
   marker gets an inverting Decode array; untagged `R`,`G`,`B` components get `ColorTransform 0`.
 - PNG, GIF, WebP, BMP, TIFF: decoded by `arken_image_codecs_v1` (which applies ICC/gamma) and
   stored losslessly as Flate with PNG prediction, 8 bits, `DeviceRGB`, or `DeviceGray` when every
   pixel is gray (same pixels, a third of the data), plus a soft mask when any pixel is not opaque.
   First frame or TIFF page only (`dropped_frames`); 16-bit samples round to 8
-  (`pages_reduced_to_8_bit`); both set `lossy_output`.
+  (`pages_reduced_to_8_bit`); both set `lossy_output`. Exif orientation inside PNG and WebP is not
+  applied, as in the image capsule, and is counted (`pages_with_ignored_orientation`).
 - AVIF and HEIF pages work only in builds where the image capsule compiles those decoders in
   (`ARKEN_IMAGE_CODECS_V1_HEIF`); this capsule's own tests cover only their rejection.
 - `ComicInfo.xml` (nearest the root; UTF-8 or UTF-16, 1 MiB at most, no DTD): Title, Series, Number and
   Writer go to the PDF Info dictionary (`Title`, `Subject` = "Series #Number", `Author`, and
   the custom keys `Series` and `Number`) and to the report; `Manga` = YesAndRightToLeft sets the
-  viewer direction. Values are cut at 1000 characters. Damaged metadata never stops the pages: the
+  viewer direction. Values are cut at 1000 characters (`comic_info_shortened_values`);
+  elements with content that are not carried are counted (`comic_info_unused_fields`), and a ZIP archive
+  comment is reported as `dropped_archive_comment`. Damaged metadata never stops the pages: the
   report's `comic_info` says `used`, `absent`, `malformed`, `unreadable` or `too_large`.
 
 ## Options
