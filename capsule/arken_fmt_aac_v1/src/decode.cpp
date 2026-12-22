@@ -11,6 +11,7 @@ namespace arken::fmt::aac {
 namespace {
 constexpr std::uint32_t kMaximumChannels = 8;
 constexpr std::uint32_t kMaximumFrameLength = 4096;
+constexpr std::size_t kMaximumPacket = 32768;
 constexpr std::uint32_t kMinimumFrameLength = 120; // shortest AAC frame (ELD)
 constexpr std::array<std::uint32_t, 13> kRates = {96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350};
 
@@ -193,7 +194,8 @@ public:
 private:
     std::vector<std::int32_t>& samples() { return result_.audio.samples; }
     bool feed(Bytes bytes) {
-        if (bytes.empty() || bytes.size() > 1u << 20) return false;
+        // The library's input buffer. Checked before the copy: overlapping MP4 samples can name the same bytes many times.
+        if (bytes.empty() || bytes.size() > kMaximumPacket) return false;
         // The library takes a non-const pointer but only reads.
         copy_.assign(reinterpret_cast<const UCHAR*>(bytes.data()), reinterpret_cast<const UCHAR*>(bytes.data()) + bytes.size());
         UCHAR* pointer = copy_.data();
@@ -359,7 +361,8 @@ void DecodeAdtsChecked(Bytes source, const DecodeOptions& options, const Limits&
     for (std::size_t at = 0; at < source.size();) {
         const auto rest = source.subspan(at);
         if (++items > limits.maximumItems) Reject(Error::sample_limit);
-        if (const auto tag = Id3v2(rest); tag != 0) {
+        // With skipDamaged a tag that does not fit is junk like any other.
+        if (const auto tag = Id3v2(rest); tag != 0 && (tag <= rest.size() || !options.skipDamaged)) {
             if (tag > rest.size()) Reject(Error::truncated);
             at += static_cast<std::size_t>(tag);
             ++report.tagsDropped;
@@ -491,7 +494,9 @@ void Trim(DecodeResult& result, const mp4::Movie& movie, const mp4::Track& track
         ++report.editsApplied;
         const auto start = Rescale(static_cast<std::uint64_t>(edit.mediaTime), audio.sampleRate, track.timescale);
         if (start >= audio.frames) continue;
-        const auto count = std::min(Rescale(edit.duration, audio.sampleRate, movie.timescale), audio.frames - start);
+        const auto left = audio.frames - start;
+        const auto count = edit.duration == 0 && movie.fragmented ? left // to the end
+            : std::min(Rescale(edit.duration, audio.sampleRate, movie.timescale), left);
         presented += count;
         if (presented > limits.maximumTotalSamples / audio.channels) Reject(Error::unsupported_edit_list);
         segments.push_back({start, count});

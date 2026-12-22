@@ -57,7 +57,7 @@ list and `iTunSMPB`, so decoders give back the exact length; ADTS cannot, and th
 
 ## Limits
 
-256 MiB source, 512 MiB output, 64 Mi decoded samples before trimming, 2,000,000 frames or MP4 sample runs, 8 channels, 4096 configuration bytes. The registry
+256 MiB source, 512 MiB output, 64 Mi decoded samples before trimming, 2,000,000 frames or MP4 sample runs, 8 channels, 4096 configuration bytes, 32,768 bytes per frame. The registry
 limits replace the first four. Every frame adds at least 120 samples, so the sample limit also bounds the work.
 
 ## Evidence
