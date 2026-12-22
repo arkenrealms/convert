@@ -208,7 +208,7 @@ private:
 // Expands the node graph into the value tree: aliases copy, merge keys flatten.
 class Expander {
 public:
-    Expander(const DecodeOptions& options, const Limits& limits) : options_(options), limits_(limits) {}
+    explicit Expander(const Limits& limits) : limits_(limits) {}
     Value document(const Document& document, std::uint32_t depth) {
         document_ = &document;
         stringified_.clear();
@@ -233,7 +233,6 @@ private:
     std::string_view keyName(Index);
     std::vector<Entry> flatten(const Node&, std::uint32_t depth);
 
-    const DecodeOptions& options_;
     const Limits& limits_;
     const Document* document_ = nullptr;
     std::map<Index, std::string_view> keyNames_; // names that are not the key's own text
@@ -432,7 +431,7 @@ void Reader::readDocument(Document& document) {
 Value Reader::run(DecodeCounts& counts) {
     Event event;
     step(event); // stream start
-    Expander expander(options_, limits_);
+    Expander expander(limits_);
     Value result;
     if (options_.allDocuments) { result = Value::Array(); expander.charge(1, sizeof(Value), 0); }
     std::uint64_t documents = 0;

@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include <algorithm>
 
 // Flutter Application Resource Bundle: one JSON object. "id": "text", "@id": {metadata},
 // "@@name": global attribute.
