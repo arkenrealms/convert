@@ -10,6 +10,8 @@
 
 #include <cassert>
 
+extern "C" plutovg_surface_t* plutovg_surface_load_from_image_base64_bounded(const char* data, int length, uint64_t* work);
+
 namespace lunasvg {
 
 ElementID elementid(const std::string_view& name)
@@ -942,7 +944,7 @@ void SVGImageElement::render(SVGRenderState& state) const
 }
 
 // Only inline base64 rasters are decoded; any other reference is left unloaded.
-static Bitmap loadImageResource(const std::string& href)
+static Bitmap loadImageResource(const std::string& href, ResourceBudget& budget)
 {
     if(href.compare(0, 5, "data:") != 0)
         return Bitmap();
@@ -951,7 +953,11 @@ static Bitmap loadImageResource(const std::string& href)
     if(index == std::string_view::npos || input.length() - index > 0x7ffffff0)
         return Bitmap();
     input.remove_prefix(index + 1);
-    return plutovg_surface_load_from_image_base64(input.data(), static_cast<int>(input.length()));
+    // The decoder counts its work before it decodes; more than the budget has left is a failure.
+    uint64_t work = budget.remainingWork();
+    Bitmap image(plutovg_surface_load_from_image_base64_bounded(input.data(), static_cast<int>(input.length()), &work));
+    budget.work(work);
+    return image;
 }
 
 void SVGImageElement::parseAttribute(PropertyID id, const std::string& value)
@@ -963,7 +969,7 @@ void SVGImageElement::parseAttribute(PropertyID id, const std::string& value)
         m_image = Bitmap();
         if(m_imageBytes > 0)
             budget.releaseLayer(std::exchange(m_imageBytes, 0));
-        auto image = loadImageResource(value);
+        auto image = loadImageResource(value, budget);
         if(image.isNull()) {
             ++budget.imagesFailed;
             return;

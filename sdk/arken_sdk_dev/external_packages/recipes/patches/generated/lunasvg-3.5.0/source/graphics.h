@@ -562,6 +562,7 @@ private:
     const int m_x;
     const int m_y;
     ResourceBudget* m_budget;
+    double m_paintCost = 1; // work per pixel of the current paint
     uint64_t m_layerBytes = 0;
 };
 

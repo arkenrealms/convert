@@ -103,6 +103,21 @@ void PaintServersAndMasks() {
     Expect(Render(Doc("<symbol id='s' viewBox='0 0 1 1'><rect width='1' height='1' fill='red'/></symbol><use xlink:href='#s' width='20' height='20'/>")), 18, 18, red, "symbol");
     Expect(Render(Doc("<svg x='10' width='10' height='20' viewBox='0 0 1 2'><rect width='1' height='2' fill='red'/></svg>")), 15, 15, red, "nested svg");
 }
+void WideStrokesAndSharedStops() {
+    // A stroke wider than the shape covers its centre.
+    for (const std::string_view join : {"miter", "round", "bevel"})
+        for (const std::string_view path : {"M6 14H14L10 7z", "M14 14H6L10 7z", "M7 7H13V13H7z"}) {
+            const auto r = Render(Doc("<path fill='none' stroke='red' stroke-width='6.5' stroke-linejoin='" + std::string(join) + "' d='" + std::string(path) + "'/>"));
+            for (const std::uint32_t x : {8u, 9u, 10u, 11u}) for (const std::uint32_t y : {9u, 10u, 11u, 12u}) Near(r, x, y, red, 6, "wide stroke " + std::string(join) + " " + std::string(path));
+        }
+    Expect(Render(Doc("<path fill='none' stroke='red' stroke-width='2' d='M2 2H18V18H2z'/>")), 10, 10, clear, "narrow stroke");
+    // Two stops at offset 1: beyond the gradient only the last one counts.
+    const std::string stops = "<stop offset='.5' stop-color='red'/><stop offset='1' stop-color='red'/><stop offset='1' stop-color='blue'/>";
+    const auto linear = Render(Doc("<linearGradient id='a' x2='.5'>" + stops + "</linearGradient><rect width='20' height='20' fill='url(#a)'/>"));
+    Expect(linear, 8, 5, red, "before shared stops");
+    Expect(linear, 15, 5, blue, "after shared stops");
+    Expect(Render(Doc("<radialGradient id='a' r='.25'>" + stops + "</radialGradient><rect width='20' height='20' fill='url(#a)'/>")), 1, 1, blue, "after shared radial stops");
+}
 void Css() {
     const auto check = [](std::string_view style, std::string_view body, std::uint32_t colour, const std::string& what) {
         const auto r = Render(Doc("<style>" + std::string(style) + "</style>" + std::string(body)));
@@ -288,6 +303,32 @@ void LimitsAndBombs() {
     limits = {}; limits.maximumLayerBytes = 20 * 20 * 4 * 3;
     Fails(Doc(Repeat("<g opacity='.5'><rect width='20' height='20'/>", 4) + Repeat("</g>", 4)), Error::memory_limit, "layer memory", {}, limits);
     Fails(Doc("<style>" + Repeat("g,", 20000) + "g{" + Repeat("fill:red;", 20000) + "}</style>"), Error::memory_limit, "css product");
+    // A long run of references is not a paint, and must not recurse.
+    for (const std::string_view reference : {"url(a) ", "url(#a) "}) {
+        const auto r = Render(Doc("<rect width='20' height='20' fill='" + Repeat(reference, 500000) + "red'/>"));
+        Check(bool(r) && r.omissions.cssProperties == 1, "reference run");
+    }
+    Expect(Render(Doc("<rect width='20' height='20' fill='url(#none) red'/>")), 5, 5, red, "reference with a colour");
+    // Namespace declarations in scope are bounded; repeated ones are free.
+    std::string names;
+    for (int i = 0; i < 300; ++i) names += " xmlns:n" + std::to_string(i) + "='x'";
+    Fails(Doc("<g" + names + "/>"), Error::attribute_limit, "namespace declarations");
+    Expect(Render(Doc(Repeat("<g xmlns='http://www.w3.org/2000/svg' xmlns:a='a' xmlns:b='b'>", 200) + "<rect width='20' height='20' fill='red'/>" + Repeat("</g>", 200))), 5, 5, red, "repeated namespaces");
+    limits = {}; limits.maximumWork = 1'000'000'000;
+    // Selector matching is counted for each condition, not only for each rule.
+    Fails(Doc("<style>rect" + Repeat(":not(a)", 100000) + "{fill:red}</style>" + Repeat("<rect/>", 40000)), Error::render_limit, "pseudo-class product", {}, limits);
+    Fails(Doc("<style>rect" + Repeat("[class*=\"b\"]", 100000) + "{fill:red}</style>" + Repeat("<rect class='" + Repeat("a", 500) + "b'/>", 1000)), Error::render_limit, "attribute selector product", {}, limits);
+    // Paints that cost more for each pixel are charged for it.
+    const std::string gradient = "<radialGradient id='a'><stop/><stop offset='1' stop-color='red'/></radialGradient>";
+    Check(Render(Doc(gradient + "<rect width='1000' height='1000' fill='url(#a)'/>", "width='1000' height='1000'")).work > 5'000'000, "gradient work");
+    Check(Render(Doc("<pattern id='a' width='.5' height='.5'><rect width='9' height='9'/></pattern><rect width='1000' height='1000' fill='url(#a)'/>", "width='1000' height='1000'")).work > 16'000'000, "pattern work");
+    // The work of an embedded image is counted from its header before it is decoded: a 4096x4096
+    // PNG without pixels, repeated.
+    const std::string header = "<image width='9' height='9' href='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAEAAAABAACAYAAADyoyQXAAAAAUlEQVR4duaE5gAAAABJRU5ErkJggg=='/>";
+    Check(Render(Doc("<image width='9' height='9' href='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAEAAAABAACAYAAADyoyQXAAAAAElEQVQ1rwYeAAAAAElFTkSuQmCC'/>")).omissions.images == 1, "empty image data chunk");
+    limits = {}; limits.maximumWork = 1'000'000'000;
+    Check(Render(Doc(header), {}, limits).omissions.images == 1, "undecodable image");
+    Fails(Doc(Repeat(header, 10)), Error::render_limit, "image decode work", {}, limits);
     // Extreme but finite coordinates render.
     Expect(Render(Doc("<rect x='-1e30' y='-1e30' width='2e30' height='2e30' fill='red'/>")), 10, 10, red, "huge rect");
     Expect(Render(Doc("<path d='M-1e7 -1e7L1e7 -1e7L1e7 1e7L-1e7 1e7Z' fill='red'/>")), 10, 10, red, "huge path");
@@ -441,7 +482,7 @@ int main(int argc, char** argv) {
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(svg::revision).c_str()); return 0; }
     if (argc >= 4 && !std::strcmp(argv[1], "--render")) return RenderFile(argc, argv);
     int failures = 0;
-    const std::pair<const char*, void (*)()> groups[] = {{"shapes", Shapes}, {"paint", PaintServersAndMasks}, {"css", Css}, {"sizes", Sizes},
+    const std::pair<const char*, void (*)()> groups[] = {{"shapes", Shapes}, {"paint", PaintServersAndMasks}, {"wide strokes", WideStrokesAndSharedStops}, {"css", Css}, {"sizes", Sizes},
         {"omissions", SwitchTextAndOmissions}, {"xml", Xml}, {"limits", LimitsAndBombs}, {"gzip", Gzip}, {"sweeps", Sweeps}, {"registry", Registry}};
     for (const auto& [name, run] : groups)
         try { run(); }

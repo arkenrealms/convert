@@ -19,6 +19,12 @@
 #define STBI_ONLY_BMP
 #define STBI_MAX_DIMENSIONS 16384
 #define PLUTOVG_MAX_IMAGE_PIXELS (16u * 1024u * 1024u)
+/* No single decoder allocation needs more (16-bit RGBA at the pixel limit, doubled once), so a
+   zlib bomb stops here. */
+#define PLUTOVG_MAX_IMAGE_BYTES (288u * 1024u * 1024u)
+#define STBI_MALLOC(sz) ((sz) > PLUTOVG_MAX_IMAGE_BYTES ? NULL : malloc(sz))
+#define STBI_REALLOC(p, newsz) ((newsz) > PLUTOVG_MAX_IMAGE_BYTES ? NULL : realloc(p, newsz))
+#define STBI_FREE(p) free(p)
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION
 #include "plutovg-stb-image.h"
@@ -74,6 +80,24 @@ plutovg_surface_t* plutovg_surface_load_from_image_file(const char* filename)
     return NULL;
 }
 
+/* stb copies the first IDAT chunk through a null pointer when that chunk is empty. */
+static bool plutovg_png_starts_empty(const uint8_t* data, size_t length)
+{
+    if(length < 8 || data[0] != 0x89)
+        return false;
+    size_t at = 8;
+    while(at + 8 <= length) {
+        const uint32_t size = ((uint32_t)data[at] << 24) | ((uint32_t)data[at + 1] << 16) | ((uint32_t)data[at + 2] << 8) | data[at + 3];
+        if(memcmp(data + at + 4, "IDAT", 4) == 0)
+            return size == 0;
+        if(size > length - at - 8)
+            return false;
+        at += (size_t)size + 12;
+    }
+
+    return false;
+}
+
 plutovg_surface_t* plutovg_surface_load_from_image_data(const void* data, int length)
 {
     int width, height, channels;
@@ -81,11 +105,15 @@ plutovg_surface_t* plutovg_surface_load_from_image_data(const void* data, int le
         return NULL;
     if(width <= 0 || height <= 0 || (uint64_t)width * (uint64_t)height > PLUTOVG_MAX_IMAGE_PIXELS)
         return NULL;
+    if(plutovg_png_starts_empty(data, length))
+        return NULL;
     stbi_uc* image = stbi_load_from_memory(data, length, &width, &height, &channels, STBI_rgb_alpha);
     if(image == NULL)
         return NULL;
     return plutovg_surface_load_from_image(image, width, height);
 }
+
+plutovg_surface_t* plutovg_surface_load_from_image_base64_bounded(const char* data, int length, uint64_t* work);
 
 static const uint8_t base64_table[128] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -106,8 +134,42 @@ static const uint8_t base64_table[128] = {
     0x31, 0x32, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
+/* Upper bound on the work of decoding, from the headers and the marker structure alone. */
+static uint64_t plutovg_image_work(const uint8_t* data, size_t length)
+{
+    int width, height, channels;
+    if(length == 0 || !stbi_info_from_memory(data, (int)length, &width, &height, &channels))
+        return length;
+    const uint64_t pixels = (uint64_t)width * (uint64_t)height;
+    if(width <= 0 || height <= 0 || pixels > PLUTOVG_MAX_IMAGE_PIXELS)
+        return length;
+    uint64_t work = length + pixels * 8;
+    if(data[0] == 0xff) {
+        /* Every progressive scan passes over the whole image, however few bytes it has. */
+        uint64_t scans = 0;
+        for(size_t i = 0; i + 1 < length; ++i)
+            scans += data[i] == 0xff && data[i + 1] == 0xda;
+        work += scans * (pixels * 3 + 1000);
+    } else if(data[0] == 0x89) {
+        const uint64_t inflated = (uint64_t)length * 1032;
+        work += inflated < PLUTOVG_MAX_IMAGE_BYTES ? inflated : PLUTOVG_MAX_IMAGE_BYTES;
+    } else if(data[0] == 'G') {
+        work += (uint64_t)length * 1000; /* LZW strings of up to 4096 symbols */
+    }
+    return work;
+}
+
 plutovg_surface_t* plutovg_surface_load_from_image_base64(const char* data, int length)
 {
+    return plutovg_surface_load_from_image_base64_bounded(data, length, NULL);
+}
+
+/* `work` holds the admitted work and receives the counted work. Nothing is decoded beyond it. */
+plutovg_surface_t* plutovg_surface_load_from_image_base64_bounded(const char* data, int length, uint64_t* work)
+{
+    const uint64_t admitted = work ? *work : UINT64_MAX;
+    if(work)
+        *work = 0;
     plutovg_surface_t* surface = NULL;
     uint8_t* output_data = NULL;
     size_t output_length = 0;
@@ -155,6 +217,12 @@ plutovg_surface_t* plutovg_surface_load_from_image_base64(const char* data, int 
         output_data[didx] = (((output_data[sidx + 0] << 2) & 255) | ((output_data[sidx + 1] >> 4) & 003));
     if(++didx < output_length) {
         output_data[didx] = (((output_data[sidx + 1] << 4) & 255) | ((output_data[sidx + 2] >> 2) & 017));
+    }
+
+    if(work) {
+        *work = plutovg_image_work(output_data, output_length);
+        if(*work > admitted)
+            goto cleanup;
     }
 
     surface = plutovg_surface_load_from_image_data(output_data, output_length);

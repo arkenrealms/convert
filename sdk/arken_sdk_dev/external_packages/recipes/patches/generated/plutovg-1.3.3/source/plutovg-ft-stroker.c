@@ -809,12 +809,23 @@ static PVG_FT_Error ft_stroker_inside(PVG_FT_Stroker stroker, PVG_FT_Int side,
       min_length =
         ft_pos_abs( PVG_FT_MulDiv( stroker->radius, sigma.y, sigma.x ) );
 
-      intersect = PVG_FT_BOOL( min_length                         &&
-                           stroker->line_length >= min_length &&
-                           line_length          >= min_length );
+      /* The other end of each line may need as much again. Lines too short for both would turn
+         the inner border inside out and leave a hole in the stroke. */
+      intersect = PVG_FT_BOOL( min_length                             &&
+                           stroker->line_length / 2 >= min_length &&
+                           line_length / 2          >= min_length );
     }
 
     if (!intersect) {
+        /* Go through the corner itself, so that the overlap keeps the winding of the stroke. */
+        if (line_length != 0 && (theta > 0x20000 || theta < -0x20000)) {
+            border->movable = FALSE; /* keep the end of the previous line */
+            delta = stroker->center;
+            error = ft_stroke_border_lineto(border, &delta, FALSE);
+            if (error)
+                return error;
+        }
+
         PVG_FT_Vector_From_Polar(&delta, stroker->radius,
                                 stroker->angle_out + rotate);
         delta.x += stroker->center.x;

@@ -726,6 +726,7 @@ public:
     }
 
     uint64_t usedWork() const { return m_work; }
+    uint64_t remainingWork() const { return m_limits.maximumWork - m_work; }
     uint32_t imagesDecoded = 0;
     uint32_t imagesFailed = 0;
     uint32_t boundsDepth = 0;

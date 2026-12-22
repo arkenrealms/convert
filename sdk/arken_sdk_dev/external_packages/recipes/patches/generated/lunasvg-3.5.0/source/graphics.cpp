@@ -597,7 +597,7 @@ void Canvas::chargePath(const Path& path, const Transform& transform, const Stro
     cells = factor * cells + (strokeData ? (segments + dashes) * outline : 0.0);
     const double perRow = std::min(std::min(clipWidth, std::max(w, 1.0)), cells / std::max(1.0, std::min(h, clipHeight)));
     const double total = 200 + factor * (segments * 40.0 + dashes * 200.0) + cells * (4.0 + perRow * 0.5) + area;
-    m_budget->work(static_cast<uint64_t>(limit(total, 1e18)));
+    m_budget->work(static_cast<uint64_t>(limit(total + area * (m_paintCost - 1), 1e18)));
 }
 
 void Canvas::setColor(const Color& color)
@@ -607,21 +607,25 @@ void Canvas::setColor(const Color& color)
 
 void Canvas::setColor(float r, float g, float b, float a)
 {
+    m_paintCost = 1;
     plutovg_canvas_set_rgba(m_canvas, r, g, b, a);
 }
 
 void Canvas::setLinearGradient(float x1, float y1, float x2, float y2, SpreadMethod spread, const GradientStops& stops, const Transform& transform)
 {
+    m_paintCost = 5;
     plutovg_canvas_set_linear_gradient(m_canvas, x1, y1, x2, y2, static_cast<plutovg_spread_method_t>(spread), stops.data(), stops.size(), &transform.matrix());
 }
 
 void Canvas::setRadialGradient(float cx, float cy, float r, float fx, float fy, SpreadMethod spread, const GradientStops& stops, const Transform& transform)
 {
+    m_paintCost = 5;
     plutovg_canvas_set_radial_gradient(m_canvas, cx, cy, r, fx, fy, 0.f, static_cast<plutovg_spread_method_t>(spread), stops.data(), stops.size(), &transform.matrix());
 }
 
 void Canvas::setTexture(const Canvas& source, TextureType type, float opacity, const Transform& transform)
 {
+    m_paintCost = 16; // bilinear sampling
     plutovg_canvas_set_texture(m_canvas, source.surface(), static_cast<plutovg_texture_type_t>(type), opacity, &transform.matrix());
 }
 
@@ -696,6 +700,9 @@ void Canvas::clipRect(const Rect& rect, FillRule clipRule, const Transform& tran
 void Canvas::drawImage(const Bitmap& image, const Rect& dstRect, const Rect& srcRect, const Transform& transform)
 {
     chargeArea(2);
+    const auto covered = transform.mapRect(dstRect).intersected(extents());
+    if(covered.w > 0.f && covered.h > 0.f)
+        m_budget->work(static_cast<uint64_t>(16.0 * covered.w * covered.h));
     auto xScale = dstRect.w / srcRect.w;
     auto yScale = dstRect.h / srcRect.h;
 
