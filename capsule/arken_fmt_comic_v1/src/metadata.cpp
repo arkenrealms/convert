@@ -51,14 +51,14 @@ bool Unescape(std::string_view text, std::string& out) {
     return true;
 }
 // Whitespace and control characters collapse to single spaces; bounded without splitting a character.
-std::string Tidy(std::string_view text) {
+std::string Tidy(std::string_view text, std::uint64_t& shortened) {
     std::string out;
     std::size_t characters = 0;
     bool gap = false;
     for (const char c : text) {
         const auto u = static_cast<std::uint8_t>(c);
         if (u <= 0x20 || u == 0x7f) { gap = !out.empty(); continue; }
-        if ((u & 0xc0) != 0x80 && ++characters > maximumText) break;
+        if ((u & 0xc0) != 0x80 && ++characters > maximumText) { ++shortened; break; }
         if (gap) out += ' ';
         gap = false;
         out += c;
@@ -139,7 +139,7 @@ bool Parse(std::string_view xml, ComicInfo& info) {
             if (closing) {
                 if (depth == 0) return false;
                 if (depth == 2 && target) {
-                    *target = Tidy(value);
+                    *target = Tidy(value, info.shortenedValues);
                     target = nullptr;
                 }
                 if (--depth == 0) {
@@ -156,6 +156,7 @@ bool Parse(std::string_view xml, ComicInfo& info) {
             if (empty) continue;
             if (++depth == 2) {
                 target = select(name);
+                info.unusedFields += target == nullptr;
                 value.clear();
             }
         }
