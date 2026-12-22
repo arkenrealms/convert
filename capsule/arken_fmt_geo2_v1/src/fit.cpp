@@ -186,6 +186,10 @@ private:
         for (std::size_t i = 0; i < count; ++i, at += 3) {
             const Field field{std::to_integer<std::uint8_t>(data[at]), std::to_integer<std::uint8_t>(data[at + 1]),
                 static_cast<std::uint8_t>(std::to_integer<std::uint8_t>(data[at + 2]) & 31)};
+            if (!field.size) { // holds nothing, but would cost work in every message, even one of a single byte
+                counts_.add("empty_field_definitions_ignored");
+                continue;
+            }
             definition.fields.push_back(field);
             definition.size += field.size;
         }
@@ -334,7 +338,10 @@ private:
         case Kind::time:
             if (const auto t = unsigned32(n)) return Value::Timestamp(time(*t));
             return std::nullopt;
-        case Kind::semicircles: return Value::Real(Degrees(n->whole));
+        case Kind::semicircles:
+            if (const auto angle = signed32(n)) return Value::Real(Degrees(*angle));
+            counts_.add("unreadable_fields_dropped");
+            return std::nullopt;
         case Kind::sport: return named(NameOf(fit::sports, n->whole));
         case Kind::subSport: return named(NameOf(fit::subSports, n->whole));
         case Kind::intensity: return named(NameOf(fit::intensities, n->whole));
