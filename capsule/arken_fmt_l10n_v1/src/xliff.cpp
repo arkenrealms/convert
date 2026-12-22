@@ -13,7 +13,7 @@ class XliffReader {
 public:
     XliffReader(XmlReader& x, Reading& r) : x_(x), r_(r) {}
     void run() {
-        while (x_.next() != Event::start) {} // comments before the root
+        while (x_.child(r_.counts) != Event::start) {} // comments before the root
         if (x_.name() != "xliff") Fail("not_xliff", "The XML root element is not xliff.");
         core_ = std::string(x_.space());
         const auto version = value("version");
@@ -24,16 +24,17 @@ public:
         r_.report.emplace_back("xliff_version", version);
         if (two_) languages(value("srcLang"), value("trgLang"));
         for (;;) {
-            const auto event = x_.next();
+            const auto event = x_.child(r_.counts);
             if (event == Event::end) break;
             if (event != Event::start) continue;
             if (core("file")) file();
             else drop();
         }
-        while (x_.next() != Event::done) {}
+        while (x_.child(r_.counts) != Event::done) {}
         if (!files_) Fail("xliff_malformed", "The XLIFF holds no file element.");
         r_.counts.add("files", files_);
         r_.counts.add("inline_tags_reduced", inline_);
+        r_.counts.add("xml_comments_dropped", x_.innerComments());
         r_.counts.add("processing_instructions_dropped", x_.instructions());
         if (files_ == 1) for (auto& u : r_.units.items)
             if (u.context.starts_with('\1')) u.context.clear();
@@ -55,7 +56,7 @@ private:
         x_.skip();
     }
     static std::string known(std::string_view name) {
-        for (const std::string_view n : {"alt-trans", "seg-source", "bin-unit", "count-group", "prop-group", "header", "note", "skeleton", "notes", "originalData"})
+        for (const std::string_view n : {"alt-trans", "seg-source", "bin-unit", "count-group", "prop-group", "header", "note", "skeleton", "notes", "ignorable", "originalData"})
             if (n == name) return std::string(n) + "_elements";
         return "other_elements";
     }
@@ -76,7 +77,7 @@ private:
         constexpr auto none = static_cast<std::size_t>(-1);
         frames.push_back(none);
         while (!frames.empty()) {
-            const auto event = x_.next();
+            const auto event = x_.child(r_.counts);
             if (event == Event::end) {
                 if (frames.back() != none) plurals(frames.back());
                 frames.pop_back();
@@ -115,6 +116,7 @@ private:
             const auto event = x_.next();
             if (event == Event::end && x_.depth() < level) return out;
             if (event == Event::text) out += x_.text();
+            if (event == Event::comment) r_.counts.add("xml_comments_dropped");
             if (event != Event::start) continue;
             ++inline_;
             const auto name = x_.name();
@@ -155,7 +157,7 @@ private:
         bool source = false, target = false;
         std::string wanted;
         for (;;) {
-            const auto event = x_.next();
+            const auto event = x_.child(r_.counts);
             if (event == Event::end) break;
             if (event != Event::start) continue;
             if (core("source")) {
@@ -177,7 +179,7 @@ private:
     }
     void contexts(Unit& unit) {
         for (;;) {
-            const auto event = x_.next();
+            const auto event = x_.child(r_.counts);
             if (event == Event::end) return;
             if (event != Event::start) continue;
             const auto type = value("context-type");
@@ -204,10 +206,11 @@ private:
         std::string wanted;
         bool mixed = false;
         for (;;) {
-            const auto event = x_.next();
+            const auto event = x_.child(r_.counts);
             if (event == Event::end) break;
             if (event != Event::start) continue;
             if (core("notes")) notes(unit);
+            else if (cases && core("ignorable")) drop(); // text between alternatives belongs to none of them
             else if (core("segment") || core("ignorable")) {
                 const bool segment = core("segment");
                 if (cases && segment) {
@@ -223,7 +226,7 @@ private:
                 bool source = false, target = false;
                 std::string sourceText;
                 for (;;) {
-                    const auto inner = x_.next();
+                    const auto inner = x_.child(r_.counts);
                     if (inner == Event::end) break;
                     if (inner != Event::start) continue;
                     if (core("source") && !source) {
@@ -273,7 +276,7 @@ private:
         state(unit, value("state"));
         bool source = false, target = false;
         for (;;) {
-            const auto event = x_.next();
+            const auto event = x_.child(r_.counts);
             if (event == Event::end) break;
             if (event != Event::start) continue;
             if (core("source") && !source) {
@@ -289,7 +292,7 @@ private:
     }
     void notes(Unit& unit) {
         for (;;) {
-            const auto event = x_.next();
+            const auto event = x_.child(r_.counts);
             if (event == Event::end) return;
             if (event != Event::start) continue;
             if (!core("note")) {

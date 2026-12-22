@@ -101,6 +101,12 @@ void Po() {
     std::string crlf;
     for (const char c : source) crlf += c == '\n' ? "\r\n"s : std::string(1, c);
     Reads(l10n::ReadPo, crlf, expected, "PO with CRLF");
+    std::string cr;
+    for (const char c : source) cr += c == '\n' ? '\r' : c;
+    Reads(l10n::ReadPo, cr, expected, "PO with CR only");
+    registry::Report comments;
+    Has(Writes(l10n::WritePo, Full({{"k", "", "v", "", "a\rb ", "", ""}}), {}, &comments), "#. ab\nmsgid");
+    Check(Count(comments, "comments_adjusted") == "1", "PO comment change not reported");
     Reads(l10n::ReadPo, "\xEF\xBB\xBF" + source, expected, "PO with BOM");
     // Character encodings.
     const auto encoded = [](const std::string& charset, const std::string& text) {
@@ -275,6 +281,10 @@ void Xliff() {
     Refuses(l10n::ReadXliff, "<?xml version=\"1.0\" encoding=\"Shift_JIS\"?>" + wrap(unit), "unsupported_charset", "Shift_JIS");
     WriteRefuses(l10n::WriteXliff, Full({{"a", "\x01", "", "", "", "", ""}}), "unrepresentable_text");
     WriteRefuses(l10n::WriteXliff, Full({{"a", "b", "", "", "", "", ""}}), "invalid_options", {.language = "", .sourceLanguage = ""});
+    const auto lost = Reads(l10n::ReadXliff, "<xliff version=\"2.2\" xmlns=\"urn:oasis:names:tc:xliff:document:2.2\" xmlns:pgs=\"urn:oasis:names:tc:xliff:pgs:1.0\" srcLang=\"en\"><!-- a --><file id=\"f\">stray"
+        "<unit id=\"u\" pgs:switch=\"plural:n\"><ignorable><source>Lead</source></ignorable><segment pgs:case=\"other\"><source>x<!-- b -->y</source></segment></unit></file></xliff>",
+        {{"u", "xy", "", "", "", "other", ""}}, "XLIFF losses");
+    Check(Count(lost, "xml_comments_dropped") == "2" && Count(lost, "stray_text_dropped") == "1" && Count(lost, "dropped_ignorable_elements") == "1", "XLIFF losses not reported");
 }
 void Resx() {
     const std::string source = "<root><xsd:schema id=\"root\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\"><xsd:element name=\"data\"/></xsd:schema><resheader name=\"resmimetype\"><value>text/microsoft-resx</value></resheader>"
@@ -294,6 +304,8 @@ void Resx() {
         && Count(w, "plural_forms_joined_to_key") == "1" && Count(w, "contexts_joined_to_key") == "1", "RESX write report");
     Refuses(l10n::ReadResx, "<root><data><value/></data></root>", "resx_malformed", "nameless data");
     Refuses(l10n::ReadResx, "<root/>", "not_resx", "empty root");
+    const auto lost = Reads(l10n::ReadResx, "<root><!-- a --><data name=\"k\"><!-- b --><value>x<!-- c -->y</value>stray</data></root>", {{"k", "", "xy", "", "", "", ""}}, "RESX comments");
+    Check(Count(lost, "xml_comments_dropped") == "3" && Count(lost, "stray_text_dropped") == "1", "RESX losses not reported");
     Refuses(l10n::ReadResx, "<resources/>", "not_resx", "resources");
     Refuses(l10n::ReadResx, "<root><resheader name=\"resmimetype\"><value>text/other</value></resheader></root>", "unsupported_variant", "resmimetype");
     WriteRefuses(l10n::WriteResx, Full({{"a", "", "1", "", "", "", ""}, {"a", "", "2", "", "", "", ""}}), "duplicate_key");
@@ -350,6 +362,14 @@ void Android() {
     Refuses(l10n::ReadAndroid, "<resources><string name=\"a\">\\u12</string></resources>", "invalid_escape", "short escape");
     Refuses(l10n::ReadAndroid, "<manifest/>", "not_android_resources", "manifest");
     WriteRefuses(l10n::WriteAndroid, Full({{"a", "", "1", "", "", "", ""}, {"a", "", "2", "", "", "", ""}}), "duplicate_key");
+    // A rewritten key must not take the name of a later valid key; a name cannot start with '-'.
+    const auto names = Writes(l10n::WriteAndroid, Full({{"a b", "", "1", "", "", "", ""}, {"a_b", "", "2", "", "", "", ""}, {"-c", "", "3", "", "", "", ""}, {"p", "", "4", "", "", "one", ""},
+        {"p", "", "5", "", "", "other", "fuzzy"}}), {}, &w);
+    Has(names, "<string name=\"a_b_2\">1</string>\n    <string name=\"a_b\">2</string>\n    <string name=\"_-c\">3</string>");
+    Check(Count(w, "names_rewritten") == "2" && Count(w, "flags_dropped") == "1", "Android names report");
+    const auto lost = Reads(l10n::ReadAndroid, "<!-- l --><resources><string name=\"a\">x<!-- in -->y</string><plurals name=\"p\">stray<item quantity=\"other\">z</item></plurals></resources>",
+        {{"a", "", "xy", "", "", "", ""}, {"p", "", "z", "", "", "other", ""}}, "Android comments");
+    Check(Count(lost, "xml_comments_dropped") == "2" && Count(lost, "stray_text_dropped") == "1", "Android losses not reported");
     WriteRefuses(l10n::WriteAndroid, Full({{"a[1]", "", "1", "", "", "", "array"}}), "array_invalid");
     WriteRefuses(l10n::WriteAndroid, Full({{"a", "", "1", "", "", "x", ""}}), "plural_invalid");
 }
@@ -366,7 +386,11 @@ void Arb() {
     for (const std::string text : {"{\"a\":\"b\",}", "{\"a\" \"b\"}", "{\"a\":\"b\"", "{\"a\":\"b\"} x", "{\"a\":01}", "{\"a\":\"\\uD800\"}", "{\"a\":tru}", "{\"a\":\"\n\"}", "{\"a\":[1,}}", "{\"a\":{\"b\"}}", "{,}"})
         Refuses(l10n::ReadArb, text, "json_malformed", text);
     Refuses(l10n::ReadArb, "[]", "not_arb", "array");
-    Refuses(l10n::ReadArb, "{\"a\":\"1\",\"a\":\"2\"}", "duplicate_key", "repeated key");
+    // flutter/gallery's intl_en.arb repeats a key: the last one wins, as in every JSON reader.
+    const auto repeated = Reads(l10n::ReadArb, "{\"a\":\"1\",\"@a\":{\"description\":\"x\",\"context\":\"y\"},\"b\":\"3\",\"a\":\"2\",\"@a\":{\"description\":\"z\"}}",
+        {{"a", "", "2", "", "z", "", ""}, {"b", "", "3", "", "", "", ""}}, "ARB repeated key");
+    Check(Count(repeated, "duplicate_keys_replaced") == "2", "ARB repeated key not reported");
+    Refuses(l10n::ReadArb, "{\"a\":\"1\",\"a\":2}", "duplicate_key", "text replaced by a number");
     Check(bool(l10n::ReadArb(Raw("{\"a\":" + std::string(64, '[') + std::string(64, ']') + "}"))), "depth 64 rejected");
     Refuses(l10n::ReadArb, "{\"a\":" + std::string(65, '[') + std::string(65, ']') + "}", "json_limit", "depth 65");
     WriteRefuses(l10n::WriteArb, Full({{"@a", "", "1", "", "", "", ""}}), "invalid_key");
@@ -395,6 +419,9 @@ void Columns() {
     }
     const auto message = l10n::WriteXliff(Make({{"key"}, {"a"}}));
     Check(message.failure->message.find("'source'") != std::string::npos, "the missing column is not named");
+    registry::Report ragged;
+    (void)Writes(l10n::WriteArb, Make({{"key", "target"}, {"a", "b", "c", ""}}), {}, &ragged);
+    Check(Count(ragged, "cells_without_column_ignored") == "1", "cells beyond the header not reported");
 }
 void Registry() {
     registry::Registry formats;

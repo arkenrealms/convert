@@ -294,7 +294,7 @@ struct Message {
     std::vector<const Unit*> forms; // one for a plain message
     bool isPlural = false;
 };
-void WriteComments(Out& out, const Message& m) {
+void WriteComments(Out& out, const Message& m, Counts& counts) {
     std::string previous;
     const auto lines = [&](auto&& each) {
         for (std::size_t at = 0; at <= m.comment.size() && !m.comment.empty();) {
@@ -303,6 +303,7 @@ void WriteComments(Out& out, const Message& m) {
             for (const char c : std::string_view(m.comment).substr(at, end - at))
                 if (c != '\r') line += c;
             while (!line.empty() && (line.back() == ' ' || line.back() == '\t')) line.pop_back();
+            if (line.size() != end - at) counts.add("comments_adjusted"); // carriage returns, trailing blanks
             each(line);
             at = end + 1;
         }
@@ -359,6 +360,13 @@ Decoded ReadPo(Bytes source, const Limits& limits) noexcept {
             reading.counts.add("byte_order_mark_dropped");
         }
         if (text.find('\0') != std::string_view::npos) Fail("po_malformed", "The gettext file holds a NUL byte.");
+        // Classic Mac line ends: without this, the first comment would swallow the rest of the file.
+        std::string lines;
+        if (text.find('\n') == std::string_view::npos && text.find('\r') != std::string_view::npos) {
+            lines = std::string(text);
+            std::replace(lines.begin(), lines.end(), '\r', '\n');
+            text = lines;
+        }
         PoParser(text, reading, limits).run();
     });
 }
@@ -452,7 +460,7 @@ Encoded WritePo(const Table& table, const WriteOptions& options, const Limits& l
         Out out(limits);
         std::string headerText;
         if (header) {
-            WriteComments(out, messages[headerAt]);
+            WriteComments(out, messages[headerAt], w.counts);
             headerText = Utf8Header(header->target, language, w.counts);
         } else {
             headerText = "MIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n";
@@ -473,7 +481,7 @@ Encoded WritePo(const Table& table, const WriteOptions& options, const Limits& l
                 w.counts.add("marked_fuzzy");
             }
             out << "\n";
-            WriteComments(out, m);
+            WriteComments(out, m, w.counts);
             if (!m.context.empty()) PoString(out, "msgctxt", m.context);
             PoString(out, "msgid", m.id);
             if (!m.isPlural) {

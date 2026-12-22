@@ -92,6 +92,8 @@ Writing FromTable(const Table& table, std::initializer_list<std::string_view> re
         const auto& row = table.rows[r];
         Unit unit;
         bool any = false;
+        for (std::size_t c = absent; c < row.size(); ++c)
+            if (!row[c].value.empty()) writing.counts.add("cells_without_column_ignored");
         for (std::size_t i = 0; i < columnNames.size(); ++i) {
             if (at[i] == absent || at[i] >= row.size()) continue;
             const auto& value = row[at[i]].value;

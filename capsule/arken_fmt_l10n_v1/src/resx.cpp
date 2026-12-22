@@ -9,15 +9,14 @@ Decoded ReadResx(Bytes source, const Limits& limits) noexcept {
     return GuardRead(source, limits, [&](Reading& r) {
         const auto text = XmlText(source);
         XmlReader x(text);
-        while (x.next() != Event::start) {}
+        while (x.child(r.counts) != Event::start) {}
         if (x.name() != "root" || !x.space().empty()) Fail("not_resx", "The XML root element is not that of a .NET resource file.");
         std::set<std::string> seen;
         std::uint64_t inner = 0;
         bool known = false;
         for (;;) {
-            const auto event = x.next();
+            const auto event = x.child(r.counts);
             if (event == Event::end) break;
-            if (event == Event::comment) r.counts.add("xml_comments_dropped");
             if (event != Event::start) continue;
             if (x.name() == "resheader") {
                 const auto* name = x.attribute("name");
@@ -48,7 +47,7 @@ Decoded ReadResx(Bytes source, const Limits& limits) noexcept {
             unit.key = *name;
             bool value = false;
             for (;;) {
-                const auto child = x.next();
+                const auto child = x.child(r.counts);
                 if (child == Event::end) break;
                 if (child != Event::start) continue;
                 if (x.name() == "value" && !value) {
@@ -65,9 +64,10 @@ Decoded ReadResx(Bytes source, const Limits& limits) noexcept {
             if (!seen.insert(unit.key).second) r.counts.add("duplicate_keys");
             r.units.add(std::move(unit));
         }
-        while (x.next() != Event::done) {}
+        while (x.child(r.counts) != Event::done) {}
         if (!known) Fail("not_resx", "The XML holds no .NET resource header or entry.");
         r.counts.add("inline_tags_reduced", inner);
+        r.counts.add("xml_comments_dropped", x.innerComments());
     });
 }
 Encoded WriteResx(const Table& table, const WriteOptions&, const Limits& limits) noexcept {
