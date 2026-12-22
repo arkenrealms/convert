@@ -216,7 +216,9 @@ std::string Container::Read(const std::string& key, std::uint64_t maximum, std::
     }
     // Everything is bounded from the directory before a single byte is expanded. Deflate
     // cannot exceed 1032:1, so a larger declared size is a lie and is never allocated.
-    std::uint64_t total = 0;
+    // Every piece also costs a little, so rereading a part made of empty pieces is bounded too.
+    std::uint64_t total = (order.size() - 1) * 64;
+    if (total > maximum) Fail(Error::part_limit);
     for (const auto index : order) {
         const auto& e = entries_[index];
         if (e.expanded > maximum - total) Fail(Error::part_limit);
