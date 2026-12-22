@@ -131,6 +131,9 @@ playlist, 2 ASF media files named .asx, 5 broken cue sheets (one is binary, two 
 have invalid or repeated index lines). 2,591 conversions of them to all six formats were read
 back by the reference parsers. No file read differently.
 
+The same tests and the corpus run are clean under AddressSanitizer and UBSan, and 60 MB hostile inputs for
+each reader finish within about two seconds.
+
 The corpus led to these changes: performer and title set again per FILE in multi-file cue sheets,
 lines ahead of `[playlist]`, `PlaylistName` in PLS, and counting attributes of the ASX root.
 

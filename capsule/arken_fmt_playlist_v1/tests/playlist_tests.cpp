@@ -1,5 +1,6 @@
 #include "arken_fmt_playlist_v1/playlist.hpp"
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
