@@ -227,7 +227,7 @@ private:
         if (options_.biblatex || !simple(date)) put("date", FormatIsoDate(date));
         if (options_.biblatex) return;
         static constexpr std::string_view months[] = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
-        put("year", std::to_string(date.parts[0].year));
+        put("year", FormatIsoDate(Date{{DatePart{date.parts[0].year, 0, 0, true}}, false, {}}));
         const int month = date.parts[0].month;
         if (month >= 1 && month <= 12) put("month", std::string(months[month - 1]), false);
         if (simple(date) && date.parts[0].day) put("day", std::to_string(date.parts[0].day));

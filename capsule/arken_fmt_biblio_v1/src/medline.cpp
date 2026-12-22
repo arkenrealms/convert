@@ -194,7 +194,7 @@ Value ReadRecords(Context& context, std::string_view source) {
         }
         std::string_view value;
         if (TagLine(line, tag, value)) {
-            if (tag == "PMID" || (blank && open)) close();
+            if ((tag == "PMID" && record.tags.contains("PMID")) || (blank && open)) close(); // "OWN" may stand before PMID
             if (!open && items.array.empty() && tag != "PMID" && tag != "PMC" && tag != "TI" && tag != "BTI" && tag != "OWN")
                 Fail("not_medline", "The file does not start with a MEDLINE record (PMID- line).");
             if (!open) before = context.items;
