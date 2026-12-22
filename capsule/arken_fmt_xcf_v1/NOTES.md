@@ -32,12 +32,12 @@ sources and against GIMP itself; the implementation is original and copies none 
 - Fully transparent output pixels are written as zero.
 
 Everything not drawn (hidden layers, disabled masks, channels) is still decoded, so damage there is a
-failure and a truncated file is never accepted. Tile data stored for layer groups is GIMP's own cache;
+failure and a truncated file is never accepted. Filter masks are decoded and stored paths measured too. Tile data stored for layer groups is GIMP's own cache;
 its offset is checked and it is not read.
 
 ## Options
 
-- `ignore_blend_modes` (default false): composite an unsupported mode as Normal, reported per mode.
+- `ignore_blend_modes` (default false): composite an unsupported or unknown mode as Normal, reported per mode.
 - `ignore_effects` (default false): composite a layer without its visible GIMP 3 filters, counted.
 
 ## Rejections
@@ -45,7 +45,7 @@ its offset is checked and it is not read.
 `unsupported_blend_mode` (visible and not lowest: Dissolve, Behind, Color erase, Erase, Merge, Split,
 LCh hue/chroma/color/lightness; Dissolve also when lowest), `unsupported_layer_effect`,
 `unsupported_color_space` (CIE Lab), `unsupported_floating_selection`, `unsupported_link_layer`
-(no stored pixels), `unsupported_precision`, `unsupported_compression` (fractal), `unsupported_version`
+(visible, no stored pixels), `unsupported_precision`, `unsupported_compression` (fractal), `unsupported_version`
 (above 27), `invalid_dimensions`, `invalid_layout`, `invalid_colormap`, `invalid_layer_tree`,
 `invalid_tile`, `truncated`, `wrong_magic`, and one code per limit.
 
@@ -57,7 +57,8 @@ Layers, groups, hidden layers dropped, masks applied/disabled, "show mask" views
 ## Limits (defaults)
 
 Source 256 MiB, canvas 64 Mi pixels and 32768 a side, 10000 layers (and channels, paths, filters),
-group depth 32, 4 Mi tiles, 1 Mi properties, 2 GiB expanded tile bytes plus whole-buffer passes,
+group depth 32, 4 Mi tiles, 1 Mi properties, 2 GiB expanded tile bytes (a blended pixel counts
+as at least four, so narrow pixels cannot buy extra work) plus whole-buffer passes,
 1.5 GiB live compositing buffers (16 bytes a pixel). Checked before the allocation or the work. The
 registry's source, model and item budgets tighten them. Recursion is only by group depth.
 
