@@ -422,6 +422,22 @@ private:
         return biff8() ? chain.unicode(lengthBytes) : chain.bytes(lengthBytes, codePage_);
     }
 
+    // The code only decides whether a number is a date, so a damaged one is read as far as it goes and
+    // characters outside ASCII, which never matter, become a placeholder.
+    [[nodiscard]] std::string formatCode(const Record& record) const {
+        const std::size_t start = biff8() ? 5 : 3;
+        record.need(start);
+        const std::size_t width = biff8() && (U8(record.data, 4) & 1) ? 2 : 1;
+        const auto declared = biff8() ? U16(record.data, 2) : U8(record.data, 2);
+        const auto length = std::min<std::size_t>(declared, (record.data.size() - start) / width);
+        std::string code;
+        for (std::size_t i = 0; i < length; ++i) {
+            const auto unit = width == 2 ? U16(record.data, start + i * 2) : U8(record.data, start + i);
+            code.push_back(unit < 0x80 ? static_cast<char>(unit) : '\x7f');
+        }
+        return code;
+    }
+
     void globals() {
         if (stream_.size() < 4) Truncated();
         RejectOldVersion(U16(stream_, 0));
@@ -434,7 +450,7 @@ private:
         else if (version == 0x0500) out_.details.biffVersion = 5;
         else Fail("unsupported_version", "The workbook declares a BIFF version other than 5 and 8.");
         if (U16(first.data, 2) != 0x0005) Fail("not_a_workbook", "The file holds a single sheet stream without workbook globals.");
-        // Sheet names and formats need the code page, which may follow them.
+        // Sheet names need the code page, which may follow them; formats need nothing but are kept apart.
         std::vector<Record> sheets, formats;
         std::vector<std::uint32_t> formatOfXf;
         for (;;) {
@@ -483,8 +499,7 @@ private:
         }
         std::unordered_map<std::uint32_t, DateClass> custom;
         for (const auto& record : formats) {
-            Chain chain(record.data.subspan(2));
-            custom[U16(record.data, 0)] = ClassifyFormat(text(chain, biff8() ? 2 : 1).value);
+            custom[U16(record.data, 0)] = ClassifyFormat(formatCode(record));
         }
         for (const auto format : formatOfXf) {
             const auto found = custom.find(format);
@@ -547,7 +562,7 @@ private:
         };
         // A formula whose text result is expected in the STRING record that follows.
         std::optional<Position> awaiting;
-        const auto position3 = [](const Record& record) { // row, column, format
+        const auto cellAt = [](const Record& record) { // row, column, format
             record.need(6);
             const Position at{U16(record.data, 0), U16(record.data, 2)};
             if (at.column > 255) CorruptCell();
@@ -625,7 +640,7 @@ private:
                 case id::filePass:
                     Fail("encrypted", "The worksheet is encrypted with a password.");
                 case id::labelSst: {
-                    const auto at = position3(record);
+                    const auto at = cellAt(record);
                     record.need(10);
                     const auto index = U32(data, 6);
                     if (index >= strings_.size()) CorruptStrings();
@@ -636,7 +651,7 @@ private:
                 }
                 case id::label:
                 case id::rString: {
-                    const auto at = position3(record);
+                    const auto at = cellAt(record);
                     Chain chain(record, records);
                     chain.skip(6);
                     auto value = text(chain, 2);
@@ -645,13 +660,13 @@ private:
                     break;
                 }
                 case id::number: {
-                    const auto at = position3(record);
+                    const auto at = cellAt(record);
                     record.need(14);
                     putNumber(at, U16(data, 4), F64(data, 6));
                     break;
                 }
                 case id::rk: {
-                    const auto at = position3(record);
+                    const auto at = cellAt(record);
                     record.need(10);
                     putNumber(at, U16(data, 4), RkValue(U32(data, 6)));
                     break;
@@ -667,7 +682,7 @@ private:
                     break;
                 }
                 case id::boolErr: {
-                    const auto at = position3(record);
+                    const auto at = cellAt(record);
                     record.need(8);
                     putCode(at, U8(data, 6), U8(data, 7) != 0);
                     break;
@@ -675,7 +690,7 @@ private:
                 case id::formula:
                 case id::formula3:
                 case id::formula4: {
-                    const auto at = position3(record);
+                    const auto at = cellAt(record);
                     record.need(14);
                     ++report.formulas;
                     if (U16(data, 12) != 0xffff) {
