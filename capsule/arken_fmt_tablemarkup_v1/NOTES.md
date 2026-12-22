@@ -41,6 +41,7 @@ document readers and writers of html replace them as soon as they are registered
   `break-spaces` keep it.
 - Hidden content (`hidden`, inline `display:none`) is dropped and counted. Style sheets are not
   read, so content hidden by a class is kept.
+  A hidden element whose end tag is omitted ends where HTML ends it (next item, block, or parent).
 - Dropped and counted: captions, link targets, form controls (`select`, `input`, `textarea`),
   scripts and styles, embedded content (`svg`, `audio`, `video`, `object`, `canvas`, `iframe`,
   `embed`, MathML annotations), text between cells.
@@ -105,6 +106,8 @@ cells x sizeof(TableCell) plus text and is checked before every copy of a spanne
 - HTML oracle **pandas 3.0 / lxml** (`read_html` parser): 415 of 442 tables equal. The differences
   were reviewed: pandas adds the rows of nested tables to the outer one, keeps script and `select`
   text, and libxml2 repairs broken nesting differently; html5lib agrees with this reader there.
+- Independent review: 3,000 generated pages with hidden elements and omitted end tags equal to html5lib with
+  the hidden elements removed; 68 HTML and 275 Markdown tables of other public repositories equal.
 - Markdown oracle **cmark-gfm** (cmarkgfm): 2,205 Markdown files, 632 of 632 pipe tables equal and
   the table count equal in every file; 11 files used the HTML fallback. 10,000 random
   files: 11,123 of 11,142 tables equal. The rest: cmark-gfm quirks around `~`, its bare-URL
