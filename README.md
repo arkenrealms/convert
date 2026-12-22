@@ -78,12 +78,26 @@ Discover with `tools/list`, then call a tool with relative paths. For example:
 - `convert_file` converts between any two formats for which
   [docs/FORMATS.md](docs/FORMATS.md) lists a conversion.
   `input_format` and `output_format` are format ids; when omitted they come from the file
-  names, and a source without a known extension is identified by its content (rejected
-  when nothing or more than one format matches). `options` is text holding a JSON object
+  names. Without `input_format` the content is checked too: when the format the name
+  suggests has a content signature that is missing and the content matches exactly one other
+  format, the content decides (a PNG named `photo.jpg` is read as PNG). A name whose format
+  has no signature (`csv`, `txt`, `json` and the like) is never overruled. A source without a known extension is identified by its
+  content alone (rejected when nothing or more than one format matches). An explicit
+  `input_format` is always obeyed. When a conversion fails and the content looks like
+  another format, the message says which. `options` is text holding a JSON object
   of strings, numbers or booleans; an option the conversion does not declare is rejected.
   The result adds `input_format`, `output_format`, `route`, `lossy` and `report` (text
   holding a JSON object of counts, selections and drops) to the usual path, media type,
   size, SHA-256 and `durable`. Rejections end with a stable code in parentheses.
+- `report` always holds `input_format_source` (`argument`, `name` or `content`). It holds
+  `name_format` when the content overruled the source name, and `output_extension_format`
+  when the output name has the extension of another format than the output format; the
+  conversion still runs. The type of every other value follows from its name: whole numbers
+  and `true`/`false` are JSON numbers and booleans under the count and flag names of the
+  built-in formats (`rows`, `columns`, `width`, `height`, `frames`, `channels`,
+  `sample_rate`, `bits_per_sample`, `lossy_output` and the like; the list is `scalarNames` in
+  `format_catalogue.cpp`) and under names ending in `_dropped` or `_count`. Anything else is
+  a JSON string, so a sheet named `42` stays text. A repeated name becomes an array.
 - `list_formats` (optional `family`) returns the registry as JSON text: every format, what it
   converts to, and the options and profile of every step. It reads no files.
 - `identify_file` returns the formats a file's content and name match, its size and SHA-256.

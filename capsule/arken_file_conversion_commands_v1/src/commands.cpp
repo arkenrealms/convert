@@ -161,9 +161,11 @@ constexpr const char* markupDescription=
 // so these descriptions never enumerate formats.
 constexpr const char* convertFileDescription=
  "Convert a file between any two registered formats; list_formats says which pairs exist and which options each accepts. "
- "input_format and output_format are format ids; when omitted they come from the file names, and a source name without a known extension is identified by its content (rejected when no format or several match). "
+ "input_format and output_format are format ids; when omitted they come from the file names. Without input_format the content is checked too: when the format the name suggests has a content signature that is missing and the content matches exactly one other format, the content decides; a name whose format has no signature (such as csv or txt) is kept; a source name without a known extension is identified by its content alone (rejected when no format or several match). An explicit input_format is always obeyed. "
  "options is text holding one JSON object whose values are strings, numbers or booleans, for example {\"jpeg_quality\":80}; an option that no step of the conversion declares is rejected. "
  "The result names the route, whether writing was lossy (the output format cannot reproduce everything that was read) and report, text holding a JSON object of what was read, selected, dropped or approximated; reading may already select or round, for example one frame of several (source_frames). "
+ "report always holds input_format_source (argument, name or content), name_format when the content overruled the source name, and output_extension_format when the output name has the extension of another format than output_format. "
+ "Other report values are JSON strings, except whole numbers and true/false under the built-in formats' count and flag names (such as rows, width, sample_rate, lossy_output) and names ending in _dropped or _count. "
  "Limits depend on the source format's family (maximum_source_bytes in list_formats). Uses relative source_path and a new output_path. Existing files are never overwritten.";
 constexpr const char* listFormatsDescription=
  "List every format convert_file supports as JSON text: id, name, family, extensions, media type, whether it can be read and written, the formats each converts to, and the options and profile notes of every reader, writer, direct conversion and processing step. "
@@ -391,6 +393,18 @@ struct Session::Impl {
   return error(id,code,"Input must be a nonempty regular file inside the selected folder, no larger than "+std::to_string(maximum/(1024*1024))+" MiB.");
  }
  static std::string_view fileName(std::string_view path){return path.substr(path.find_last_of('/')+1);}
+ static std::string joined(const std::vector<std::string>& names) {
+  std::string result;for(const auto& name:names)result+=(result.empty()?"":", ")+name;return result;
+ }
+ static bool claims(const R::FormatInfo& format,std::string_view name) {
+  R::Registry one;one.addFormat(format);return one.formatForFileName(name)!=nullptr;
+ }
+ // What the content says after a failure to read it as `used`; empty when it does not disagree.
+ static std::string contentHint(const R::FormatInfo& used,const std::vector<std::string>& matches) {
+  if(std::ranges::find(matches,used.id)!=matches.end())return {};
+  if(!matches.empty())return " The content looks like "+joined(matches)+", not "+used.id+".";
+  return used.sniff?" The content has no "+used.id+" signature and matches no other registered format.":"";
+ }
  Json convertFile(const Json& id,const Json& arguments,bool& published) {
   const auto v=J::read<S::convert_file_request>(arguments);paths(v);
   const auto& registry=formatAssembly().registry;const auto& sourcePath=v.source_path.value;const auto& outputPath=v.output_path.value;
@@ -398,33 +412,45 @@ struct Session::Impl {
   if(v.options){auto parsed=readOptions(v.options->value);
    if(!parsed)return rejected(id,{"invalid_options","options must be text holding one JSON object whose values are strings, numbers or booleans."});
    options=std::move(*parsed);}
-  const auto* input=v.input_format?registry.format(v.input_format->value):registry.formatForFileName(fileName(sourcePath));
+  const auto* named=v.input_format?nullptr:registry.formatForFileName(fileName(sourcePath));
+  const auto* input=v.input_format?registry.format(v.input_format->value):named;
   if(v.input_format&&!input)return rejected(id,{"unknown_input_format","The input format is not registered; list_formats names the available ids."});
   const auto* output=v.output_format?registry.format(v.output_format->value):registry.formatForFileName(fileName(outputPath));
   if(!output)return rejected(id,{"unknown_output_format",v.output_format?"The output format is not registered; list_formats names the available ids."
    :"The output file name does not end with a registered extension; set output_format."});
-  const auto unavailable=[&]{return rejected(id,{"conversion_unavailable","No conversion is registered from "+input->id+" to "+output->id+"."});};
-  if(input&&!registry.canConvert(input->id,output->id))return unavailable();
-  const auto maximum=input?R::FamilyLimits(input->family).maximumSourceBytes:R::MaximumFamilySourceBytes();
+  const auto unavailable=[&](const std::string& why={}){return rejected(id,{"conversion_unavailable","No conversion is registered from "+input->id+" to "+output->id+"."+why});};
+  if(v.input_format&&!registry.canConvert(input->id,output->id))return unavailable();
+  // Only an explicit format fixes the family before the content is known.
+  const auto maximum=v.input_format?R::FamilyLimits(input->family).maximumSourceBytes:R::MaximumFamilySourceBytes();
   const auto source=files->read(sourcePath,maximum);
-  if(!source)return unreadable(id,source.error,maximum);
-  if(!input) {
-   const auto matches=R::SniffFormats(registry,source.bytes);
-   if(matches.empty())return rejected(id,{"unknown_input_format","Neither the file name nor the content identifies the source format; set input_format."});
-   if(matches.size()>1){std::string names;for(const auto& match:matches)names+=(names.empty()?"":", ")+match;
-    return rejected(id,{"ambiguous_input_format","The content matches several formats ("+names+"); set input_format."});}
-   input=registry.format(matches.front());
-   if(!registry.canConvert(input->id,output->id))return unavailable();
+  if(!source)return unreadable(id,source.error,input?R::FamilyLimits(input->family).maximumSourceBytes:maximum);
+  const auto matches=R::SniffFormats(registry,source.bytes);
+  const char* inputSource=v.input_format?"argument":"name";
+  if(!v.input_format) {
+   // One content signature beats a name whose own signature is missing; none or several leave the name in charge,
+   // and so does a format without a signature (csv, txt), which the content cannot contradict.
+   if(matches.size()==1&&(!named||(named->sniff&&matches.front()!=named->id))){input=registry.format(matches.front());inputSource="content";}
+   if(!input)return matches.empty()
+    ?rejected(id,{"unknown_input_format","Neither the file name nor the content identifies the source format; set input_format."})
+    :rejected(id,{"ambiguous_input_format","The content matches several formats ("+joined(matches)+"); set input_format."});
+   if(!registry.canConvert(input->id,output->id))
+    return unavailable(named&&input!=named?" The content is "+input->id+" although the file name suggests "+named->id+".":contentHint(*input,matches));
    const auto admitted=R::FamilyLimits(input->family).maximumSourceBytes;
    if(source.bytes.size()>admitted)return unreadable(id,"RangeError",admitted);
   }
   const auto converted=registry.convert(input->id,output->id,source.bytes,options,R::FamilyLimits(input->family));
-  if(!converted)return rejected(id,*converted.failure);
+  if(!converted){auto failure=*converted.failure;failure.message+=contentHint(*input,matches);return rejected(id,failure);}
   S::convert_file_result result;result.media_type.value=converted.mediaType;
   result.input_format.value=input->id;result.output_format.value=output->id;
   result.route.value=converted.route;result.lossy.value=lossy(converted);
   // Serialized before anything is written; bounded and valid UTF-8 whatever the source holds.
-  result.report.value=reportJson(converted.report).dump();
+  auto report=reportJson(converted.report);
+  report["input_format_source"]=inputSource;
+  if(named&&input!=named)report["name_format"]=named->id;
+  // Formats may share an extension (.ogg), so the name is right when the output format claims it at all.
+  if(const auto* suggested=registry.formatForFileName(fileName(outputPath));suggested&&suggested!=output&&!claims(*output,fileName(outputPath)))
+   report["output_extension_format"]=suggested->id;
+  result.report.value=report.dump();
   return publish(id,outputPath,converted.bytes,std::move(result),published);
  }
  Json listFormats(const Json& id,const Json& arguments) {
