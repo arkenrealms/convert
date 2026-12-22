@@ -1,0 +1,502 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "brotli-1.1.0-v1",
+  "packageId": "brotli",
+  "upstreamVersion": "1.1.0",
+  "dependencyClass": "tracked-source",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "tracked-source",
+    "root": "sdk",
+    "path": "third_party/brotli",
+    "commit": "ed738e842d2fbdf2d6459e39267a633c4a9b2f5d",
+    "treeSha256": "657f09204e45d1e3390766ead7d16e49c37204c4ebe88d162ff259da5c92732e",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+      },
+      {
+        "path": "c/common/constants.c",
+        "sha256": "d3bc1f0582e0f9f4f506518b3d1696510669cd6695b036eb72f4c53d6fb3f7fd"
+      },
+      {
+        "path": "c/common/constants.h",
+        "sha256": "8824ced468c3771d6daa91cbe935f39bc0e66cda34be30d97e9e4da9b50ed4b5"
+      },
+      {
+        "path": "c/common/context.c",
+        "sha256": "ecad01b8542ea42f0f58408cd73ceb2aa24feb814ba2f8c2ace6bb173a8179be"
+      },
+      {
+        "path": "c/common/context.h",
+        "sha256": "c7dc4baae59379679c57c9eb7019ac82199c9b42cd73ffba509b29529f5c753c"
+      },
+      {
+        "path": "c/common/dictionary.c",
+        "sha256": "03e47c2060c511144045e1cedc0174a8ae076941aaa8060ac3a65bcb33ab392b"
+      },
+      {
+        "path": "c/common/dictionary.h",
+        "sha256": "5d1679aea2303fba4ae7afc47f0ab1c5e8b0bb3bba1692ed005da4a6d4c28e49"
+      },
+      {
+        "path": "c/common/platform.c",
+        "sha256": "57ee8b0717d6c327abb4c552ecc8e528496f12476fc1e38103e9a5ff79c00732"
+      },
+      {
+        "path": "c/common/platform.h",
+        "sha256": "fa154f2834130bff7b1b7ea2e88b0a5f2a386a22f9d640b20f01070b3e3245fa"
+      },
+      {
+        "path": "c/common/shared_dictionary.c",
+        "sha256": "eff11f618b7cd5fbd4136c96ee53c8bdb0fe2cbc560cba1bd20bd1a1e9c76b3c"
+      },
+      {
+        "path": "c/common/shared_dictionary_internal.h",
+        "sha256": "7f0217075d7ca6e493cc8da885b61449d909a079a617b7bee9d58c719d102899"
+      },
+      {
+        "path": "c/common/transform.c",
+        "sha256": "9f91d725dd2e6cbfd886ece385bed079edd2288a610031384f985dba38839486"
+      },
+      {
+        "path": "c/common/transform.h",
+        "sha256": "3a28f38539e661f22b8f7cd6478b76f1916903caa5b6ae708577c62ef3559122"
+      },
+      {
+        "path": "c/common/version.h",
+        "sha256": "de35074cbc95a26d4cb4588ab4cf5aeae67d5ca5145239ca92065153faeb0efd"
+      },
+      {
+        "path": "c/dec/bit_reader.c",
+        "sha256": "e4c2ec241df651ad5ac61ee29512c70c31d88f11eb03cda2380c398009a5e335"
+      },
+      {
+        "path": "c/dec/bit_reader.h",
+        "sha256": "18a8ecd4d00e7f9d5ae923c22492582d82922ec63adc76df24bb7789c53a15e0"
+      },
+      {
+        "path": "c/dec/decode.c",
+        "sha256": "4fd20d5f0c6d8afb007ddb90ce4b7015762ff881658798aad83a46766e589268"
+      },
+      {
+        "path": "c/dec/huffman.c",
+        "sha256": "a08c0ed49b694ce33c63b9d8474600f276d06c7d71edce107506a3fcd06c64c0"
+      },
+      {
+        "path": "c/dec/huffman.h",
+        "sha256": "38b0c886a45a1832eb84bcca4f76821ec3c02dcfe0699404e3a0d5b8b5958aba"
+      },
+      {
+        "path": "c/dec/prefix.h",
+        "sha256": "ade71fcf2f1e1f8b25ffad1144626dd8e52bf70be775e1b5bd252d1ca563d366"
+      },
+      {
+        "path": "c/dec/state.c",
+        "sha256": "fe28a87dc5c78ea9963de470ffae271f94f690fb0ced7eaa185486bf989493f1"
+      },
+      {
+        "path": "c/dec/state.h",
+        "sha256": "b05b0b8d891698f81fa170702ac2106d7c2351eb238de4c17348c3ca51621eb5"
+      },
+      {
+        "path": "c/enc/backward_references.c",
+        "sha256": "cb8ad86d36bc7a9eb68e91c9d50ec7ecd3e66c54e7dfb79877657ba0d9a52cb4"
+      },
+      {
+        "path": "c/enc/backward_references.h",
+        "sha256": "5bffd4f0b8bb5c4a1495cab9a8996704643b8880efb746acd84410abcd524331"
+      },
+      {
+        "path": "c/enc/backward_references_hq.c",
+        "sha256": "aa187661c10ed7737674b2aad76d54934409bf7b62ee9ce954b96fac76ae04db"
+      },
+      {
+        "path": "c/enc/backward_references_hq.h",
+        "sha256": "3ae3041ef62a09e55a19a8fe3c0970d25f4714737c82e790546b64d892ca3512"
+      },
+      {
+        "path": "c/enc/backward_references_inc.h",
+        "sha256": "c53d844433d3cd60e4114f9c08c42628c88b3916af39837bf05c59bc85cd433c"
+      },
+      {
+        "path": "c/enc/bit_cost.c",
+        "sha256": "e0cc40fe575cfd26ae83c275742924c6b6099da78b436ff61dc4f2ecce239ee9"
+      },
+      {
+        "path": "c/enc/bit_cost.h",
+        "sha256": "e6e329cd5e7dc7fc8534fdb9624565aa4c57ec6c796ea9c2eed7442c7234d153"
+      },
+      {
+        "path": "c/enc/bit_cost_inc.h",
+        "sha256": "69cc09f85cc225e6b4207d8a76f4b7fc743e2e3de2f02b754830d46aa22428d1"
+      },
+      {
+        "path": "c/enc/block_encoder_inc.h",
+        "sha256": "fa99d29142869d28e6b4c471993e44b989f1350a9cfdbed7342f4b915329b9a8"
+      },
+      {
+        "path": "c/enc/block_splitter.c",
+        "sha256": "209c7550d5b1ff7334c3c4524135f71dc5cb9782908dd147d8dbf182f3ab9a9b"
+      },
+      {
+        "path": "c/enc/block_splitter.h",
+        "sha256": "00f0987293bfa9f04d2034bf2841f5cafeffb3091eadb53648e5dba8c4e124db"
+      },
+      {
+        "path": "c/enc/block_splitter_inc.h",
+        "sha256": "871dc10f4cf2d3385a4bc25f469e5d44349bc61ae52fdef82a77382fbdf7d196"
+      },
+      {
+        "path": "c/enc/brotli_bit_stream.c",
+        "sha256": "90e35d8d21be244932e191b89925a6f4fa7145e5241c17816b112b10d6b712a8"
+      },
+      {
+        "path": "c/enc/brotli_bit_stream.h",
+        "sha256": "07d41c8741bdf888ca29e6ee2db6a43c451521ce6184fe044b84017f42b17565"
+      },
+      {
+        "path": "c/enc/cluster.c",
+        "sha256": "eae0be564d039e57ee37442a7dd9560fe1ccf72c0aa8995f15c6ac9762ab22cb"
+      },
+      {
+        "path": "c/enc/cluster.h",
+        "sha256": "10e5b12dbb0142820cf7929428dfad25277b2403d39aeeaf0e7f1dc873040112"
+      },
+      {
+        "path": "c/enc/cluster_inc.h",
+        "sha256": "9875a8a2822b029dad7841eea87096b6e059087a066f4b3bc055a402d67f1291"
+      },
+      {
+        "path": "c/enc/command.c",
+        "sha256": "f93d033669d672a31a699ab7bd55c829204e85681e12cefdcb4ac3652f0dacd8"
+      },
+      {
+        "path": "c/enc/command.h",
+        "sha256": "68402cc7f3ccf6ea27d05a0ec2a50a479332ed6a68dae5644f80d7e0fbc7bec9"
+      },
+      {
+        "path": "c/enc/compound_dictionary.c",
+        "sha256": "3aa6e51b450a30ab6175651913ad0bc34a4a6f03f4cf4bcd79959ccd7a557a48"
+      },
+      {
+        "path": "c/enc/compound_dictionary.h",
+        "sha256": "7d510204f888db19b99e490471f80004fc3a6014a0afc0238f853291c1f0a48d"
+      },
+      {
+        "path": "c/enc/compress_fragment.c",
+        "sha256": "c122a8afad2be90ea58d584cc986cb4d242440b7439a2fd0e1e5b11fb448916e"
+      },
+      {
+        "path": "c/enc/compress_fragment.h",
+        "sha256": "5b6d76691554887e5184c00aaf06ad82fe58bc144f78bbbf405dc6e3ce29fa6a"
+      },
+      {
+        "path": "c/enc/compress_fragment_two_pass.c",
+        "sha256": "48dad1cc4d92916b503a70fb675fc97c2a4905d16df290e072d350c59bca6ace"
+      },
+      {
+        "path": "c/enc/compress_fragment_two_pass.h",
+        "sha256": "d5223c8ef9455951a5469fac6f4b0e0b27cbb4d08d7c47ba2cc0038a750fd90c"
+      },
+      {
+        "path": "c/enc/dictionary_hash.c",
+        "sha256": "be7df2cc9dff4184632ee23a487f1c4d7d52260ec7e74a4d6fa41cd3552c2365"
+      },
+      {
+        "path": "c/enc/dictionary_hash.h",
+        "sha256": "5832378fc20a2becae2e2e84e823b33fe00f6decec12916ad744a54cab106df4"
+      },
+      {
+        "path": "c/enc/encode.c",
+        "sha256": "9e3cd62a58647b5ba43a260d2def29dbf4366818fe6b254fad5cc3fb4ef0509b"
+      },
+      {
+        "path": "c/enc/encoder_dict.c",
+        "sha256": "805d7d86a570ac971453818c8895e5b381eb96e017ace8bbfba5d7b4b2a43617"
+      },
+      {
+        "path": "c/enc/encoder_dict.h",
+        "sha256": "e672c7e3693d42cf6b93606d7db6509612bcf3b674da3d7d6a173151649c6f38"
+      },
+      {
+        "path": "c/enc/entropy_encode.c",
+        "sha256": "9c7888878d011780a0def57015bc79d3632cd0fb7f933e1a33dd59f6769e7ed6"
+      },
+      {
+        "path": "c/enc/entropy_encode.h",
+        "sha256": "81ae47ddfe129d78513530430b26a313ba1fd4b46a0347c086f95ddf9e19a539"
+      },
+      {
+        "path": "c/enc/entropy_encode_static.h",
+        "sha256": "685f5a695718319785cec9255b4cafd38415519ff852e6fc3f7a490bb45e6ec9"
+      },
+      {
+        "path": "c/enc/fast_log.c",
+        "sha256": "dd942802bed5f34cbbec595e46407f7b706f304e70e11cd1f616958153c75095"
+      },
+      {
+        "path": "c/enc/fast_log.h",
+        "sha256": "b65806354bfc6094c7d6454a337389ff65e3fb6f33e813e8d7ca68abe82d8643"
+      },
+      {
+        "path": "c/enc/find_match_length.h",
+        "sha256": "2e4b1410a01abbd493760a6b2959ac936d507637896a71be56fc008ab19e0d96"
+      },
+      {
+        "path": "c/enc/hash.h",
+        "sha256": "f742e641d820015173e79daaefd6aaebd155279035cdf26121c84501caf4a33f"
+      },
+      {
+        "path": "c/enc/hash_composite_inc.h",
+        "sha256": "6b77329089219d157954ae229ce438a127e123dec8aff6ca437d73845055abd4"
+      },
+      {
+        "path": "c/enc/hash_forgetful_chain_inc.h",
+        "sha256": "f0b89b82797e20cacccedfe2aeccdc65f6c728231a153cfc063be14dacf911da"
+      },
+      {
+        "path": "c/enc/hash_longest_match64_inc.h",
+        "sha256": "908fc06782eefbd1bb362b14dd3d4813139227fe500921aed110e6435d65b47e"
+      },
+      {
+        "path": "c/enc/hash_longest_match_inc.h",
+        "sha256": "bb99874f480bd57884c7bcabc24f91b3cb0a4d03c1dff4e85eabf5c354b42a21"
+      },
+      {
+        "path": "c/enc/hash_longest_match_quickly_inc.h",
+        "sha256": "f3578a04b695d7974744365f61bad5e6664fd5baa3efb985c7f4e77f0e883006"
+      },
+      {
+        "path": "c/enc/hash_rolling_inc.h",
+        "sha256": "4e8e46bf74dfccb32d3cf05c29b0ada93841ea78d42863f4aec255e164332d68"
+      },
+      {
+        "path": "c/enc/hash_to_binary_tree_inc.h",
+        "sha256": "78a8c973f2cdba8085019f7f18c48b5c5d558c797eec5e1104596e452c06d36d"
+      },
+      {
+        "path": "c/enc/histogram.c",
+        "sha256": "cc95ce4153d567384744cd65b9b35208c6721675b950fe477415dd502362ab5d"
+      },
+      {
+        "path": "c/enc/histogram.h",
+        "sha256": "0dafdaa2b058a6c381bed2005909d384f16c93ba4d921b71f38638973f452e72"
+      },
+      {
+        "path": "c/enc/histogram_inc.h",
+        "sha256": "618857bb0d76c2647b26730413ddcf1ddecc63567adb5a1437eb7ff711670a71"
+      },
+      {
+        "path": "c/enc/literal_cost.c",
+        "sha256": "729fd847e69d598b668e8395f5389d86601ed46b3f94a639d567b96939d5cdbb"
+      },
+      {
+        "path": "c/enc/literal_cost.h",
+        "sha256": "bb48f18029a3ecc965fcf09ae16cf87f24f78ffa0379fc5358e64c2ceb274657"
+      },
+      {
+        "path": "c/enc/memory.c",
+        "sha256": "1b2dbf45e39d57b75f98c16b8a804b552165d41458879af1b359b9cbd4e205e2"
+      },
+      {
+        "path": "c/enc/memory.h",
+        "sha256": "db5b07719595e6e53ee97e598a8c5a0cb5754e30eab4885edec4f88cc999d3ca"
+      },
+      {
+        "path": "c/enc/metablock.c",
+        "sha256": "22e4cc65ee3a582b417d786367bb3fbe633242943822b2c070a827d15bc9f255"
+      },
+      {
+        "path": "c/enc/metablock.h",
+        "sha256": "4d7840567c202dd3ad5fa6a20d3f15ed4529ae1267f4f899d52b2e2cce2e84f5"
+      },
+      {
+        "path": "c/enc/metablock_inc.h",
+        "sha256": "b9b5a44ca557107663bba1720da0a2a15b7a05de1e1682020adc06cde34eebd8"
+      },
+      {
+        "path": "c/enc/params.h",
+        "sha256": "17622cee345766eaa7686d68637b9d00de03e2dd4bce57b69b465b07ece382c1"
+      },
+      {
+        "path": "c/enc/prefix.h",
+        "sha256": "cbb05a9d553fd84207ef65ec2cf7c634915e7334bf24554d0d7e80c4f87a6e11"
+      },
+      {
+        "path": "c/enc/quality.h",
+        "sha256": "09ae4f734323315c20b45f1f5834a9c4463e6e196ccc4252c648d896c0326f14"
+      },
+      {
+        "path": "c/enc/ringbuffer.h",
+        "sha256": "a24eed90d9640b4a77dabc5e8465db4d419b50d540dd6c3694838363361c7d0a"
+      },
+      {
+        "path": "c/enc/state.h",
+        "sha256": "1a85e1eeccc4a3d4442480b5f5f4fc8ecb3a760068166dbb5d7d7aeb3a8f35ea"
+      },
+      {
+        "path": "c/enc/static_dict.c",
+        "sha256": "05e78241c466bcf37872b6ef6f43eb30c3003899da8546b3583ade8f40603ba8"
+      },
+      {
+        "path": "c/enc/static_dict.h",
+        "sha256": "e23dc91d970e14b347b45477ea111b1a99aeb8cbe05d8013308ab2ef9de7b887"
+      },
+      {
+        "path": "c/enc/static_dict_lut.h",
+        "sha256": "e32838a6f4960e407c77c6e9d51ced2411c28bb852e337056691fba8d94c33cc"
+      },
+      {
+        "path": "c/enc/utf8_util.c",
+        "sha256": "fbc9cbff09159ea252a18b06f140e91157eeee48c0bb9000cfbe1717901a7d75"
+      },
+      {
+        "path": "c/enc/utf8_util.h",
+        "sha256": "0790b75dc8219828abf4bd22234a4431aa97f3eefbf7bb7f2cd466ca6795687c"
+      },
+      {
+        "path": "c/enc/write_bits.h",
+        "sha256": "8e8347791631804874c09007a74661f77b617215bec6849e2f863b530798a1a6"
+      },
+      {
+        "path": "c/include/brotli/decode.h",
+        "sha256": "20d0a87a96bc25a3af7557075be87be4393e88a5fb564db08e92884dee17d841"
+      },
+      {
+        "path": "c/include/brotli/encode.h",
+        "sha256": "3403a597eff24ff45903128feb471e4dd5138f624104ebe058a9d90ed905550c"
+      },
+      {
+        "path": "c/include/brotli/port.h",
+        "sha256": "d87dae6cce00aff76192a1db4fedc2a817967e14e652829349b8a75088f9e467"
+      },
+      {
+        "path": "c/include/brotli/shared_dictionary.h",
+        "sha256": "86230f0aaf533044d85d92f84b5aec8b7e4e231d4b64b098604083e7866e8097"
+      },
+      {
+        "path": "c/include/brotli/types.h",
+        "sha256": "96c9330e790aa6fe53f4cdd328d0a4b98e361b82913baa3219db73aadb11272c"
+      }
+    ]
+  },
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "MIT",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "common",
+      "target": "arken::external_brotli_common_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "c/include"
+      ],
+      "sources": [
+        "c/common/constants.c",
+        "c/common/context.c",
+        "c/common/dictionary.c",
+        "c/common/platform.c",
+        "c/common/shared_dictionary.c",
+        "c/common/transform.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileDefinitions": [
+        "BROTLI_HAVE_LOG2=1"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ]
+    },
+    {
+      "name": "dec",
+      "target": "arken::external_brotli_dec_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "c/include"
+      ],
+      "sources": [
+        "c/dec/bit_reader.c",
+        "c/dec/decode.c",
+        "c/dec/huffman.c",
+        "c/dec/state.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileDefinitions": [
+        "BROTLI_HAVE_LOG2=1"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ],
+      "linkLibraries": [
+        "arken::external_brotli_common_v1"
+      ]
+    },
+    {
+      "name": "enc",
+      "target": "arken::external_brotli_enc_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "c/include"
+      ],
+      "sources": [
+        "c/enc/backward_references.c",
+        "c/enc/backward_references_hq.c",
+        "c/enc/bit_cost.c",
+        "c/enc/block_splitter.c",
+        "c/enc/brotli_bit_stream.c",
+        "c/enc/cluster.c",
+        "c/enc/command.c",
+        "c/enc/compound_dictionary.c",
+        "c/enc/compress_fragment.c",
+        "c/enc/compress_fragment_two_pass.c",
+        "c/enc/dictionary_hash.c",
+        "c/enc/encode.c",
+        "c/enc/encoder_dict.c",
+        "c/enc/entropy_encode.c",
+        "c/enc/fast_log.c",
+        "c/enc/histogram.c",
+        "c/enc/literal_cost.c",
+        "c/enc/memory.c",
+        "c/enc/metablock.c",
+        "c/enc/static_dict.c",
+        "c/enc/utf8_util.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileDefinitions": [
+        "BROTLI_HAVE_LOG2=1",
+        "BROTLI_ENCODER_CLEANUP_ON_OOM=1"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ],
+      "linkLibraries": [
+        "arken::external_brotli_common_v1",
+        "$<$<NOT:$<PLATFORM_ID:Windows>>:m>"
+      ]
+    }
+  ],
+  "dependencies": []
+}
