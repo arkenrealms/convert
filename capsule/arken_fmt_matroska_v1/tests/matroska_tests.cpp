@@ -58,10 +58,20 @@ void Structure() {
         const auto body = Cat({Info(), Tracks(PcmTrack()), clusters, cues});
         Same(matroska::Decode(Cat({Header(), Unsized(0x18538067, body, width)})), expected, "unknown sizes");
         Same(matroska::Decode(Cat({Header(), Segment(body)})), expected, "unknown cluster sizes in a sized segment");
+        const auto open = Unsized(0x1C53BB6B, Unsized(0xBB, U(0xB3, 0), width), width);
+        Same(matroska::Decode(Cat({Header(), Unsized(0x18538067, Cat({Info(), Tracks(PcmTrack()), clusters, open, Unsized(0x1254C367, {}, width)}), width)})), expected, "unsized cues");
         const auto next = matroska::Decode(Cat({Header(), Unsized(0x18538067, body, width), Header(), Segment(body)}));
         Same(next, expected, "concatenated file");
         Check(next.report.additionalSegments == 1 && next.report.trailingBytes == 0, "second segment not reported");
     }
+    // Filler between the header elements of a live stream (Matroska test file 4) is skipped and counted.
+    const Buffer filler(40, std::byte{0x0A});
+    const auto live = Unsized(0x1F43B675, Cat({time, a, b}));
+    const auto junk = matroska::Decode(Cat({Header(), Unsized(0x18538067, Cat({filler, Info(), filler, Tracks(PcmTrack()), filler, live}), 1)}));
+    Same(junk, expected, "filler in a live header");
+    Check(junk.report.junkBytes == 120, "filler not counted");
+    Fails(Cat({Header(), Segment(Cat({filler, Info(), Tracks(PcmTrack()), live}))}), Error::invalid_element, "filler in a sized segment");
+    Fails(Cat({Header(), Unsized(0x18538067, Cat({Info(), Tracks(PcmTrack()), live, filler, live}), 1)}), Error::invalid_element, "damage between clusters");
     // Void and CRC-32 everywhere, long size forms, unknown elements, tracks after the clusters.
     const auto pad = E(0xEC, Buffer(5)), crc = E(0xBF, Buffer(4));
     const auto odd = E(0x4DBC, Buffer(3));
@@ -323,6 +333,10 @@ void LimitBoundaries() {
     const auto setup = Cat({O({5}), T("vorbis"), O({0xFF, 0x42, 0x43, 0x56, 1, 0, 0, 0, 0x80, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0})});
     const auto priv = Cat({O({2, unsigned(id.size()), unsigned(comment.size())}), id, comment, setup});
     Fails(File(Audio(1, "A_VORBIS", 44100, 1, 0, E(0x63A2, priv)), Cluster(0, Simple(1, 0, Buffer(9)))), Error::invalid_codec_header, "hostile codebook");
+    // A well-formed book of 2^17 entries, which libvorbis would sort on the stack.
+    const auto wide = Cat({O({5}), T("vorbis"), O({0, 66, 67, 86, 1, 0, 0, 0, 2, 33, 0, 128, 0})});
+    Fails(File(Audio(1, "A_VORBIS", 44100, 1, 0, E(0x63A2, Cat({O({2, unsigned(id.size()), unsigned(comment.size())}), id, comment, wide}))),
+        Cluster(0, Simple(1, 0, Buffer(9)))), Error::invalid_codec_header, "wide codebook");
 }
 
 // A stand-in encoder: this capsule only reads, and must be provable on its own.
@@ -386,11 +400,12 @@ int DecodeFile(const char* path, unsigned track, const char* output) {
     std::ifstream in(path, std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(in)), {});
     const auto r = matroska::Decode(std::as_bytes(std::span(text)), {track});
-    std::printf("%s rate=%u channels=%u bits=%u frames=%llu codec=%s detail=%s lead=%llu trail=%llu silenced=%u info=%u gaps=%u concealed=%u preskip=%d flaclen=%d trailing=%llu segments=%u\n",
+    std::printf("%s rate=%u channels=%u bits=%u frames=%llu codec=%s detail=%s lead=%llu trail=%llu silenced=%u info=%u gaps=%u concealed=%u preskip=%d flaclen=%d trailing=%llu segments=%u delay=%llu\n",
         std::string(matroska::ErrorCode(r.error)).c_str(), r.audio.sampleRate, r.audio.channels, r.audio.bitsPerSample, static_cast<unsigned long long>(r.audio.frames),
         r.report.codecId.c_str(), r.detail.c_str(), static_cast<unsigned long long>(r.report.trimmedLeading), static_cast<unsigned long long>(r.report.trimmedTrailing),
         r.report.silencedFrames, r.report.infoFrames, r.report.timestampGaps, r.report.concealedFrames, r.report.preSkipDiffers, r.report.flacLengthDiffers,
-        static_cast<unsigned long long>(r.report.trailingBytes), r.report.additionalSegments);
+        static_cast<unsigned long long>(r.report.trailingBytes), r.report.additionalSegments,
+        static_cast<unsigned long long>(r.report.delayFrames));
     if (output && r) std::ofstream(output, std::ios::binary).write(reinterpret_cast<const char*>(r.audio.samples.data()), std::streamsize(r.audio.samples.size() * 4));
     return 0;
 }

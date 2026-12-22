@@ -2,7 +2,9 @@
 
 namespace arken::fmt::matroska::detail {
 namespace {
-constexpr std::uint64_t maximumEntries = 1u << 20;  // all codebooks together; real encoders use far fewer
+// One codebook: libvorbis sorts its entries in 12 bytes of stack each. Real encoders stay below 2^14.
+constexpr std::uint32_t maximumBookEntries = 1u << 16;
+constexpr std::uint64_t maximumEntries = 1u << 20;  // all codebooks together
 constexpr std::uint64_t maximumValues = 1u << 22;   // decoded vector floats of all codebooks
 
 struct Bits { // LSB-first, as Vorbis I packs
@@ -49,7 +51,7 @@ bool VorbisSetupBounded(Bytes setup) noexcept {
     for (std::uint32_t book = 0; book < books; ++book) {
         if (bits.read(24) != 0x564342u) return false;
         const std::uint32_t dimensions = bits.read(16), entries = bits.read(24);
-        if (!bits.ok || dimensions == 0 || entries == 0) return false;
+        if (!bits.ok || dimensions == 0 || entries == 0 || entries > maximumBookEntries) return false;
         totalEntries += entries;
         if (totalEntries > maximumEntries) return false;
         if (bits.read(1)) {
@@ -57,10 +59,7 @@ bool VorbisSetupBounded(Bytes setup) noexcept {
             for (std::uint32_t done = 0; done < entries;) {
                 const auto run = bits.read(Ilog(entries - done));
                 if (!bits.ok || run > entries - done) return false;
-                if (run == 0) { // legal but unproductive: bounded by the packet, one read each
-                    continue;
-                }
-                done += run;
+                done += run; // a zero run is legal; each read consumes bits, so the packet bounds the loop
             }
         } else if (bits.read(1)) {
             for (std::uint32_t i = 0; i < entries && bits.ok; ++i)

@@ -63,6 +63,7 @@ registry::Decoded Run(registry::Bytes source, const registry::Options& options, 
     count("tags_ignored", r.tags);
     count("unknown_elements_ignored", r.unknownElements);
     count("additional_segments_ignored", r.additionalSegments);
+    count("junk_bytes_ignored", r.junkBytes);
     count("trailing_bytes_ignored", r.trailingBytes);
     count("codec_comments_dropped", r.droppedComments);
     count("codec_metadata_blocks_dropped", r.droppedMetadataBlocks);
