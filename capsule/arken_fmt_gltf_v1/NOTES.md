@@ -15,7 +15,7 @@ this one may be replaced by it.
 - **Scene**: `scene`, otherwise scene 0, otherwise all root nodes, otherwise every mesh once. Node
   matrices, or translation, rotation and scale, are composed in double precision. A node that is reached twice
   is an error, so cycles are too. A mirrored node (negative determinant) has its triangles turned round.
-  `EXT_mesh_gpu_instancing` is expanded.
+  `EXT_mesh_gpu_instancing` is expanded; instance attributes other than its transform are counted as ignored.
 - **Primitives**: `TRIANGLES`, `TRIANGLE_STRIP` and `TRIANGLE_FAN`, with or without indices. Points and lines
   are skipped and counted, except that a scene with points and no triangles becomes a point cloud.
   Everything is merged into one mesh. Primitives of a mesh that share accessors keep sharing vertices;

@@ -616,6 +616,10 @@ private:
         const auto extension = extensions ? json_.member(extensions, "EXT_mesh_gpu_instancing", Type::object) : 0;
         const auto attributes = extension ? json_.member(extension, "attributes", Type::object) : 0;
         if (!attributes) return false;
+        for (Ref v = json_.first(attributes); v; v = json_.next(v)) {
+            const auto name = json_.key(v);
+            counts_.attributes += name != "TRANSLATION" && name != "ROTATION" && name != "SCALE";
+        }
         const auto optional = [&](std::string_view name, std::uint8_t components) -> const Accessor* {
             const auto v = json_.find(attributes, name);
             return v ? &accessor(json_.integer(v), {components}, false) : nullptr;

@@ -30,16 +30,21 @@ public:
     [[nodiscard]] std::uint64_t integer(Ref) const;
     [[nodiscard]] std::uint64_t integer(Ref object, std::string_view key, std::uint64_t absent) const;
     [[nodiscard]] bool isTrue(Ref v) const noexcept { return v && type(v) == Type::boolean && raw(v) == "true"; }
-    // The characters between the quotes, escapes included.
+    // The characters between the quotes, escapes included. Keys have their escapes resolved.
     [[nodiscard]] std::string_view raw(Ref v) const noexcept { return text_.substr(values_[v].begin, values_[v].size); }
-    [[nodiscard]] std::string_view key(Ref v) const noexcept { return text_.substr(values_[v].keyBegin, values_[v].keySize); }
+    [[nodiscard]] std::string_view key(Ref v) const noexcept {
+        const auto& value = values_[v];
+        return value.keyEscaped ? std::string_view(escapedKeys_[value.keyBegin]) : text_.substr(value.keyBegin, value.keySize);
+    }
     [[nodiscard]] std::string string(Ref) const; // escapes resolved
 
 private:
     struct Value {
         std::uint32_t begin = 0, size = 0, keyBegin = 0, keySize = 0, next = 0, child = 0, count = 0;
         Type type = Type::null;
+        bool keyEscaped = false; // keyBegin is an index into escapedKeys_
     };
+    [[nodiscard]] static std::string unescape(std::string_view text);
     Ref parse(std::uint32_t depth);
     void space() noexcept;
     void scanString(std::uint32_t& begin, std::uint32_t& size);
@@ -50,6 +55,7 @@ private:
     std::string_view text_;
     std::size_t at_ = 0;
     std::vector<Value> values_;
+    std::vector<std::string> escapedKeys_; // rare: keys written with escapes
     std::uint64_t maximumValues_;
     std::uint32_t maximumDepth_;
 };
