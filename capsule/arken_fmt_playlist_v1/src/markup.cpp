@@ -301,6 +301,7 @@ Decoded DecodeAsx(const SourceText& source, const Limits& limits) {
             }
             if (name == "asx" && root) {
                 closed = true;
+                if (!Trim(reader.rest()).empty()) tally.add("content_after_end_dropped");
                 break;
             }
             continue;

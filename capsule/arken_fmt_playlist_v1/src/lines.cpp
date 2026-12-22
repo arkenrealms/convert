@@ -177,7 +177,13 @@ Decoded DecodeM3u(const SourceText& source, const DecodeOptions& options, const 
         else tally.add("directives_without_location");
     }
     if (!extended && collector.entries.empty()) return Refuse(Fail("not_a_playlist", "The source holds no playlist entry and no #EXTM3U header."));
+    // Information about a track that never comes, and no other track: the list was cut short.
+    if (collector.entries.empty() && (pending.info || pending.album || pending.artist))
+        return Refuse(Fail("truncated", "The playlist describes a track but holds no location."));
     if (collector.entries.size() > 1) {
+        // Every entry can take a copy of the header text: charge the copies before they are made.
+        const std::uint64_t copies = (headerHasAlbum && albumLines == 1 ? headerAlbum.size() : 0) + (headerHasArtist && artistLines == 1 ? headerArtist.size() : 0);
+        if (auto problem = collector.charge(copies * collector.entries.size())) return Refuse(std::move(problem));
         if (headerHasAlbum && albumLines == 1)
             for (auto& entry : collector.entries)
                 if (entry.album.empty()) entry.album = headerAlbum;
@@ -186,9 +192,6 @@ Decoded DecodeM3u(const SourceText& source, const DecodeOptions& options, const 
             for (auto& entry : collector.entries)
                 if (entry.artist.empty()) entry.artist = headerArtist;
         }
-        // The header text was charged to one entry only: charge the copies too.
-        const auto copies = (headerHasAlbum && albumLines == 1 ? headerAlbum.size() : 0) + (headerHasArtist && artistLines == 1 ? headerArtist.size() : 0);
-        if (copies * collector.entries.size() > limits.maximumModelBytes / 2) return Refuse(Fail("model_limit", "The playlist needs more memory than this conversion admits."));
     }
     auto result = collector.finish(source);
     result.report.emplace_back("extended", extended ? "true" : "false");
@@ -274,6 +277,9 @@ Decoded DecodePls(const SourceText& source, const DecodeOptions& options, const 
         if (!slot.length.empty()) collector.duration(entry, Clock(slot.length));
         if (auto problem = collector.add(std::move(entry))) return Refuse(std::move(problem));
     }
+    // An empty list says so. Keys without any file, or a count that is not zero, mean lost entries.
+    if (collector.entries.empty() && (!slots.empty() || declared.empty() || declared.find_first_not_of('0') != declared.npos))
+        return Refuse(Fail("malformed_playlist", "The playlist holds no FileN entry and does not declare itself empty."));
     if (!declared.empty()) {
         if (declared != std::to_string(collector.entries.size())) tally.add("declared_count_mismatch");
     } else {
@@ -335,6 +341,7 @@ Decoded DecodeCue(const SourceText& source, const Limits& limits) {
                 tally.add("unterminated_quotes");
                 return raw;
             }
+            if (command != "file" && !Trim(raw.substr(close + 1)).empty()) tally.add("text_after_quotes_dropped");
             return raw.substr(0, close);
         };
         if (command == "rem") {
@@ -347,7 +354,9 @@ Decoded DecodeCue(const SourceText& source, const Limits& limits) {
                 if (const auto close = value.rfind('"'); close > 0) type = Trim(value.substr(close + 1));
             } else if (const auto split = value.find_last_of(" \t"); split != value.npos) {
                 type = value.substr(split + 1);
-                name = Trim(value.substr(0, split));
+                // "FILE my song.wav" lacks the type: its last word belongs to the name.
+                if (type.find('.') == type.npos) name = Trim(value.substr(0, split));
+                else type = {};
             }
             if (Trim(name).empty()) return Refuse(Fail("malformed_cue", "A FILE line names no file."));
             if (fileCount > 0 && tracksOfFile == 0 && !track.open) tally.add("files_without_tracks_dropped");

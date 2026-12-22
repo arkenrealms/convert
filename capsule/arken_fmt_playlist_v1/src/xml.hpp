@@ -22,6 +22,7 @@ public:
     XmlReader(std::string_view text, Mode mode, Tally& tally) : text_(text), mode_(mode), tally_(tally) {}
     // An empty element is delivered as a start and an end token.
     [[nodiscard]] Problem next(Token&);
+    [[nodiscard]] std::string_view rest() const noexcept { return text_.substr(at_); } // not read yet
 
 private:
     [[nodiscard]] Problem references(std::string_view raw, bool attribute, std::string& out);
