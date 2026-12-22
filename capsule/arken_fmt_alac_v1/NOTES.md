@@ -77,6 +77,8 @@ predictors rely on wrap-around; UBSan therefore does not report signed overflow 
   depths, channel counts, four signals, six rates) to the exact input, and we decode 192 of its files (16
   and 24 bits, M4A, MOV and MP4; FFmpeg cannot write 20 or 32) exactly, plus shifted packets, a
   fragmented file and one cut with an edit list.
+- Built into the complete server: `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass. `docs/FORMATS.md`
+  must be regenerated after the merge.
 - Both pass under AddressSanitizer and UBSan, as does the corpus.
 - Public corpus (not committed; `alac_oracle_tests --corpus <files...>`): 527 MP4-family files in about 50
   shallow clones, of which 19 contain ALAC (music-metadata, lofty-rs, atldotnet, androidx/media, beets,
