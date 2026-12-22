@@ -33,7 +33,7 @@ Flavor Classify(registry::Bytes b) {
         return Flavor::threegp;
     // Still and animated image brands of the same container, and JPEG 2000 / Canon raw.
     for (const auto image : {Tag("heic"), Tag("heix"), Tag("heim"), Tag("heis"), Tag("hevc"), Tag("hevx"), Tag("mif1"), Tag("mif2"),
-             Tag("msf1"), Tag("avif"), Tag("avis"), Tag("jpeg"), Tag("jpgs"), Tag("jp2 "), Tag("jpx "), Tag("jpm "), Tag("mj2s"), Tag("crx ")})
+             Tag("msf1"), Tag("avif"), Tag("avis"), Tag("avci"), Tag("avcs"), Tag("jpeg"), Tag("jpgs"), Tag("jp2 "), Tag("jpx "), Tag("jpm "), Tag("mj2s"), Tag("crx ")})
         if (brand == image) return Flavor::none;
     return Flavor::mp4;
 }
@@ -83,7 +83,9 @@ registry::Decoded Decode(registry::Bytes source, const registry::Options& option
     count("other_tracks_ignored", other);
     count("tags_dropped", movie.tags);
     if (movie.fragmented) count("fragments", movie.fragments);
+    if (movie.orphanFragments) count("orphan_fragments_ignored", movie.orphanFragments);
     const auto& r = decoded.report;
+    if (r.timelineGapFrames) count("timeline_gap_frames_not_inserted", r.timelineGapFrames);
     if (r.editsApplied) count("edits_applied", r.editsApplied);
     if (r.leadingFramesTrimmed) count("leading_frames_trimmed", r.leadingFramesTrimmed);
     if (r.trailingFramesTrimmed) count("trailing_frames_trimmed", r.trailingFramesTrimmed);
