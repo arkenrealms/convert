@@ -16,7 +16,7 @@ radiance::Limits Bounded(const registry::Limits& limits) {
 }
 std::string Number(double value) {
     char text[32];
-    const auto result = number_text::ToChars(text, text + sizeof text, value, std::chars_format::general, 9);
+    const auto result = arken::number_text::ToChars(text, text + sizeof text, value, std::chars_format::general, 9);
     return std::string(text, result.ptr);
 }
 std::string Number(std::uint64_t value) { return std::to_string(value); }
