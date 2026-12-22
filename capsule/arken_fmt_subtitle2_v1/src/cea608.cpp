@@ -59,8 +59,9 @@ bool Visible(const Row& row) {
 class Decoder608 {
 public:
     Decoder608(std::uint32_t channel, Collector& cues, Counters& counters) : channel_(channel), cues_(cues), counters_(counters) {}
-    void lineStart() { lastControl_ = 0; }
     void pair(std::int64_t frame, unsigned first, unsigned second) {
+        if (frame != nextFrame_) lastControl_ = 0; // a gap: not the second half of a doubled command
+        nextFrame_ = frame + 1;
         now_ = std::max(now_, frame);
         first &= 0x7f;
         second &= 0x7f;
@@ -89,12 +90,11 @@ public:
     void finish() {
         flushRoll(openEnd);
         close(openEnd);
-        if (hidden_.used && std::any_of(hidden_.cells.begin(), hidden_.cells.end(), [](const Row& r) { return Visible(r); }) && !everFlipped_)
-            counters_.add("captions_never_displayed");
+        dropHidden();
     }
 
 private:
-    enum class Mode { none, popOn, rollUp, paintOn, text };
+    enum class Mode { none, popOn, rollUp, paintOn };
 
     static std::int64_t milliseconds(std::int64_t frame) { return frame == openEnd ? openEnd : (frame * 1001 + 15) / 30; }
     Row& row() { return mode_ == Mode::rollUp ? roll_ : (mode_ == Mode::paintOn ? shown_ : hidden_).cells[static_cast<std::size_t>(row_ - 1)]; }
@@ -115,6 +115,12 @@ private:
         if (std::any_of(text.begin(), text.end(), [](const Glyph& g) { return g.code != U' ' && g.code != softSpace && g.code != U'\n'; }))
             emit(text, start_, end);
     }
+    void dropHidden() {
+        if (loaded_ && std::any_of(hidden_.cells.begin(), hidden_.cells.end(), [](const Row& r) { return Visible(r); }))
+            counters_.add("captions_never_displayed");
+        hidden_.clear();
+        loaded_ = false;
+    }
     void flushRoll(std::int64_t end) {
         if (rollPending_) { emit(rollText_, rollTextStart_, end); rollPending_ = false; }
         if (rollOpen_) {
@@ -126,7 +132,7 @@ private:
         roll_ = {};
     }
     void character(char32_t code, bool replace) {
-        if (mode_ == Mode::text || mode_ == Mode::none) { counters_.add(mode_ == Mode::text ? "text_mode_characters_dropped" : "characters_before_mode_dropped"); return; }
+        if (textMode_ || mode_ == Mode::none) { counters_.add(textMode_ ? "text_mode_characters_dropped" : "characters_before_mode_dropped"); return; }
         if (replace) backspace();
         if (mode_ == Mode::rollUp) {
             if (!rollOpen_ && code != U' ' && code != softSpace) {
@@ -143,7 +149,7 @@ private:
         auto& cell = row()[static_cast<std::size_t>(column)];
         if (cell.code && cell.code != U' ' && cell.code != softSpace) counters_.add("characters_overwritten");
         cell = {code, style_};
-        if (mode_ == Mode::popOn) hidden_.used |= 1u << (row_ - 1);
+        if (mode_ == Mode::popOn) { hidden_.used |= 1u << (row_ - 1); loaded_ = true; }
         if (mode_ == Mode::paintOn) shown_.used |= 1u << (row_ - 1);
         column_ = column + 1;
     }
@@ -151,6 +157,12 @@ private:
         if (column_ > 0) row()[static_cast<std::size_t>(--column_)] = {};
     }
     void control(unsigned first, unsigned second) {
+        // Text mode has its own cursor; only the commands that leave it or change the screen matter here.
+        if (textMode_ && !((first == 4 || first == 5) && second >= 0x20 && second < 0x30)) {
+            const bool shows = (first == 1 && second >= 0x30 && second < 0x40) || ((first == 2 || first == 3) && second >= 0x20 && second < 0x40);
+            counters_.add(shows ? "text_mode_characters_dropped" : "text_mode_codes_dropped");
+            return;
+        }
         if (second >= 0x40) { preamble(first, second); return; }
         if (first == 1 && second >= 0x20 && second < 0x30) { // mid-row: takes one column, sets the style
             const auto style = second >= 0x2e ? italic : std::uint8_t{0};
@@ -183,15 +195,17 @@ private:
     }
     void command(unsigned second) {
         switch (second) {
-            case 0x20: mode_ = Mode::popOn; break;
-            case 0x21: if (mode_ != Mode::none && mode_ != Mode::text) backspace(); break;
+            case 0x20: mode_ = Mode::popOn; textMode_ = false; break;
+            case 0x21: if (mode_ != Mode::none && !textMode_) backspace(); break;
             case 0x24:
-                if (mode_ == Mode::none || mode_ == Mode::text) break;
+                if (mode_ == Mode::none || textMode_) break;
                 for (int i = std::min(column_, columns - 1); i < columns; ++i) row()[static_cast<std::size_t>(i)] = {};
                 break;
             case 0x25: case 0x26: case 0x27:
+                textMode_ = false; // roll-up captions resume where text mode interrupted them
                 if (mode_ != Mode::rollUp) { // entering roll-up erases both memories
-                    if (mode_ != Mode::none || open_) { close(now_); shown_.clear(); hidden_.clear(); }
+                    flushRoll(now_);
+                    if (mode_ != Mode::none || open_) { close(now_); shown_.clear(); dropHidden(); }
                     mode_ = Mode::rollUp;
                     row_ = rows;
                     column_ = 0;
@@ -203,16 +217,17 @@ private:
             case 0x29:
                 flushRoll(now_);
                 mode_ = Mode::paintOn;
+                textMode_ = false;
                 paintStart_ = true;
                 break;
-            case 0x2a: case 0x2b: mode_ = Mode::text; break;
+            case 0x2a: case 0x2b: textMode_ = true; break;
             case 0x2c:
                 flushRoll(now_);
                 close(now_);
                 shown_.clear();
                 break;
             case 0x2d:
-                if (mode_ != Mode::rollUp) break;
+                if (mode_ != Mode::rollUp || textMode_) break;
                 if (rollOpen_) {
                     rollText_.clear();
                     AppendRow(roll_, rollText_);
@@ -224,13 +239,13 @@ private:
                 column_ = 0;
                 style_ = 0;
                 break;
-            case 0x2e: hidden_.clear(); break;
+            case 0x2e: dropHidden(); break;
             case 0x2f:
                 flushRoll(now_);
                 close(now_);
                 std::swap(shown_, hidden_);
                 mode_ = Mode::popOn;
-                everFlipped_ = true;
+                textMode_ = loaded_ = false;
                 open_ = shown_.used != 0;
                 start_ = now_;
                 break;
@@ -243,8 +258,9 @@ private:
     Counters& counters_;
     Mode mode_ = Mode::none;
     Screen shown_, hidden_;
-    bool open_ = false, paintStart_ = false, selected_ = false, xds_ = false, everFlipped_ = false;
-    std::int64_t start_ = 0, now_ = 0;
+    bool open_ = false, paintStart_ = false, selected_ = false, xds_ = false;
+    bool textMode_ = false, loaded_ = false; // loaded_: hidden text that no command has shown yet
+    std::int64_t start_ = 0, now_ = 0, nextFrame_ = -1;
     int row_ = rows, column_ = 0;
     std::uint8_t style_ = 0;
     unsigned lastControl_ = 0;
@@ -473,7 +489,6 @@ DecodeResult DecodeScc(Bytes source, const DecodeOptions& options, const Limits&
             if (first.empty()) first = std::string(content.substr(0, 11));
             content.remove_prefix(11);
             if (!content.empty() && !IsSpace(content.front())) Fail(Error::invalid_syntax, line);
-            decoder.lineStart();
             std::size_t at = 0;
             while (at < content.size()) {
                 if (IsSpace(content[at])) { ++at; continue; }
