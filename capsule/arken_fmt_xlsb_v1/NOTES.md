@@ -81,3 +81,42 @@ parts and the table. With the server's table row (128 MiB) memory allows about 1
 
 The worksheet is scanned twice: the first pass checks every record and measures the table, so
 nothing is allocated for a sheet that is refused. Shared strings are converted where used.
+
+## Verification
+
+`tests/xlsb_tests.cpp` (no arguments, about 3 s) writes its own workbooks and checks every cell
+record, number text, 31 date formats in both date systems, 90 built-in format ids, sheet kinds and
+selection, every rejection, each read record cut at every byte, every limit at its boundary, truncation of
+the package and of each part at every byte, 40,000 seeded mutations, determinism and the registry
+route of the sample (through a stand-in encoder over `WriteTable`). It also passes under
+AddressSanitizer and UBSan.
+
+`tests/xlsb_oracle.py` compares real files with pyxlsb 1.0.10 (raw values) and python-calamine 0.11.0
+(dates, sheet names, merged ranges). It is not part of CTest. The corpus is 409 files, not committed:
+every second `.xlsb` of SheetJS/SheetJS.github.io `test_files` (222), and those of ExcelDataReader,
+Sylvan.Data.Excel, calamine, pandas, apache/poi, apache/tika and polars.
+
+- 899 worksheets and 2,092,431 cells read, 1,553,860 of them formulas, with 1936 merged ranges.
+- 2,092,411 cells equal pyxlsb. The other 20 are record kinds it does not read
+  (short cells, `BrtCellRString`), text starting with U+FEFF or U+FFFE, and a part name in another case.
+- 1,520,021 dates and 569,992 other cells equal calamine. Differences: 1168 error cells, which its
+  Python binding returns as empty; 1233 serials without a calendar date (negative, or day 0), which it
+  shows as clock times; serial 60 twice (it says 1900-02-28); serials 0 and 0.5 of a 1904 workbook
+  under a date format (it says a time, here 1904-01-01); 8 `BrtCellRString` cells.
+- Refused: 16 password-protected; 11 chart, macro and dialog sheets; an empty ZIP; 7 files damaged on
+  purpose by calamine's authors, which calamine refuses too; 2 files whose local and central ZIP names
+  differ, which calamine reads and the document kit does not.
+- The corpus found three things, now fixed: phonetic runs are 6 bytes followed by 4 bytes of font and
+  alignment; the pre-release sheet record; durations of a day or more shown as dates.
+- 55,650 mutations of parts inside 371 of these files (`--mutate`) under both sanitizers: no findings.
+- The largest file (9.3 MB, 95,000 rows of 16 columns) takes about 1 s and 190 MB including the dump.
+
+## Known gaps
+
+1. The built-in XLSX sniffer matches any `xl/workbook*` member, so an `.xlsb` file without an
+   extension is reported as ambiguous between `xlsx` and `xlsb`. The owner of `format_sniffers.cpp`
+   can require `xl/workbook.xml`.
+2. ZIP archives with ZIP64 or mismatched local names are refused by the document kit.
+3. Macro sheets are refused although their cells use the same records.
+4. One sheet per conversion, as for the other workbook formats.
+5. The sheet's number formats are used for dates only: a percentage or currency stays a plain number.
