@@ -24,6 +24,7 @@ struct Limits {
     std::uint32_t maximumFrames = 1'000'000;                  // codec frames (after lacing) of the selected track
     std::uint32_t maximumFrameBytes = 16u * 1024 * 1024;      // one codec frame, stored or expanded
     std::uint32_t maximumTracks = 256;
+    std::uint32_t maximumClusters = 1'000'000;
     std::uint32_t maximumCodecPrivateBytes = 1024 * 1024;
     std::uint32_t maximumChannels = 8;
     std::uint32_t maximumSampleRate = 768000;
@@ -36,6 +37,7 @@ struct Report {
     std::uint64_t blocks = 0, codecFrames = 0;     // of the selected track
     std::uint64_t otherBlocks = 0;                 // of every ignored track
     std::uint32_t attachments = 0, chapters = 0, tags = 0; // ignored elements
+    std::uint32_t names = 0;                       // segment title and name of the selected track, which the model cannot hold
     std::uint32_t unknownElements = 0, additionalSegments = 0;
     std::uint64_t junkBytes = 0;                   // filler between the header elements of a live stream
     std::uint64_t trailingBytes = 0;               // bytes after the last segment
