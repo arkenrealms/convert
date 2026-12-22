@@ -84,6 +84,8 @@ cells and split tables), `output_limit`, `invalid_document` (unknown block kind)
   (501 docx, 84 pptx, 72 odt, 52 rtf, 10 epub, 6 odp) and refuse 23. All 725 were rewritten with an
   equal re-read model, and pass python-docx and the schemas (36,209 body blocks). LibreOffice
   opened every one of the 181 sampled.
+- Root build with this capsule linked: `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass.
+  `ConvertFormats.Catalogue` fails until `docs/FORMATS.md` is regenerated at integration.
 
 ## Known gaps
 
