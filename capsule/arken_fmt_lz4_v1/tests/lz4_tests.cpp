@@ -178,6 +178,11 @@ void Variants() {
         && read.skippableBytes == 4 && read.zeroPaddingBytes == 9 && read.uncheckedFrames == 5, "mixed frames");
     read = lz::Decompress(Join({Word(0x184c2102u), Block(literal7, false), Block(literal7, false)}));
     Check(bool(read) && read.bytes == ToBytes("legacy\nlegacy\n") && read.frames == 1, "short inner legacy blocks");
+    // A writer that flushes short blocks: the second block's size equals the bytes before it, yet it is no size trailer.
+    read = lz::Decompress(Join({Word(0x184c2102u), Block(std::string_view("\x80" "12345678", 9), false), Block("p1234567", false), Block(literal7, false)}));
+    Check(bool(read) && read.bytes == ToBytes("123456781234567legacy\n") && !read.legacySizeTrailers && !read.trailingBytesIgnored, "legacy block whose size equals the output so far");
+    read = lz::Decompress(Join({legacy, Word(640), Buffer(640), ToBytes("x")}));
+    Check(bool(read) && read.legacySizeTrailers == 1 && read.trailingBytesIgnored == 641, "zeros after the size trailer");
     Check(bool(lz::Decompress(Word(0x184c2102u))), "legacy frame of an empty file");
     // A linked block may refer to the previous block, an independent one may not: match of 4+5 at offset 7, then 5 literals.
     const std::string_view linked("\x05\x07\x00\x50" "tail\n", 9);
@@ -229,6 +234,12 @@ void Rejections() {
     packed.erase(packed.begin(), packed.begin() + 15);
     packed.resize(packed.size() - 4);
     Reject(Join({header, packed}), Error::invalid_block, "block expanding past its maximum");
+    // Offset zero is corrupt by the format; the library alone would fabricate zero bytes.
+    for (const std::string_view zero : {std::string_view("\x44" "abcd\0\0\x50tail!", 13), std::string_view("\x4f" "abcd\0\0\xff\x05\x50tail!", 15)}) {
+        Reject(Join({header, Block(zero, false), end}), Error::invalid_block, "zero offset");
+        Reject(Join({Header(0x40, 0x40), Block("history", true), Block(zero, false), end}), Error::invalid_block, "zero offset, linked");
+        Reject(Legacy(zero), Error::invalid_block, "zero offset, legacy");
+    }
     Reject(Join({header, Word(0), ToBytes("trailing")}), Error::trailing_data, "trailing data");
     Reject(Join({Plain("a"), Buffer(5), Plain("b")}), Error::trailing_data, "frame after padding");
     Reject(Join({Plain("a"), ToBytes("xyz")}), Error::trailing_data, "short trailing data");
