@@ -2,11 +2,28 @@
 #include "arken_image_codecs_v1/encode.hpp"
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <new>
 #include <stdexcept>
 #include <string>
+
+// Largest single allocation, to prove that damaged input cannot amplify memory.
+static std::size_t largestAllocation = 0;
+// Not inlined: GCC would otherwise take the malloc/free pairs for mismatched ones.
+[[gnu::noinline]] void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+    largestAllocation = std::max(largestAllocation, size);
+    return std::malloc(size ? size : 1);
+}
+[[gnu::noinline]] void* operator new(std::size_t size) {
+    if (void* memory = operator new(size, std::nothrow)) return memory;
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void* memory) noexcept { std::free(memory); }
+[[gnu::noinline]] void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+[[gnu::noinline]] void operator delete(void* memory, const std::nothrow_t&) noexcept { std::free(memory); }
 
 namespace {
 namespace icns = arken::fmt::icns;
@@ -355,6 +372,14 @@ void ColourLabels() {
     Bad({{"ic11", Labelled(picture, {Chunk("cICP", {1, 13, 0, 1}), Chunk("cICP", {12, 13, 0, 1})})}}, E::unsupported_png, "two cICP chunks accepted");
     auto broken = Labelled(picture, {Chunk("cICP", {12, 13, 0, 1})}); broken[33 + 14] ^= 1;
     Bad({{"ic11", broken}}, E::invalid_png, "damaged cICP accepted");
+    // Every repeated IHDR used to gain a 44-byte cHRM chunk in the translated copy.
+    Raw repeated;
+    const auto header = Chunk("IHDR", {});
+    for (unsigned i = 0; i < 100'000; ++i) repeated.insert(repeated.end(), header.begin(), header.end());
+    const auto amplified = Family({{"ic11", Labelled(picture, {Chunk("cICP", {12, 13, 0, 1}), repeated})}});
+    largestAllocation = 0;
+    Check(icns::Decode(amplified).error == E::invalid_png, "repeated IHDR accepted");
+    Check(largestAllocation <= amplified.size() + 64, "repeated IHDR amplified to " + std::to_string(largestAllocation) + " bytes");
     const auto good = Labelled(picture, {Chunk("cICP", {12, 13, 0, 1})});
     for (std::size_t cut = 8; cut < good.size(); ++cut) {
         const auto partial = icns::Decode(Family({{"ic11", Raw(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(cut))}}));
