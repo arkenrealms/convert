@@ -1275,5 +1275,8 @@ trees equalled expat's and 68 XML parts were refused for a DOCTYPE. The four
 refused archives are epubcheck's deliberate error cases (two duplicate names,
 two non-UTF-8 names). Rewritten archives total 16.6 MB against 16.5 MB.
 
-Not covered by a test: the 4 GiB archive bound (it needs 4 GiB of data; the
-64 MiB style bounds use the same check) and allocation failure inside stb.
+The unit groups and the oracle script also pass under AddressSanitizer and
+UBSan, with 60000 mutation rounds. A one-off check that failed the n-th
+allocation inside stb (572 positions) gave `allocation_failed` or a complete
+stream each time, without leaks. Not covered by a test: the 4 GiB archive bound,
+which needs 4 GiB of data; `maximumOutputBytes` uses the same check.
