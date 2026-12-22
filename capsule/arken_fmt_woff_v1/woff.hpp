@@ -39,7 +39,7 @@ struct Statistics {
     std::uint32_t glyphs = 0;                 // of the first face read
     std::uint32_t sfntVersion = 0;            // of the first face read
     std::uint32_t sharedTables = 0;           // collection tables stored once for several faces
-    std::uint32_t checksumsCorrected = 0;     // table directory checksums that did not match (repair)
+    std::uint32_t checksumsCorrected = 0;     // directory checksums rewritten (repair, or head summed with its adjustment)
     std::uint32_t adjustmentsCorrected = 0;   // head.checkSumAdjustment values that did not match the file
     std::uint32_t searchFieldsCorrected = 0;  // searchRange/entrySelector/rangeShift
     std::uint32_t unsortedDirectories = 0;
