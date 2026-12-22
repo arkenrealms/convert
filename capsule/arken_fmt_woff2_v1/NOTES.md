@@ -87,4 +87,35 @@ changes, marked `Arken` except the first:
 
 ## Evidence
 
-ORACLE_PLACEHOLDER
+Oracle: fontTools 4.69.1, `tests/oracle.py` (glyphs compared one by one, other tables byte for byte, hmtx by the
+metrics of every glyph). The recorded run used the AddressSanitizer + UBSan build, encoding at quality 2; a run of
+the release build at quality 6 gave the same results for the first two rows.
+
+Corpus: 483 WOFF2 and 730 sfnt files from shallow clones of google/fonts (16 families), w3c/woff2-compiled-tests,
+harfbuzz and fonttools test data, Font Awesome and KaTeX, and the dejavu-fonts 2.37 release asset.
+
+| check | files | equal | other |
+| --- | --- | --- | --- |
+| foreign WOFF2, against fontTools | 483 | 445 | 4 read here but refused by fontTools (bad metadata only), 3 collections read (fontTools cannot open them), 31 refused |
+| sfnt -> WOFF2, read by fontTools | 730 | 699 fonts, 16 collections | 14 `missing_table` (test stubs without cmap, hmtx, ...), 1 `implausible_compression` |
+| WOFF2 written by fontTools, four transform combinations | 1783 | 1783 | |
+
+- Collections are checked through this capsule's own faces, because fontTools does not read WOFF2 collections.
+- All 31 refusals are W3C conformance files that break the specification. Two of them are one file (loca before glyf)
+  that the suite describes as invalid but labels valid; it is refused because the specification orders glyf first.
+- Four W3C format tests marked invalid are still read, as the format allows readers to: a nonzero reserved field, two
+  flavors that disagree with the outlines, and padded final metadata. Bad metadata content is ignored too.
+- The corpus led to the fixes 7 and 8 above and to accepting loca anywhere after glyf in a single font.
+
+The test executable covers round trips at all 12 qualities, second-generation stability, collections, crafted transforms
+against hand-computed tables, every prefix of a font and a collection, every model budget up to the font size, all other limits at
+their boundary, 30,000 mutated files, 20,000 mutated transform streams (in stored Brotli blocks, so that damage reaches
+the transforms), and the registry routes. It passes under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+## Known gaps
+
+1. The encoder does not use the optional hmtx transform (slightly larger files, nothing lost).
+2. Metadata and private data are counted, not carried: the font model has no place for them.
+3. Fonts without head, maxp, hhea, hmtx or cmap are refused, although fontTools opens them.
+4. A one-face collection becomes a plain font; the model does not record the difference.
+5. Not qualified in the assembled server; `docs/FORMATS.md` must be regenerated on integration.
