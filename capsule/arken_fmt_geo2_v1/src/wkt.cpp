@@ -159,7 +159,8 @@ private:
         if (empty()) return emptyPart();
         return list([&] { return line(d); });
     }
-    Value geometry(std::uint32_t depth) {
+    // `parent` is the tag of the enclosing collection; M also holds for members that have none.
+    Value geometry(std::uint32_t depth, std::string_view parent = {}) {
         if (depth > maximumNesting) Fail("limit_exceeded", "Geometry collections are nested more deeply than this conversion admits.");
         auto name = word();
         if (name.empty()) {
@@ -181,6 +182,7 @@ private:
         if (known == knownTypes.end()) reject(name);
         if (tag.empty())
             if (const auto next = peekWord(); next == "Z" || next == "M" || next == "ZM") tag = word();
+        if (tag.empty() && parent == "M") tag = parent; // a third number is Z otherwise
         Dimensions d;
         if (tag == "Z") d = {3, false};
         if (tag == "M") d = {3, true};
@@ -208,7 +210,7 @@ private:
             break;
         case GeometryClass::multiLine: coordinates = list([&] { return line(d); }); break;
         case GeometryClass::multiPolygon: coordinates = list([&] { return polygon(d); }); break;
-        case GeometryClass::collection: coordinates = list([&] { return geometry(depth + 1); }); break;
+        case GeometryClass::collection: coordinates = list([&] { return geometry(depth + 1, tag); }); break;
         }
         return Geometry(budget_, known->type, std::move(coordinates));
     }

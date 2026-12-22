@@ -34,11 +34,18 @@ bool SniffTopoJson(registry::Bytes bytes) {
     return head.starts_with('{') && head.find("\"Topology\"") != std::string::npos;
 }
 bool SniffWkt(registry::Bytes bytes) {
-    auto head = Head(bytes).substr(0, 24);
+    auto head = Head(bytes).substr(0, 256);
     for (auto& c : head)
         if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-    for (const auto* word : {"POINT", "LINESTRING", "POLYGON", "MULTIPOINT", "MULTILINESTRING", "MULTIPOLYGON", "GEOMETRYCOLLECTION", "LINEARRING", "SRID="})
-        if (head.starts_with(word)) return true;
+    if (head.starts_with("SRID=")) return true;
+    // Ordinary text may begin with "Point" as well: require what follows the type name.
+    for (const std::string_view word : {"POINT", "LINESTRING", "POLYGON", "MULTIPOINT", "MULTILINESTRING", "MULTIPOLYGON", "GEOMETRYCOLLECTION", "LINEARRING"}) {
+        if (!head.starts_with(word)) continue;
+        auto at = head.find_first_not_of(" \t\r\n", word.size());
+        while (at < head.size() && (head[at] == 'Z' || head[at] == 'M')) ++at;
+        at = at < head.size() ? head.find_first_not_of(" \t\r\n", at) : std::string::npos;
+        return at != std::string::npos && (head[at] == '(' || head.compare(at, 5, "EMPTY") == 0);
+    }
     return false;
 }
 

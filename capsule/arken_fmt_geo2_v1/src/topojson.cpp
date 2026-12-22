@@ -130,6 +130,18 @@ private:
             budget_.take((least - out.array.size()) * (1 + out.array[0].array.size()));
             while (out.array.size() < least) out.array.push_back(Value(out.array[0]));
         }
+        // Quantising twice moves the ends of a ring apart by a step or two of the grid (us-atlas 3 has such rings).
+        // A wider gap is damage, which the validator rejects.
+        if (ring && quantised_ && !out.array.empty() && !same(out.array.front(), out.array.back())) {
+            bool near = true;
+            for (std::size_t i = 0; i < 2; ++i)
+                near = near && std::fabs(NumberOf(out.array.front().array[i]) - NumberOf(out.array.back().array[i])) <= 2.5 * std::fabs(scale_[i]);
+            if (near) {
+                counts_.add("rings_closed");
+                budget_.take(1 + out.array[0].array.size());
+                out.array.push_back(Value(out.array[0]));
+            }
+        }
         return out;
     }
     Value nested(const Value* arcs, int depth, bool ring) { // depth 0: one line
