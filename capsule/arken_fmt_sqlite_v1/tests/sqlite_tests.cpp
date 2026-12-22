@@ -245,7 +245,7 @@ void Mutate(const Buffer& source, unsigned rounds, std::uint64_t seed) {
         for (std::uint64_t i = 0; i < edits; ++i) {
             // Half of the edits hit the header, the schema page and the page headers.
             const auto page = 512 * (next() % std::max<std::size_t>(bytes.size() / 512, 1));
-            const auto at = next() % 2 ? next() % bytes.size() : std::min(next() % 2 ? next() % 512 : page + next() % 24, bytes.size() - 1);
+            const auto at = next() % 2 ? next() % bytes.size() : std::min<std::uint64_t>(next() % 2 ? next() % 512 : page + next() % 24, bytes.size() - 1);
             bytes[at] = next() % 3 ? std::byte(next() & 0xff) : bytes[at] ^ std::byte(1u << (next() % 8));
         }
         ++mutated;
@@ -295,8 +295,9 @@ bool Oracle() {
         std::printf("SKIPPED: python3 with sqlite3 is not available, the oracle fixtures were not built\n");
         return false;
     }
-    char pattern[] = "/tmp/arken-fmt-sqlite-XXXXXX";
-    const std::filesystem::path directory(mkdtemp(pattern));
+    std::string pattern = (std::filesystem::temp_directory_path() / "arken-fmt-sqlite-XXXXXX").string();
+    Check(mkdtemp(pattern.data()) != nullptr, "no temporary directory");
+    const std::filesystem::path directory(pattern);
     struct Remove { std::filesystem::path path; ~Remove() { std::error_code ignored; std::filesystem::remove_all(path, ignored); } } remove{directory};
     const std::string command = "python3 -I '" ARKEN_FMT_CAPSULE_DIR "/tests/oracle.py' fixtures '" + directory.string() + "'";
     Check(std::system(command.c_str()) == 0, "the oracle failed");

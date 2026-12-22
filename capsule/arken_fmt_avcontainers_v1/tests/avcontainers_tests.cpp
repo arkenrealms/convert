@@ -157,7 +157,8 @@ void AviFiles() {
     // Unfinalised recording: zero sizes.
     auto open = Avi({wave}, Chunk("00wb", one));
     std::fill_n(open.begin() + 4, 4, std::uint8_t(0));
-    const auto movi = std::search(open.begin(), open.end(), "movi", "movi" + 4);
+    constexpr std::string_view tag = "movi";
+    const auto movi = std::search(open.begin(), open.end(), tag.begin(), tag.end());
     std::fill_n(movi - 4, 4, std::uint8_t(0));
     Rejects(av::DecodeAvi, open, "truncated", "open recording");
     result = Run(av::DecodeAvi, open, true);

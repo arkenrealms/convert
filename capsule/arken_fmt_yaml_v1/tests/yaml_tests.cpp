@@ -1,5 +1,5 @@
 #include "dump.hpp"
-#include <chrono>
+#include <ctime>
 #include <limits>
 #include <stdexcept>
 
@@ -253,13 +253,13 @@ void Limits() {
     std::string percent; // text, not directives
     for (int i = 0; i < 100; ++i) percent += "%x\n";
     Check(Read("--- |\n" + percent).value.text == percent && bool(Read("a: \"\n" + percent + "\"")), "text lines counted as directives");
-    // Work stays proportional to the size.
-    const auto start = std::chrono::steady_clock::now();
+    // Work stays proportional to the size (CPU time: other load on the machine does not count).
+    const auto start = std::clock();
     std::string keys(1 << 20, 'a'), spaces = "a: 'x" + std::string(1 << 20, ' ') + "y'", flat = "{";
     for (int i = 0; i < 100000; ++i) flat += "k" + std::to_string(i) + ": [a, b],\n";
     Check(bool(Read(keys)) && bool(Read(spaces)) && bool(Read(flat + "}")), "large inputs rejected");
     Check(Read("- " + std::string(1 << 20, '1')).counts.approximatedNumbers == 1, "long number");
-    Check(std::chrono::steady_clock::now() - start < std::chrono::seconds(60), "large inputs are slow");
+    Check(std::clock() - start < 60 * CLOCKS_PER_SEC, "large inputs are slow");
 }
 
 void Writing() {
