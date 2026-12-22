@@ -18,10 +18,12 @@ recipe `zlib-1.3.1-v1`). Path rules come from `arken_fmt_tar_v1/archive_rules.hp
 - Unix and macOS hosts: permission bits, symlinks, directories; other hosts: trailing slash or DOS directory bit.
 - Before anything is inflated: entry count, sum of declared sizes, a 1032:1 ratio bound per entry, unique paths,
   no path beneath a file or symlink, no overlapping byte ranges. Each entry must then expand to exactly its
-  declared size, use all its compressed bytes and match its CRC-32.
+  declared size, use all its compressed bytes and match its CRC-32. A deflate entry with no bytes at all is empty.
 
-Counted in the report, not carried: `special_entries_skipped` (devices, FIFOs, sockets), `ownership_dropped`,
-`entry_comments_dropped`, `archive_comment_bytes_dropped`, `invalid_times_dropped`, `prefix_bytes_ignored`,
+Counted in the report, not carried: `special_entries_skipped` (devices, FIFOs, sockets
+without data; with data they are files, as Info-ZIP writes piped input), `ownership_dropped`,
+`entry_comments_dropped`, `extra_fields_dropped`, `subsecond_times_rounded` (NTFS),
+`archive_comment_bytes_dropped`, `invalid_times_dropped`, `prefix_bytes_ignored`,
 `trailing_bytes_ignored`, `unreferenced_bytes_ignored` (deleted entries, APK signing blocks).
 
 ## Rejected (code)
