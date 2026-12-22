@@ -194,6 +194,9 @@ void Markup() {
         {"<p>1</p><svg><text>no</text></svg><math><mi>x</mi></math><p>2</p>", "p|1\np|2\n"},
         {"<idx:entry><idx:orth><b>word</b></idx:orth> meaning</idx:entry><idx:entry>two</idx:entry>", "p|<b>word</b> meaning\np|two\n"},
         {"<![CDATA[a <b> &amp;]]>", "p|a <b> &amp;\n"},
+        {"<p><font size=\"7\">Big</font></p><p><font size='+2'>Two <b>x</b></font></p><p><font size=5>a</font> b</p><blockquote><font size=\"6\">Q</font></blockquote><p><font size=7>", "h1|Big\nh2|Two <b>x</b>\np|a b\nh1|Q\n"},
+        {"<blockquote>1</blockquote><blockquote>2</blockquote><blockquote>3</blockquote><blockquote>4</blockquote><blockquote>5</blockquote><blockquote>6</blockquote><blockquote>7</blockquote><blockquote>8</blockquote><p>1234567</p>",
+            "p|1\np|2\np|3\np|4\np|5\np|6\np|7\np|8\np|1234567\n"},
         {"x<", "p|x<\n"}, {"x</", "p|x</\n"}, {"x<a", "p|x<a\n"}, {"x<!", "p|x<!\n"},
     };
     for (const auto& [text, dump] : cases) {

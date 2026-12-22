@@ -77,6 +77,7 @@ DecodeResult Run(std::string_view source, const Limits& limits) {
     report.emplace_back("encoding", header.codepage == 65001 ? "utf-8" : "cp1252");
     report.emplace_back("text_records", std::to_string(header.textRecords));
     report.emplace_back("text_bytes", std::to_string(text.size()));
+    if (header.mobi && db.records.back().substr(0, 4) != "\xe9\x8e\r\n") report.emplace_back("end_record_missing", "true");
     count("text_bytes_beyond_declared", text.size() - header.textLength);
     if (!title.empty()) report.emplace_back("title", Short(title));
     for (const auto& [type, name] : {std::pair<std::uint32_t, const char*>{100, "author"}, {101, "publisher"}, {106, "date"}, {104, "isbn"}, {524, "language"}})
@@ -102,6 +103,7 @@ DecodeResult Run(std::string_view source, const Limits& limits) {
         }
         if (markup) writer.Markup(utf8);
         else writer.Plain(utf8);
+        writer.FlattenLayoutQuotations();
         report.emplace_back("markup", markup ? "true" : "false");
     }
     if (!writer.HasContent()) Fail(Error::no_text);
@@ -131,6 +133,8 @@ DecodeResult Run(std::string_view source, const Limits& limits) {
     count("rules", counts.rules);
     if (first.orthographic != none32 && first.mobi) report.emplace_back("dictionary_index_dropped", "true");
     count("dictionary_entries", counts.dictionaryEntries);
+    count("headings_from_font_size", counts.fontHeadings);
+    count("layout_quotations_flattened", counts.layoutQuotations);
     count("nested_tables_flattened", counts.nestedTables);
     count("merged_cells_flattened", counts.spannedCells);
     count("unknown_entities_kept", counts.unknownEntities);

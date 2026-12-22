@@ -189,6 +189,7 @@ private:
             if (HasText(runs_)) w_.Append(runs_, Top().table == TableState::cell ? " " : "\n", false, false, {});
         }
         w_.Append(runs_, text, bold_ > 0, italic_ > 0, link_);
+        if (!std::all_of(text.begin(), text.end(), Space)) smallest_ = std::min(smallest_, fonts_.empty() ? 3 : fonts_.back());
     }
     void Text(std::string_view raw) {
         if (raw.empty()) return;
@@ -262,11 +263,44 @@ private:
                 block.ordered = top.ordered;
             }
             block.runs = std::move(runs_);
+            if (top.table == TableState::none) FontHeading(block);
             w_.Push(std::move(block));
         }
         runs_.clear();
+        smallest_ = 7;
         separator_ = false;
         space_ = false;
+    }
+
+    // Books written for the first Kindles have no h1..h6: converters set titles in a font
+    // of size 5 to 7 (3 is the body size). A short block entirely in such a font is a heading.
+    void FontHeading(Block& block) {
+        if ((block.kind != BlockKind::paragraph && block.kind != BlockKind::block_quote) || smallest_ < 5) return;
+        std::size_t bytes = 0;
+        for (const auto& run : block.runs) {
+            bytes += run.text.size();
+            if (bytes > 200 || run.text.find('\n') != npos) return;
+        }
+        block.kind = BlockKind::heading;
+        block.level = smallest_ == 5 ? 2 : 1;
+        ++counts_.fontHeadings;
+    }
+    void OpenFont() {
+        int size = fonts_.empty() ? 3 : fonts_.back();
+        if (const auto value = Attribute("size"); value && !value->empty()) {
+            const char sign = value->front();
+            const auto digits = sign == '+' || sign == '-' ? value->substr(1) : *value;
+            if (!digits.empty() && digits.front() >= '0' && digits.front() <= '9') {
+                const int n = digits.front() - '0';
+                size = std::clamp(sign == '+' ? 3 + n : sign == '-' ? 3 - n : n, 1, 7);
+            }
+        }
+        if (fonts_.size() < 1024) fonts_.push_back(size);
+        else ++unmatchedFonts_;
+    }
+    void CloseFont() {
+        if (unmatchedFonts_) --unmatchedFonts_;
+        else if (!fonts_.empty()) fonts_.pop_back();
     }
 
     // ---- containers ----
@@ -541,6 +575,8 @@ private:
             ++bold_;
         } else if (n == "i" || n == "em") {
             ++italic_;
+        } else if (n == "font") {
+            OpenFont();
         } else if (n == "a") {
             Anchor();
         } else if (n == "img" || n == "image") {
@@ -585,6 +621,8 @@ private:
             if (bold_) --bold_;
         } else if (n == "i" || n == "em") {
             if (italic_) --italic_;
+        } else if (n == "font") {
+            CloseFont();
         } else if (n == "a") {
             link_.clear();
         } else if (HeadingLevel(n)) {
@@ -631,13 +669,31 @@ private:
     std::vector<document::Row> rows_;
     std::vector<std::pair<std::string_view, std::string_view>> attributes_;
     std::string scratch_, link_;
-    std::uint64_t bold_ = 0, italic_ = 0;
+    std::vector<int> fonts_;
+    int smallest_ = 7; // Smallest font of the pending block's text.
+    std::uint64_t bold_ = 0, italic_ = 0, unmatchedFonts_ = 0;
     bool separator_ = false, space_ = false, firstInPre_ = false;
     Finder tagEnd_, commentEnd_, cdataEnd_, doubleQuote_, singleQuote_, body_;
     std::array<Finder, 9> skipEnd_{};
 };
 
 void ModelWriter::Markup(std::string_view text) { Parser(*this, text).Run(); }
+
+void ModelWriter::FlattenLayoutQuotations() {
+    // Some converters write every indented paragraph as a block quotation. When most of the
+    // running text is "quoted", the element is layout.
+    std::uint64_t quoted = 0, plain = 0, blocks = 0;
+    for (const auto& block : document_.blocks) {
+        if (block.kind != BlockKind::block_quote && block.kind != BlockKind::paragraph) continue;
+        const bool quote = block.kind == BlockKind::block_quote;
+        blocks += quote;
+        for (const auto& run : block.runs) (quote ? quoted : plain) += run.text.size();
+    }
+    if (blocks < 8 || quoted <= plain) return;
+    for (auto& block : document_.blocks)
+        if (block.kind == BlockKind::block_quote) block.kind = BlockKind::paragraph;
+    counts_.layoutQuotations = blocks;
+}
 
 void ModelWriter::Plain(std::string_view text) {
     // PalmDOC text has one line per paragraph, or hard-wrapped lines with blank lines

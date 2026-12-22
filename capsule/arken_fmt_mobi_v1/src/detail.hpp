@@ -80,7 +80,7 @@ struct Kf8Text {
 struct MarkupCounts {
     std::uint64_t images = 0, internalLinks = 0, otherLinks = 0, scripts = 0, vector = 0, math = 0, media = 0;
     std::uint64_t pageBreaks = 0, rules = 0, dictionaryEntries = 0, unknownEntities = 0, malformedTags = 0;
-    std::uint64_t nestedTables = 0, spannedCells = 0, formControls = 0;
+    std::uint64_t nestedTables = 0, spannedCells = 0, formControls = 0, fontHeadings = 0, layoutQuotations = 0;
 };
 // Feeds UTF-8 markup or plain text into the document model.
 class ModelWriter {
@@ -88,6 +88,7 @@ public:
     ModelWriter(arken::document::v1::Document& document, const Limits& limits) : document_(document), limits_(limits) {}
     void Markup(std::string_view text);     // One HTML-like stream or XHTML file; all containers close at its end.
     void Plain(std::string_view text);      // PalmDOC text without markup.
+    void FlattenLayoutQuotations();         // MOBI 6: quotations used as indentation become paragraphs.
     void Title(const std::string& title);   // Call last: leading level 1 heading unless the book starts with it.
     [[nodiscard]] bool HasContent() const;
     [[nodiscard]] const MarkupCounts& Counts() const noexcept { return counts_; }
