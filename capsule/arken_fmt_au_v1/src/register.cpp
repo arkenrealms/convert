@@ -24,14 +24,35 @@ void arken_fmt_au_register(registry::Registry& target) {
 
     registry::Decoder decoder;
     decoder.format = "au"; decoder.model = std::string(registry::kind::audio);
-    decoder.notes = "Linear PCM 8/16/24/32-bit, any sample rate, up to 8 channels. Other encodings are rejected.";
-    decoder.run = [](registry::Bytes source, const registry::Options&, const registry::Limits& limits) {
-        auto decoded = au::Decode(source, Bounded(limits));
+    decoder.notes = "Linear PCM 8/16/24/32-bit, G.711 mu-law and A-law (to 16-bit) and IEEE float 32/64 (to float_bit_depth); "
+        "any sample rate, up to 8 channels. Other encodings are rejected.";
+    decoder.options = {{"float_bit_depth", "choice:16|24|32", "24",
+        "Integer bit depth that floating-point samples convert to (full scale, rounded to nearest, clipped)."}};
+    decoder.run = [](registry::Bytes source, const registry::Options& options, const registry::Limits& limits) {
+        auto bounded = Bounded(limits);
+        std::string depth = "24";
+        if (!options.choice("float_bit_depth", {"16", "24", "32"}, depth)) bounded.floatBitDepth = 0; // rejected by Decode
+        else bounded.floatBitDepth = depth == "16" ? 16 : depth == "32" ? 32 : 24;
+        auto decoded = au::Decode(source, bounded);
         if (!decoded) return registry::DecodeFailure(std::string(au::ErrorCode(decoded.error)), std::string(au::ErrorMessage(decoded.error)));
         registry::Decoded result;
         result.report = {{"sample_rate", std::to_string(decoded.audio.sampleRate)}, {"channels", std::to_string(decoded.audio.channels)},
             {"bits_per_sample", std::to_string(decoded.audio.bitsPerSample)}, {"frames", std::to_string(decoded.audio.frames)},
             {"annotation_bytes_dropped", std::to_string(decoded.annotationBytes)}};
+        if (decoded.trailingBytes) result.report.push_back({"trailing_bytes_dropped", std::to_string(decoded.trailingBytes)});
+        if (decoded.unknownLength) result.report.push_back({"unknown_length_header", "true"});
+        if (decoded.floatSource) {
+            result.report.push_back({"source_encoding", decoded.encoding == 6 ? "float32" : "float64"});
+            result.report.push_back({"float_source", "true"});
+            result.report.push_back({"clipped_samples", std::to_string(decoded.clippedSamples)});
+            result.report.push_back({"nan_samples", std::to_string(decoded.nanSamples)});
+        } else {
+            if (decoded.encoding == 1 || decoded.encoding == 27) {
+                result.report.push_back({"source_encoding", decoded.encoding == 1 ? "mulaw" : "alaw"});
+                result.report.push_back({"lossy_source", "true"});
+            }
+            if (options.has("float_bit_depth")) result.report.push_back({"float_bit_depth_unused", "true"});
+        }
         result.model = registry::MakeModel(registry::kind::audio, std::move(decoded.audio));
         return result;
     };

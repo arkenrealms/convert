@@ -512,6 +512,33 @@ void composition() {
  const auto deep=opt({{"depth","2"}}),other=opt({{"other","2"}});
  f.expect(r.convert("txt","cur",sample("txt"),deep).failure->code=="deep"&&r.convert("txt","cur",sample("txt")).failure->code=="deep"
   &&r.convert("txt","cur",sample("txt"),other).failure->code=="invalid_options","failure selection among routes");
+ // A step that returns another model kind than it declares never reaches the next step.
+ R::Registry t;const auto plain=[&](const char* id){t.addFormat({id,id,"x",{id},"a/b",{}});};plain("in");plain("out");plain("far");bool encoderRan=false;
+ t.addDecoder({"in","text",{{"empty","boolean","false","x"}},[](R::Bytes,const R::Options& o,const R::Limits&){R::Decoded d;if(o.has("empty"))d.model.kind="text";else d.model=R::MakeModel("number",7);return d;},{}});
+ const auto ran=[&](const R::Model&,const R::Options&,const R::Limits&){encoderRan=true;return R::Encoded{std::nullopt,{std::byte{1}},{}};};
+ t.addEncoder({"out","text",{},ran,{}});
+ t.addDecoder({"far","text",{},[](R::Bytes,const R::Options&,const R::Limits&){R::Decoded d;d.model=R::MakeModel("text",std::string("x"));return d;},{}});
+ t.addFilter({"text",{{"swap","boolean","false","x"}},[](const R::Model&,const R::Options&,const R::Limits&){R::Decoded d;d.model=R::MakeModel("number",7);return d;},{}});
+ t.addTransform({"text","other",{},[](const R::Model&,const R::Options&,const R::Limits&){R::Decoded d;d.model=R::MakeModel("number",7);return d;},{}});
+ t.addEncoder({"in","other",{},ran,{}});
+ const std::array<std::byte,1> one{std::byte{1}};
+ for(const auto& [from,to,options]:{std::tuple{"in","out",opt({})},{"in","out",opt({{"empty","true"}})},{"far","out",opt({{"swap","true"}})},{"far","in",opt({})}}) {
+  const auto result=t.convert(from,to,one,options);f.expect(!result&&result.failure->code=="internal_failure"&&!encoderRan,std::string("a mistyped model reaches the encoder: ")+from+" to "+to);
+ }
+ f.expect(bool(t.convert("far","out",one)),"a correctly typed model converts");
+ // Sniffers on every short prefix, suffix and byte flip of every sample, in buffers of the exact size
+ // (a sanitizer build reports any read past them); SniffFormats would hide an exception.
+ const auto sniffs=[&](const Buffer& bytes) {
+  const Buffer exact(bytes);
+  for(const auto& info:assembly.registry.formats())if(info.sniff)
+   try{(void)info.sniff(exact);}catch(...){f.add("the "+info.id+" sniffer throws on "+std::to_string(exact.size())+" bytes");}
+ };
+ for(const auto& s:assembly.registry.samples()) {
+  for(std::size_t n=0;n<=s.bytes.size()&&n<=64;++n){sniffs({s.bytes.begin(),s.bytes.begin()+std::ptrdiff_t(n)});sniffs({s.bytes.end()-std::ptrdiff_t(n),s.bytes.end()});}
+  if(s.bytes.size()>65536)continue;
+  const auto tail=s.bytes.size()>64?s.bytes.size()-64:0;
+  for(std::size_t i=0;i<s.bytes.size();++i)if(i<64||i>=tail){auto changed=s.bytes;changed[i]=std::byte{0xFF};sniffs(changed);}
+ }
  f.finish("Format registry");
  std::cout<<"PASS registry of "<<assembly.registry.formats().size()<<" formats from "<<R::FormatCapsules().size()<<" capsules plus built-ins; "<<compared<<" conversions equal the typed owners\n";
 }
