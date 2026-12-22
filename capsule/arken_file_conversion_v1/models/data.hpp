@@ -25,26 +25,37 @@ struct Value {
     std::vector<Value> array;          // kind array
     std::vector<Member> object;        // kind object: insertion order preserved; readers reject duplicate names
 
-    [[nodiscard]] static Value Null() { return {}; }
-    [[nodiscard]] static Value Boolean(bool v) { Value x; x.kind = ValueKind::boolean; x.boolean = v; return x; }
-    [[nodiscard]] static Value Integer(std::int64_t v) { Value x; x.kind = ValueKind::integer; x.integer = v; return x; }
-    [[nodiscard]] static Value Unsigned(std::uint64_t v) {
-        Value x;
-        if (v <= static_cast<std::uint64_t>(INT64_MAX)) { x.kind = ValueKind::integer; x.integer = static_cast<std::int64_t>(v); }
-        else { x.kind = ValueKind::unsignedInteger; x.unsignedInteger = v; }
-        return x;
-    }
-    [[nodiscard]] static Value Real(double v) { Value x; x.kind = ValueKind::real; x.real = v; return x; }
-    [[nodiscard]] static Value Text(std::string v) { Value x; x.kind = ValueKind::text; x.text = std::move(v); return x; }
-    [[nodiscard]] static Value Timestamp(std::string v) { Value x; x.kind = ValueKind::timestamp; x.text = std::move(v); return x; }
-    [[nodiscard]] static Value Bytes(std::vector<std::byte> v) { Value x; x.kind = ValueKind::bytes; x.bytes = std::move(v); return x; }
-    [[nodiscard]] static Value Array() { Value x; x.kind = ValueKind::array; return x; }
-    [[nodiscard]] static Value Object() { Value x; x.kind = ValueKind::object; return x; }
+    [[nodiscard]] static Value Null();
+    [[nodiscard]] static Value Boolean(bool v);
+    [[nodiscard]] static Value Integer(std::int64_t v);
+    [[nodiscard]] static Value Unsigned(std::uint64_t v);
+    [[nodiscard]] static Value Real(double v);
+    [[nodiscard]] static Value Text(std::string v);
+    [[nodiscard]] static Value Timestamp(std::string v);
+    [[nodiscard]] static Value Bytes(std::vector<std::byte> v);
+    [[nodiscard]] static Value Array();
+    [[nodiscard]] static Value Object();
 };
 struct Member {
     std::string name; // valid UTF-8
     Value value;
 };
+// Defined once Member is complete: a constexpr std::vector destructor is instantiated on first use.
+inline Value Value::Null() { return {}; }
+inline Value Value::Boolean(bool v) { Value x; x.kind = ValueKind::boolean; x.boolean = v; return x; }
+inline Value Value::Integer(std::int64_t v) { Value x; x.kind = ValueKind::integer; x.integer = v; return x; }
+inline Value Value::Unsigned(std::uint64_t v) {
+    Value x;
+    if (v <= static_cast<std::uint64_t>(INT64_MAX)) { x.kind = ValueKind::integer; x.integer = static_cast<std::int64_t>(v); }
+    else { x.kind = ValueKind::unsignedInteger; x.unsignedInteger = v; }
+    return x;
+}
+inline Value Value::Real(double v) { Value x; x.kind = ValueKind::real; x.real = v; return x; }
+inline Value Value::Text(std::string v) { Value x; x.kind = ValueKind::text; x.text = std::move(v); return x; }
+inline Value Value::Timestamp(std::string v) { Value x; x.kind = ValueKind::timestamp; x.text = std::move(v); return x; }
+inline Value Value::Bytes(std::vector<std::byte> v) { Value x; x.kind = ValueKind::bytes; x.bytes = std::move(v); return x; }
+inline Value Value::Array() { Value x; x.kind = ValueKind::array; return x; }
+inline Value Value::Object() { Value x; x.kind = ValueKind::object; return x; }
 // Readers bound nesting depth (at most 256), node count (Limits::maximumItems) and total
 // text/bytes (Limits::maximumModelBytes) before allocating, and reject invalid UTF-8.
 inline constexpr std::uint32_t maximumValueDepth = 256;
