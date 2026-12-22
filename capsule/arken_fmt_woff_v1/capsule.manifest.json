@@ -1,0 +1,19 @@
+{
+  "key": "arken_fmt_woff_v1",
+  "name": "Arken Format: font containers (TTF, OTF, TTC, WOFF 1.0)",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only reading, validation and canonical writing of sfnt font containers (TrueType, OpenType/CFF, font collections and WOFF 1.0) over the font model, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "stb-image-2.30-v1",
+      "scope": "private",
+      "components": [
+        "image"
+      ],
+      "reason": "Pinned memory-only zlib inflate (fixed output buffer) and deterministic deflate for WOFF 1.0 tables."
+    }
+  ]
+}
