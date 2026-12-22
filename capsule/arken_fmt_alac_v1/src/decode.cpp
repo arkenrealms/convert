@@ -124,8 +124,10 @@ void Run(Bytes source, const mp4::Movie& movie, const DecodeOptions& options, co
         // The decoder only reads through this pointer.
         BitBufferInit(&buffer, const_cast<std::uint8_t*>(reinterpret_cast<const std::uint8_t*>(packet->data())), static_cast<std::uint32_t>(packet->size()));
         std::uint32_t count = 0;
-        if (decoder.Decode(&buffer, raw, config.frameLength, channels, &count) != 0 || count == 0 || count > config.frameLength)
+        if (decoder.Decode(&buffer, raw, config.frameLength, channels, &count) != 0 || count > config.frameLength)
             throw Failed{Error::corrupt_packet, mp4::Error::none, i + 1};
+        // CoreAudio may close a file with a packet of no frames.
+        if (count == 0) { ++report.emptyPackets; continue; }
         if (count > capacity - frames) throw Failed{Error::sample_limit};
         const auto base = samples.size();
         samples.resize(base + std::size_t(count) * channels);

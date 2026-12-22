@@ -50,6 +50,7 @@ struct Bits {
     Buffer out;
     unsigned used = 0;
     void put(std::uint64_t value, unsigned count) {
+        for (; count > 64; --count) put(0, 1);
         while (count-- > 0) {
             if (used == 0) out.push_back(std::byte{0});
             out.back() |= std::byte(((value >> count) & 1) << (7 - used));
@@ -283,7 +284,14 @@ void Packets() {
     };
     { Bits b; Escape(b, 0, 16, {1, 2}); b.align(); b.out.resize(9); rejected(b, "packet without end element accepted"); }
     { Bits b; Escape(b, 0, 16, {1, 2, 3, 4, 5}); b.put(7, 3); rejected(b, "packet longer than the frame length accepted"); }
-    { Bits b; Escape(b, 0, 16, {}); b.put(7, 3); rejected(b, "empty packet accepted"); }
+    {   // An empty packet is fine behind audio, but is no audio by itself.
+        Bits b, empty;
+        Escape(b, 0, 16, {1, 2, 3, 4}); b.put(7, 3);
+        Escape(empty, 0, 16, {}); empty.put(7, 3);
+        const auto decoded = alac::Decode(File(mono, {b.out, empty.out}, 1));
+        Check(decoded && decoded.audio.frames == 4 && decoded.report.packets == 2 && decoded.report.emptyPackets == 1, "empty final packet");
+        Check(decode(empty, mono).error == alac::Error::no_samples, "file without frames accepted");
+    }
     { Bits b; b.put(7, 3); rejected(b, "packet without audio accepted"); }
     { Bits b; Escape(b, 0, 16, {1}); b.put(7, 3); rejected(b, "missing channel accepted", 2); }
     { Bits b; Escape(b, 0, 16, {1}); Escape(b, 0, 16, {1}); b.put(7, 3); rejected(b, "extra channel accepted"); }
@@ -293,9 +301,18 @@ void Packets() {
     { Bits b; b.put(5, 3); b.put(0, 60); rejected(b, "program element accepted"); }
     { Bits b; b.put(0, 3); b.put(0, 4); b.put(1, 12); b.put(0, 80); rejected(b, "reserved header bits accepted"); }
     { Bits b; b.put(0, 3); b.put(0, 16); b.put(6, 4); b.put(0, 400); rejected(b, "shift 3 accepted", 1, 24); }
-    { Bits b; b.put(0, 3); b.put(0, 16); b.put(2, 4); b.put(0, 400); rejected(b, "shifted 16-bit accepted"); }
+    { Bits b; b.put(0, 3); b.put(0, 16); b.put(4, 4); b.put(0, 400); rejected(b, "shift of all 16 bits accepted"); }
     { Bits b; b.put(1, 3); b.put(0, 16); b.put(0, 4); b.put(0, 800); rejected(b, "33-bit pair accepted", 2, 32); }
     { Bits b; b.put(1, 3); b.put(0, 16); b.put(0, 4); b.put(32, 8); b.put(1, 8); b.put(0, 800); rejected(b, "mix shift 32 accepted", 2); }
+    {   // Shifted 20-bit audio: no prediction, one residual behind the escape prefix.
+        Bits b;
+        b.put(0, 3); b.put(0, 16); b.put(10, 4); b.put(1, 32); b.put(0, 16); b.put(0, 8); b.put(4 << 5, 8); // one frame, order 0
+        b.put(0x5a, 8);  // low byte
+        b.put(0x1ff, 9); b.put(2 * 0x123 - 1, 12); // escape prefix, then the 12-bit residual -0x123
+        b.put(7, 3);
+        const auto decoded = decode(b, Cookie(4, 20, 1), 1, 20);
+        Check(decoded && decoded.audio.samples == std::vector<std::int32_t>({-0x123 * 256 + 0x5a}), "shifted 20-bit packet");
+    }
     // A prediction order above the packet length must stay inside the buffers: valid or rejected.
     { Bits b; b.put(0, 3); b.put(0, 16); b.put(0, 4); b.put(0, 16); b.put(0xf0, 8); b.put((4 << 5) | 30, 8); b.put(0, 480 + 400); b.put(7, 3); (void)decode(b, Cookie(1, 16, 1)); ++checks; }
 }
