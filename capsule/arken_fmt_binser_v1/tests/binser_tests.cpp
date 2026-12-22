@@ -228,8 +228,8 @@ void Cbor() {
         bytes.resize(bytes.size() + size, std::byte{1});
         return bs::ReadCbor(bytes);
     };
-    Check(large(1024).value.kind == ValueKind::text && large(1024).value.text.size() == 2464, "1024-byte bignum");
-    Check(large(1025).value.kind == ValueKind::object && Reported(large(1025).report, "bignums_as_tags") == "1", "1025-byte bignum");
+    Check(large(512).value.kind == ValueKind::text && large(512).value.text.size() == 1231, "512-byte bignum");
+    Check(large(513).value.kind == ValueKind::object && Reported(large(513).report, "bignums_as_tags") == "1", "513-byte bignum");
     // Indefinite lengths.
     Reads(cbor, "5f42010243030405ff", "h'0102030405'");
     Reads(cbor, "7f657374726561646d696e67ff", "\"streaming\"");
