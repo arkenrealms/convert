@@ -471,6 +471,33 @@ static PVG_FT_Outline* ft_outline_convert_dash(const plutovg_path_t* path, const
 
 static PVG_FT_Outline* ft_outline_convert_stroke(const plutovg_path_t* path, const plutovg_matrix_t* matrix, const plutovg_stroke_data_t* stroke_data)
 {
+    /* The stroker works on a uniformly scaled path. Under any other transform the path is
+       stroked in user space (scaled for precision, with the device origin moved to zero)
+       and the finished outline is transformed. */
+    plutovg_matrix_t stroke_matrix;
+    double post[4] = {1, 0, 0, 1};
+    bool transform_outline = false;
+    {
+        const double a = matrix->a, b = matrix->b, c = matrix->c, d = matrix->d;
+        const double tolerance = 1e-3 * (fabs(a) + fabs(b) + fabs(c) + fabs(d));
+        const bool rotation = fabs(a - d) <= tolerance && fabs(b + c) <= tolerance;
+        const bool reflection = fabs(a + d) <= tolerance && fabs(b - c) <= tolerance;
+        const double determinant = a * d - b * c;
+        const double uniform = fmax(hypot(a, b), hypot(c, d));
+        if(!rotation && !reflection && uniform > 0.0 && uniform < 1e15 && fabs(determinant) > 1e-9 * uniform * uniform) {
+            const double e = matrix->e, f = matrix->f;
+            const double x0 = (c * f - d * e) / determinant;
+            const double y0 = (b * e - a * f) / determinant;
+            plutovg_matrix_init(&stroke_matrix, (float)uniform, 0.f, 0.f, (float)uniform, (float)(-x0 * uniform), (float)(-y0 * uniform));
+            post[0] = a / uniform;
+            post[1] = b / uniform;
+            post[2] = c / uniform;
+            post[3] = d / uniform;
+            matrix = &stroke_matrix;
+            transform_outline = true;
+        }
+    }
+
     double scale_x = sqrt(matrix->a * matrix->a + matrix->b * matrix->b);
     double scale_y = sqrt(matrix->c * matrix->c + matrix->d * matrix->d);
 
@@ -526,6 +553,13 @@ static PVG_FT_Outline* ft_outline_convert_stroke(const plutovg_path_t* path, con
     PVG_FT_Stroker_Export(stroker, stroke_outline);
     for(int i = 0; i < stroke_outline->n_points; i++) {
         PVG_FT_Vector* point = &stroke_outline->points[i];
+        if(transform_outline) {
+            const double x = (double)point->x;
+            const double y = (double)point->y;
+            point->x = (PVG_FT_Pos)lround(plutovg_clamp(post[0] * x + post[2] * y, -1e15, 1e15));
+            point->y = (PVG_FT_Pos)lround(plutovg_clamp(post[1] * x + post[3] * y, -1e15, 1e15));
+        }
+
         point->x = plutovg_clamp(point->x, -STROKE_BAND, STROKE_BAND);
         point->y = plutovg_clamp(point->y, -STROKE_BAND, STROKE_BAND);
     }

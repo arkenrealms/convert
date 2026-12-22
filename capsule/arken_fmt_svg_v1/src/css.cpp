@@ -106,7 +106,7 @@ std::size_t BlockEnd(std::string_view s, std::size_t at) {
     return std::string_view::npos;
 }
 bool IsNoop(std::string_view value) {
-    return value.empty() || value == "none" || value == "normal" || value == "auto" || value == "initial" || value == "inherit" || value == "unset";
+    return value.empty() || value == "none" || value == "normal" || value == "auto" || value == "srgb" || value == "optimizequality" || value == "fill" || value == "initial" || value == "inherit" || value == "unset";
 }
 void EmitDeclaration(std::string& out, std::string_view name, const std::string& value, bool important) {
     out.append(name).append(":").append(value);
@@ -153,9 +153,9 @@ std::string Rewrite(std::string_view css, Omissions& omissions, bool keepImporta
         }
         if (!Rendered(name)) {
             static constexpr std::string_view visible[] = {"mix-blend-mode", "transform", "rotate", "scale", "translate", "paint-order",
-                "vector-effect", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "clip", "background", "background-color"};
+                "vector-effect", "transform-origin", "color-interpolation", "image-rendering", "mask-mode", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "clip", "background", "background-color"};
             for (const auto candidate : visible)
-                if (name == candidate && !IsNoop(Lower(value))) ++omissions.cssProperties;
+                if (name == candidate) CountUnsupported(value, omissions);
             return;
         }
         if (RewriteValue(name, value, omissions)) EmitDeclaration(out, name, value, important);
@@ -353,12 +353,18 @@ bool RewriteValue(std::string_view name, std::string& value, Omissions& omission
             return true;
         }
     }
+    if (name == "overflow" && (lowered == "scroll" || lowered == "clip")) { value = "hidden"; return true; }
+    if (name == "overflow" && lowered == "auto") { value = "visible"; return true; }
+    if (const auto icc = view.find("icc-color("); icc != std::string_view::npos && icc > 0) view = Trim(view.substr(0, icc));
     if (lowered == "initial" || lowered == "unset" || lowered == "revert") return false;
     static constexpr std::string_view unsupported[] = {"context-fill", "context-stroke", "lab(", "lch(", "oklab(", "oklch(", "hwb(", "color(", "color-mix(", "light-dark("};
     for (const auto prefix : unsupported)
         if (lowered.starts_with(prefix)) { ++omissions.cssProperties; return false; }
     value = std::string(view);
     return true;
+}
+void CountUnsupported(std::string_view value, Omissions& omissions) {
+    if (!IsNoop(value.size() < 64 ? Lower(Trim(value)) : std::string("x"))) ++omissions.cssProperties;
 }
 std::string RewriteDeclarations(std::string_view css, Omissions& omissions) {
     return Rewrite(StripComments(css), omissions, false);

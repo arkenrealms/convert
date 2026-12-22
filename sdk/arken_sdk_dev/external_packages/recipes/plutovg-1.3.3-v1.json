@@ -111,7 +111,7 @@
   "patches": [
     {
       "path": "patches/generated/plutovg-1.3.3/source/plutovg-blend.c",
-      "sha256": "6079780999fc8460057dff6f78611004c9021eb1d8833a8b4ccce70d437705b1",
+      "sha256": "c6152a03548d15fa163f86ce70838223b0069d6716a2b2521869d3c1d3010593",
       "replacementPath": "source/plutovg-blend.c",
       "expectedSourceSha256": "3da9df7f69631fd9a907b8066b4e102bf7e0b93f134197d1d746201a82c2aa5a"
     },
@@ -123,13 +123,13 @@
     },
     {
       "path": "patches/generated/plutovg-1.3.3/source/plutovg-path.c",
-      "sha256": "9ca95163a10f36613cf54c94ce427f196320aba5db67d44aff570d364eeb2f36",
+      "sha256": "f9052f18a29caadb4e462f2aa65aa54b98262b2bccce415519fe3daefe9270e2",
       "replacementPath": "source/plutovg-path.c",
       "expectedSourceSha256": "5d2eaec19062a1c2ba336bccfca1bdd20828dce7fa669a21882cbb0a0c5c7276"
     },
     {
       "path": "patches/generated/plutovg-1.3.3/source/plutovg-rasterize.c",
-      "sha256": "2efe3abb5929d18413379a5e255b89ac726a16cf0ff9b46e8b00f54b17bc0b36",
+      "sha256": "91f661d4becbf0dddd8316aea2d76fa4f5e7cb191d39798cff81167a17afaf56",
       "replacementPath": "source/plutovg-rasterize.c",
       "expectedSourceSha256": "49bf5959ad21930c7f9dc17d7fc9b662b4a53b78ece63c93b2ad1eea667ef4e3"
     },

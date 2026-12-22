@@ -362,7 +362,10 @@ private:
         auto& omissions = out_.omissions;
         const auto kind = Classify(local);
         const bool inSwitch = !open_.empty() && open_.back().isSwitch;
-        const bool drawable = kind == Kind::emit || kind == Kind::change || kind == Kind::text || kind == Kind::foreignObject;
+        // Conditional attributes only apply to elements that are drawn themselves.
+        static constexpr std::string_view resources[] = {"clipPath", "defs", "linearGradient", "marker", "mask", "pattern", "radialGradient", "stop", "symbol"};
+        const bool resource = std::find(std::begin(resources), std::end(resources), local) != std::end(resources);
+        const bool drawable = (kind == Kind::emit && !resource) || kind == Kind::change || kind == Kind::text || kind == Kind::foreignObject;
         if (!root && drawable && (!conditionsHold() || (inSwitch && open_.back().selected))) {
             ++omissions.conditional;
             frame.skip = true;
@@ -391,7 +394,7 @@ private:
             case Kind::change: frame.isSwitch = true; break;
             case Kind::emit: break;
         }
-        if (inSwitch) open_.back().selected = true;
+        if (inSwitch && !resource) open_.back().selected = true;
         frame.emitted = kind == Kind::change ? std::string_view("g") : local;
         writeElement(frame.emitted, root);
     }
@@ -422,10 +425,11 @@ private:
             if (root && name == "width") { width = ParseSize(value); continue; }
             if (root && name == "height") { height = ParseSize(value); continue; }
             if (root && name == "viewBox") { viewBox = std::move(value); continue; }
+            if (name == "pathLength" || (name == "transform" && (root || tag == "symbol"))) { CountUnsupported(value, omissions); continue; }
             if (name == "filter") { if (Trim(value) != "none") ++omissions.filters; continue; }
-            if (name == "vector-effect" || name == "paint-order" || name == "mix-blend-mode") {
-                const auto text = Trim(value);
-                if (text != "none" && text != "normal") ++omissions.cssProperties;
+            if (name == "vector-effect" || name == "paint-order" || name == "mix-blend-mode" || name == "transform-origin"
+                || name == "color-interpolation" || name == "image-rendering" || name == "mask-mode" || name == "fr") {
+                CountUnsupported(name == "fr" && Trim(value) == "0" ? std::string_view() : std::string_view(value), omissions);
                 continue;
             }
             if (!std::all_of(name.begin(), name.end(), [](char c) { return static_cast<std::uint8_t>(c) < 0x80; })) continue;
@@ -454,7 +458,7 @@ private:
     }
     static bool IsPaintProperty(std::string_view name) {
         static constexpr std::string_view names[] = {"fill", "stroke", "clip-path", "mask", "marker-start", "marker-mid", "marker-end",
-            "color", "stop-color"};
+            "color", "stop-color", "overflow"};
         return std::find(std::begin(names), std::end(names), name) != std::end(names);
     }
     static std::string dropSizes(std::string_view style) {
