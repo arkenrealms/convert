@@ -28,7 +28,7 @@ registry::Encoded Run(const registry::Model& model, const registry::Options& opt
     result.report = {{"colors_before", std::to_string(encoded.colorsBefore)}, {"colors_after", std::to_string(encoded.colorsAfter)},
         {"quantized", Flag(encoded.quantized)}, {"dithered", Flag(encoded.dithered)},
         {"alpha_thresholded", std::to_string(encoded.alphaThresholded)},
-        {"transparent_pixels", std::to_string(encoded.transparentPixels)}, {"pixels_lossy", Flag(encoded.lossy())}};
+        {"transparent_pixels", std::to_string(encoded.transparentPixels)}, {"lossy_output", Flag(encoded.lossy())}};
     if (encoded.transparentRgbDropped)
         result.report.push_back({"transparent_rgb_dropped", std::to_string(encoded.transparentRgbDropped)});
     if (image.frameCount > 1) result.report.push_back({"frames_not_written", std::to_string(image.frameCount - 1)});
@@ -46,7 +46,7 @@ void arken_fmt_gifw_register(registry::Registry& target) {
         {"dither", "boolean", "false", "Floyd-Steinberg dithering when the colours have to be reduced."}};
     encoder.notes = "One still GIF89a frame, up to 65535x65535, not interlaced. Exact when the colours fit the palette; "
         "otherwise reduced by median cut. Partial alpha becomes opaque or transparent. Animation is not written.";
-    encoder.lossy = true; // GIF cannot hold every RGBA8 image; pixels_lossy reports each conversion
+    // Encoder::lossy stays false: lossy_output says per conversion whether anything was lost.
     encoder.run = Run;
     target.addEncoder(std::move(encoder));
 
