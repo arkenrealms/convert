@@ -208,6 +208,18 @@ private:
                     next.breakAfter = c == 0x2010;
                     c = '-';
                 }
+                if (c >= 0xFB00 && c <= 0xFB04) { // Latin f-ligatures: plain letters keep the word in one font
+                    ++tally.ligaturesExpanded;
+                    constexpr std::string_view letters[] = {"ff", "fi", "fl", "ffi", "ffl"};
+                    const auto expansion = letters[c - 0xFB00];
+                    for (const char letter : expansion.substr(0, expansion.size() - 1)) {
+                        next.scalar = static_cast<unsigned char>(letter);
+                        next.oblique = run.italic && !style.code;
+                        out.push_back(next);
+                        ++column;
+                    }
+                    c = static_cast<unsigned char>(expansion.back());
+                }
                 if (RightToLeft(c)) ++tally.rightToLeftCharacters;
                 else if (Complex(c)) ++tally.complexScriptCharacters;
                 else if (Combining(c)) ++tally.combiningMarks;
@@ -256,6 +268,7 @@ private:
         }
         if (!embedded(font).has(c.scalar)) {
             if (font == monoFont && sans_.has(c.scalar)) font = sansFont;
+            else if (embedded(font).substitutes(c.scalar)) ++tally.lettersSubstituted;
             else ++tally.missingGlyphs;
         }
         c.font = font;
