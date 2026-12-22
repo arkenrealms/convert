@@ -65,3 +65,27 @@ real element sizes, including the member names repeated on every row. Generated 
 
 ## Proof
 
+- `tests/databridge_tests.cpp`: exact expected values for every rule above, each budget at its
+  exact need and one below, every option and its rejection, wrong and missing models, and all
+  transforms through a `Registry` of CSV, JSON and text-dump stubs (`tests/stubs.hpp`, sharing no
+  code with the bridges). 20,000 random values (table -> arrays -> table and table -> document ->
+  table keep the cells), 20,000 random cells, every truncation and 1,500 seeded mutations per route.
+- `tests/oracle.py` (run by hand; Python `csv`, `json`, `decimal` recompute every result):
+  400 generated CSV files and 400 generated JSON files; from public repositories, 479 CSV files
+  (fivethirtyeight/data; 17 more are not UTF-8 and 9 exceed the script's 8 MiB cap), 35 JSON tables
+  (samayo/country-json) and the 105 usable files of nst/JSONTestSuite `test_parsing` (8 refused by
+  the stub reader). No mismatch.
+- Real office files through the document capsule's own readers (scratch driver, not committed):
+  348 XLSX files of jmcnamara/XlsxWriter against openpyxl, 5,237 cells (for the 39 date
+  cells only that a date text arrived): 347 files agree and one
+  differs because openpyxl leaves `_x005F_` escapes undecoded. 46 DOCX files of
+  python-openxml/python-docx: 33 have no table (`no_table`), 11 agree with python-docx, 2 differ in
+  how the DOCX reader presents a nested table and vertically merged cells.
+- The test executable is clean under AddressSanitizer and UndefinedBehaviorSanitizer (GCC 13).
+
+## Known gaps
+
+1. The table model holds no UTC offset, so such timestamps reach a spreadsheet as text.
+2. Nested objects are not flattened into columns; use `data_path` to reach an inner list.
+3. ODS display text (currency, percent) is dropped; only the canonical value crosses.
+4. Several tables of one document need one conversion each (`table_index`).
