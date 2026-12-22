@@ -17,6 +17,7 @@ public:
         std::vector<Node*> nodes; // open elements inside a record; the vector owning a child is never resized while the child is open
         Node record;
         bool root = false, records = false;
+        std::uint64_t before = 0;
         while (at_ < s_.size()) {
             if (s_[at_] != '<') {
                 const auto end = std::min(s_.find('<', at_), s_.size());
@@ -68,6 +69,7 @@ public:
                 nodes.pop_back();
                 if (nodes.empty()) {
                     context_.entry();
+                    context_.items = before; // the elements of one record are temporary: only the model counts
                     onRecord(record);
                     record = {};
                 } else if (closed->name == "style") { // style runs are flattened
@@ -99,6 +101,7 @@ public:
                 placed = &nodes.back()->children.back();
             } else if (records && node.name == "record") {
                 record = std::move(node);
+                before = context_.items;
                 placed = &record;
             } else if (node.name == "records") records = !empty;
             else if (!path.empty()) context_.tally.add("elements_outside_records_dropped");

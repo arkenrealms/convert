@@ -34,7 +34,7 @@ public:
                 const auto mapped = BibtexToCslType(own);
                 if (mapped == type || (mapped.empty() && type == "document")) entry = own;
             }
-        out_.append("@").append(entry).append("{").append(key);
+        out_.append("@").append(entry).append("{").append(key).append(",\n");
         const auto mapped = BibtexToCslType(entry);
         if (mapped != type && !(mapped.empty() && type == "document")) put("csl-type", KnownType(type) ? std::string(type) : encoded(type));
         names("author", "author");
@@ -93,17 +93,21 @@ public:
         text("annote", "annotation");
         for (const auto& member : item_.object) other(member);
         if (custom) customFields(*custom);
-        out_ += "\n}\n";
+        out_ += "}\n";
         CheckOutput(context_, out_.size());
     }
 
 private:
     bool put(const std::string& field, std::string value, bool braces = true) {
         if (!written_.insert(field).second) return false;
-        out_.append(",\n  ").append(field).append(" = ");
+        if (written_.size() > 1) { // the comma of the field before
+            out_.insert(out_.size() - 1, ",");
+        }
+        out_.append("  ").append(field).append(" = ");
         if (braces) out_ += '{';
         out_ += value;
         if (braces) out_ += '}';
+        out_ += '\n';
         return true;
     }
     void dropped(std::string_view name) {
