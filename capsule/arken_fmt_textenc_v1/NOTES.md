@@ -79,7 +79,7 @@ Source, decoded text and output are bounded by the registry limits, checked whil
 ## Evidence
 
 - **CPython 3.13.18 codecs** (`tools/oracle.py codecs`): every one- and two-byte code of all 83 encodings, every
-  EUC-JP three-byte code and EUC-KR composed syllable, about 252,000 GB18030 four-byte codes and random UTF-8/16/32
+  EUC-JP three-byte code and EUC-KR composed syllable, 250,400 GB18030 four-byte codes and random UTF-8/16/32
   sequences (6,304,032 decodings), every BMP character plus 5,000 others in each encoding, and 400 generated texts per
   encoding in both directions: no differences outside the deliberate ones listed above.
 - **Test suite**: hashes of every table in both directions; five articles of the Declaration in 34 language versions
@@ -92,6 +92,7 @@ Source, decoded text and output are bounded by the registry limits, checked whil
   on others. Shift_JIS, Big5, GB2312, EUC-KR and TIS-620 labels also count as right when read as their Windows or
   GB18030 superset.
 - Truncation sweep, 150 seeded mutations and 50 random inputs for each encoding, limits at their boundary, determinism.
+- The suite passes under AddressSanitizer and UndefinedBehaviorSanitizer (GCC 13).
 
 ## Known gaps
 
