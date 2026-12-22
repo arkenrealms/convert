@@ -72,17 +72,17 @@ detected there; `unknown_length_header` says so.
   every codec/container pair at 1, 2 and 6 channels and our samples must equal FFmpeg's exactly,
   apart from the trimmed padding above; float at 16/24/32 bits against the policy in Python and
   against FFmpeg at 16 and 32; piped headers; our w64/rf64/caf/raw output read back by FFmpeg.
-- Corpus (never committed): 562 WAV/AIFF/CAF files from 16 public repositories (rochars/wavefile,
+- Corpus (never committed): 605 WAV/AIFF/CAF files from about 20 public repositories (rochars/wavefile,
   jstrait/wavefile, scipy, python-soundfile, go-audio, libbw64, ebu_adm_renderer, taglib, mutagen,
   CPython, flac, marsyas, AudioKit, AudioFile, Signal-iOS, WordPress-iOS and others).
   - 396 finalised integer files fail fast with `handled_by_builtin`.
-  - 107 of the files decoded here equal FFmpeg sample for sample; 2 more equal it up to the
+  - 126 of the files decoded here equal FFmpeg sample for sample; 2 more equal it up to the
     `fact` length (float compared at 32 bits); 7 valid files hold zero frames.
-  - 8 differ from FFmpeg or have no FFmpeg result: 5 RIFX integer files (FFmpeg 6.1 plays 16 and
-    24-bit RIFX with swapped bytes; for the 8 kHz file the big-endian reading was confirmed as the
+  - 9 differ from FFmpeg or have no FFmpeg result: 6 RIFX integer files (FFmpeg 6.1 plays 16 and
+    24-bit RIFX with swapped bytes; for one 8 kHz file the big-endian reading was confirmed as the
     smooth waveform), 2 RIFX files it refuses, and 1 float64 file differing only in 3 NaN/overflow
     samples, where the policy above applies.
-  - The rest are deliberate defects of the fixture suites, codecs rejected by name (MP3 in WAV,
+  - The other 65 are typed rejections: deliberate defects of the fixture suites, codecs rejected by name (MP3 in WAV,
     AAC in CAF, a proprietary AIFF-C type), depths above 32-bit and more than 8 channels.
   - The corpus led to `container_size_corrected` (two encoder outputs with a short RIFF size);
     the FFmpeg oracle led to `alignment_bytes_dropped`.
