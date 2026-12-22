@@ -1,4 +1,5 @@
 #include "arken_fmt_radiance_v1/radiance.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -28,7 +29,7 @@ std::string_view Token(std::string_view& text) {
 bool Number(std::string_view token, double& out) {
     if (token.starts_with('+')) token.remove_prefix(1);
     double value = 0;
-    const auto result = std::from_chars(token.data(), token.data() + token.size(), value);
+    const auto result = number_text::FromChars(token.data(), token.data() + token.size(), value);
     if (result.ec != std::errc{} || result.ptr != token.data() + token.size() || !std::isfinite(value)) return false;
     out = value;
     return true;
