@@ -393,6 +393,59 @@ void Sweeps() {
         }
     }
 }
+// Found in independent review.
+void ReviewRegressions() {
+    const auto piece = [](const std::string& text, const char* name = "stdout") {
+        return std::string(R"({"output_type":"stream","name":")") + name + R"(","text":")" + text + "\"}";
+    };
+    const auto image = std::string(R"({"output_type":"display_data","metadata":{},"data":{"image/png":"AA=="}})");
+    const auto lone = Book(Code("x", piece("a") + "," + piece("\\n") + "," + piece("b")));
+    Equal(Markdown(lone), "```python\nx\n```\n\n```text\na\nb\n```\n", "a lone line break between stream pieces");
+    const auto counted = nb::ToMarkdown(Bytes(lone)).counts;
+    Check(counted.outputsWritten == 3 && counted.outputsWithoutText == 0, "stream pieces miscounted");
+    Equal(Markdown(Book(Code("x", piece("  ") + "," + piece("b")))), "```python\nx\n```\n\n```text\n  b\n```\n", "indentation in its own piece");
+    Equal(Markdown(Book(Code("x", piece("a\\u001b[3") + "," + piece("1mb\\r") + "," + piece("\\nc")))),
+        "```python\nx\n```\n\n```text\nab\nc\n```\n", "an escape sequence and a line break split between pieces");
+    Equal(Markdown(Book(Code("x", piece("a") + "," + image + "," + piece("b")))),
+        "```python\nx\n```\n\n```text\na\n```\n\n```text\nb\n```\n", "streams around an image stay apart");
+    const auto blank = nb::ToMarkdown(Bytes(Book(Code("x", piece(" ") + "," + piece("\\n") + "," + piece("e", "stderr"))))).counts;
+    Check(blank.outputs == 3 && blank.outputsWithoutText == 2 && blank.outputsWritten == 1, "blank stream miscounted");
+    Equal(Markdown(R"({"metadata":{},"nbformat":2,"worksheets":[{"cells":[{"cell_type":"code","input":["x"],"language":"python","outputs":[{"output_type":"stream","text":["1"]},{"output_type":"stream","text":["2"]}]}]}]})"),
+        "```python\nx\n```\n\n```text\n1\n```\n\n```text\n2\n```\n", "version 2 stream pieces");
+    Equal(Markdown(R"({"metadata":{},"nbformat":3,"nbformat_minor":0,"worksheets":[{"cells":[{"cell_type":"code","source":["x"],"language":"python","outputs":[]}]}]})"),
+        "```python\nx\n```\n", "version 3 code under the version 4 name");
+    Equal(Markdown(Book(Code("x", R"({"output_type":"error","ename":"A","ename":"B","evalue":"1","evalue":"2","traceback":[]})"))),
+        "```python\nx\n```\n\n```text\nB: 2\n```\n", "duplicate error members");
+
+    // A fence on a list item's own line closes inside the item or ends with it.
+    const std::string listed = "1. ```\n   a\n   ```\n\n```\nb\n```";
+    Equal(Markdown(Book(Text(listed))), listed + "\n", "fence in a list item");
+    const std::string ended = "- ```\n  a\n\n```\nb\n```";
+    Equal(Markdown(Book(Text(ended))), ended + "\n", "fence ended by its list item");
+    Equal(Markdown(Book(Text("- ```\n  a\n  ```\n```\nb"))), "- ```\n  a\n  ```\n```\nb\n```\n", "open fence after a list item");
+
+    // Commented text that starts with "%%" reads as a cell marker and is reported.
+    Check(nb::ToPython(Bytes(Book(Text("a\n%% b\n%%") + "," + Text("%% c", "raw")))).counts.cellMarkers == 3, "commented markers not counted");
+    Check(nb::ToPython(Bytes(Book(Code("%%bash\n# %% a")))).counts.cellMarkers == 0, "commented code miscounted");
+
+    // The report shortens a language name between characters.
+    registry::Registry target;
+    arken_fmt_ipynb_register(target);
+    std::string name(63, 'x');
+    const auto book = Book(Code("x"), "{\"language_info\":{\"name\":\"" + name + "\xc3\xa9y\"}}");
+    const auto encoded = target.transcoders()[0].run(Bytes(book), {}, {});
+    Check(bool(encoded), "long language rejected");
+    for (const auto& [key, value] : encoded.report)
+        if (key == "language") Equal(value, name, "language cut inside a character");
+
+    // Link definitions are part of the document model's budget.
+    std::string many;
+    for (int i = 0; i < 2000; ++i) many += "[" + std::to_string(i) + "]: b\n";
+    nb::Limits limits;
+    limits.maximumModelBytes = 100'000;
+    Check(nb::ToDocument(Bytes(Book(Text(many + "\ntext"))), {}, limits).error == nb::Error::model_limit, "definitions outside the budget");
+    Check(bool(nb::ToDocument(Bytes(Book(Text(many + "\ntext"))))), "definitions rejected");
+}
 }
 
 int main(int argc, char** argv) {
@@ -407,6 +460,7 @@ int main(int argc, char** argv) {
         LimitBoundaries();
         Hostile();
         Registry();
+        ReviewRegressions();
         Sweeps();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "FAILED: %s\n", error.what());

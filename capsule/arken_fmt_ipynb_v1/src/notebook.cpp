@@ -380,7 +380,7 @@ private:
         } else if (type.empty()) Raise(Error::invalid_notebook);
         else Raise(Error::unsupported_cell);
 
-        if (result.kind == CellKind::code && old) source = input;
+        if (result.kind == CellKind::code && old) source = input != npos ? input : source;
         // Old writers left the text out of an empty cell; nbformat 4 requires it.
         if (source == npos || json_.at(source) == 'n') {
             if (!old) Raise(Error::invalid_notebook);
@@ -401,8 +401,9 @@ private:
             }
             if (outputs != npos && json_.at(outputs) != 'n') {
                 if (json_.at(outputs) != '[') Raise(Error::invalid_notebook);
-                std::string stream;
+                Stream stream;
                 json_.elements(outputs, [&](std::size_t at) { output(at, result, stream); });
+                endStream(result, stream);
             }
         }
         if (attachments != npos && json_.at(attachments) == '{')
@@ -421,7 +422,20 @@ private:
         else if (name == "text/html" || name == "html") ++counts.html;
         else ++counts.otherRepresentations;
     }
-    void output(std::size_t p, Cell& cell, std::string& previousStream) {
+    // Consecutive pieces of one stream are one text: kernels flush at arbitrary points, so a piece
+    // may be a lone line break or end inside an escape sequence. Cleaned once, when it is complete.
+    struct Stream { std::string name, text; std::uint64_t pieces = 0; };
+    void endStream(Cell& cell, Stream& stream) {
+        if (stream.pieces == 0) return;
+        Clean(stream.text, true, book_.counts);
+        if (Blank(stream.text)) book_.counts.outputsWithoutText += stream.pieces;
+        else {
+            book_.counts.outputsWritten += stream.pieces;
+            cell.outputs.push_back(Output{false, std::move(stream.text)});
+        }
+        stream = {};
+    }
+    void output(std::size_t p, Cell& cell, Stream& stream) {
         auto& counts = book_.counts;
         if (json_.at(p) != '{') Raise(Error::invalid_notebook);
         if (counts.outputs >= limits_.maximumItems) Raise(Error::item_limit);
@@ -436,15 +450,21 @@ private:
             else if (key == "text") text = at;
             else if (key == "data") data = at;
             else if (key == "traceback") traceback = at;
-            else if (key == "ename" && json_.at(at) == '"') json_.decode(at, errorName, &counts);
-            else if (key == "evalue" && json_.at(at) == '"') json_.decode(at, errorValue, &counts);
+            else if (key == "ename" && json_.at(at) == '"') errorName.clear(), json_.decode(at, errorName, &counts);
+            else if (key == "evalue" && json_.at(at) == '"') errorValue.clear(), json_.decode(at, errorValue, &counts);
         });
-        Output result;
-        std::string stream;
         if (type == "stream") {
-            if (text == npos || !multiline(text, result.text)) Raise(Error::invalid_notebook);
-            stream = name.empty() ? "stdout" : name;
-        } else if (type == "error" || type == "pyerr") {
+            if (name.empty()) name = "stdout";
+            // nbformat 2 lost the line break that ended each piece, so its pieces stay apart.
+            if (stream.name != name || counts.major == 2) endStream(cell, stream);
+            stream.name = std::move(name);
+            ++stream.pieces;
+            if (text == npos || !multiline(text, stream.text)) Raise(Error::invalid_notebook);
+            return;
+        }
+        endStream(cell, stream);
+        Output result;
+        if (type == "error" || type == "pyerr") {
             if (traceback != npos && json_.at(traceback) != 'n' && !multiline(traceback, result.text, true)) Raise(Error::invalid_notebook);
             if (Blank(result.text)) {
                 result.text = errorName;
@@ -480,16 +500,12 @@ private:
             } else if (texts.latex != npos) ++counts.otherRepresentations;
         } else {
             ++counts.unknownOutputs;
-            previousStream.clear();
             return;
         }
         Clean(result.text, !result.markdown, counts);
         if (Blank(result.text)) { ++counts.outputsWithoutText; return; }
         ++counts.outputsWritten;
-        // Consecutive pieces of one stream are one text (kernels flush at arbitrary points).
-        if (!stream.empty() && stream == previousStream && !cell.outputs.empty()) cell.outputs.back().text += result.text;
-        else cell.outputs.push_back(std::move(result));
-        previousStream = std::move(stream);
+        cell.outputs.push_back(std::move(result));
     }
 
     Json json_;

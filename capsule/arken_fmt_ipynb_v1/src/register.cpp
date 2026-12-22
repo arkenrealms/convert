@@ -15,10 +15,16 @@ ipynb::Limits Bounded(const registry::Limits& limits) {
 std::vector<registry::OptionSpec> OutputOption() {
     return {{"include_outputs", "boolean", "true", "Include the text of saved cell outputs."}};
 }
+std::string Shortened(std::string_view text) { // at most 64 bytes, never half a character
+    if (text.size() <= 64) return std::string(text);
+    std::size_t end = 64;
+    while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xc0) == 0x80) --end;
+    return std::string(text.substr(0, end));
+}
 // What was read always; what was dropped or changed only when it happened.
 registry::Report MakeReport(const ipynb::Counts& c, const std::string& language) {
     registry::Report report = {{"nbformat", std::to_string(c.major) + "." + std::to_string(c.minor)},
-        {"language", language.empty() ? "not declared" : language.substr(0, 64)},
+        {"language", language.empty() ? "not declared" : Shortened(language)},
         {"cells", std::to_string(c.cells)}, {"code_cells", std::to_string(c.codeCells)},
         {"markdown_cells", std::to_string(c.markdownCells)}, {"raw_cells", std::to_string(c.rawCells)},
         {"outputs", std::to_string(c.outputs)}, {"outputs_written", std::to_string(c.outputsWritten)}};

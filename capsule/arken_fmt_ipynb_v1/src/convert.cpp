@@ -66,17 +66,34 @@ void Fenced(Writer& out, std::string_view text, std::string_view language) {
     out.put(fence);
     out.put("\n");
 }
+// Width of a list marker and the spaces after it, 0 when the line has none.
+std::size_t ItemMarker(std::string_view line) {
+    std::size_t n = 0;
+    while (n < line.size() && n < 9 && line[n] >= '0' && line[n] <= '9') ++n;
+    if (n >= line.size() || (n ? line[n] != '.' && line[n] != ')' : line[n] != '-' && line[n] != '*' && line[n] != '+')) return 0;
+    const auto text = line.find_first_not_of(' ', n + 1);
+    return text == npos || text == n + 1 || text > n + 5 ? 0 : text;
+}
 // The fence that a cell opens at column 0 and never closes, or "". Without its closing line
 // the rest of the document would read as code.
 std::string OpenFence(std::string_view text) {
     char fence = 0;
     std::size_t length = 0, column = 0;
+    std::size_t item = 0; // text column of the list item whose marker the fence follows; it ends with the item
     for (std::size_t at = 0; at < text.size();) {
         const auto end = std::min(text.find('\n', at), text.size());
         auto line = text.substr(at, end - at);
         at = end + 1;
-        const auto indent = std::min(line.find_first_not_of(' '), line.size());
+        auto indent = std::min(line.find_first_not_of(' '), line.size());
         line.remove_prefix(indent);
+        if (fence && item && indent < item && !Blank(line)) fence = 0;
+        std::size_t content = 0;
+        if (!fence && indent <= 3)
+            if (const auto marker = ItemMarker(line)) {
+                line.remove_prefix(marker);
+                content = indent + marker;
+            }
+        if (fence && item) indent -= std::min(indent, item);
         if (indent > 3 || line.empty() || (line[0] != '`' && line[0] != '~')) continue;
         const auto run = std::min(line.find_first_not_of(line[0]), line.size());
         if (fence) {
@@ -84,7 +101,8 @@ std::string OpenFence(std::string_view text) {
         } else if (run >= 3 && !(line[0] == '`' && line.find('`', run) != npos)) {
             fence = line[0];
             length = run;
-            column = indent;
+            column = content ? content : indent;
+            item = content;
         }
     }
     return fence && column == 0 ? std::string(length, fence) : std::string();
@@ -188,8 +206,9 @@ template <class F> void EachLine(std::string_view text, F&& f) {
         at = end + 1;
     }
 }
-void Commented(Writer& out, std::string_view text) {
+void Commented(Writer& out, std::string_view text, Counts& counts) {
     EachLine(text, [&](std::string_view line) {
+        if (line == "%%" || line.starts_with("%% ") || line.starts_with("%%\t")) ++counts.cellMarkers; // "# %% ..."
         out.put("#");
         if (!line.empty()) out.put(" ");
         out.put(line);
@@ -197,7 +216,6 @@ void Commented(Writer& out, std::string_view text) {
     });
 }
 void PythonCode(Writer& out, std::string_view code, Counts& counts) {
-    EachLine(code, [&](std::string_view line) { if (Marker(line)) ++counts.cellMarkers; });
     std::size_t at = 0;
     if (code.substr(std::min(code.find_first_not_of(" \t"), code.size())).starts_with("%%")) {
         // A cell magic owns the cell. Its body stays Python only for the magics that run it here.
@@ -207,10 +225,11 @@ void PythonCode(Writer& out, std::string_view code, Counts& counts) {
         bool python = false;
         for (const std::string_view known : {"time", "timeit", "capture", "prun", "memit", "px"}) python = python || name == known;
         ++counts.magicLines;
-        if (!python) return Commented(out, code);
-        Commented(out, code.substr(0, end));
+        if (!python) return Commented(out, code, counts);
+        Commented(out, code.substr(0, end), counts);
         at = end + 1;
     }
+    EachLine(code, [&](std::string_view line) { if (Marker(line)) ++counts.cellMarkers; });
     bool block = false; // the previous statement ended with ':' and needs a body
     while (at <= code.size() && !(at == code.size() && at > 0 && code[at - 1] != '\n')) {
         const auto line = NextLogical(code, at);
@@ -283,13 +302,13 @@ TextResult ToPython(std::span<const std::byte> source, const Limits& limits) noe
             if (!out.empty()) out.put("\n");
             if (cell.kind != CellKind::code) {
                 out.put(cell.kind == CellKind::raw ? "# %% [raw]\n" : "# %% [markdown]\n");
-                Commented(out, text);
+                Commented(out, text, book.counts);
             } else {
                 out.put("# %%\n");
                 if (Python(cell.language)) PythonCode(out, text, book.counts);
                 else {
                     ++book.counts.foreignCodeCells;
-                    Commented(out, text);
+                    Commented(out, text, book.counts);
                 }
             }
         }
