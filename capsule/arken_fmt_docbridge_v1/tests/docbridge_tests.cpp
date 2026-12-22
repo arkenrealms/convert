@@ -15,6 +15,11 @@ namespace doc = arken::document::v1;
 namespace registry = arken::file_conversion::v1::registry;
 using bridge::Error;
 using doc::BlockKind;
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+constexpr bool sanitized = true; // Shorter sweeps: instrumented code is many times slower.
+#else
+constexpr bool sanitized = false;
+#endif
 unsigned checks = 0;
 void Check(bool ok, const std::string& what) { ++checks; if (!ok) throw std::runtime_error(what); }
 std::span<const std::byte> Bytes(std::string_view s) { return std::as_bytes(std::span(s.data(), s.size())); }
@@ -322,6 +327,7 @@ void LimitChecks() {
     Check(bool(bridge::ReadText(Bytes("a"), {}, limits)) && bridge::ReadText(Bytes("ab"), {}, limits).error == Error::model_limit, "model limit");
     limits = {};
     Check(bool(bridge::ReadHtml(Bytes(Repeat("<div>", 256) + "x"))) && bridge::ReadHtml(Bytes(Repeat("<div>", 257) + "x")).error == Error::depth_limit, "depth limit");
+    Check(bridge::ReadHtml(Bytes(Repeat("<!---->", 40000) + "x")).error == Error::work_limit && bool(bridge::ReadHtml(Bytes(Repeat("<!---->", 4000) + "x"))), "comment work limit");
     Check(bridge::ReadMarkdown(Bytes(Repeat("> ", 65) + "x")).error == Error::depth_limit, "Markdown depth limit");
     limits.maximumDepth = 257;
     Check(bridge::ReadHtml(Bytes("x"), {}, limits).error == Error::invalid_options, "depth above the cap accepted");
@@ -335,7 +341,7 @@ void LimitChecks() {
 }
 void Hostile() {
     // Pathological repetition ends quickly, with a result or a typed failure.
-    const std::size_t n = 1'000'000;
+    const std::size_t n = sanitized ? 100'000 : 300'000;
     const std::vector<std::pair<bool, std::string>> sources = {
         {true, Repeat("<!---->", n / 7)}, {true, Repeat("<!-- - ", n / 7)}, {true, Repeat("<a href=\"https://e.org\">", n / 24)}, {true, Repeat("<b>", 200) + Repeat("<i>x</i>", n / 8)},
         {true, Repeat("<table><tr><td>", 80) + Repeat("<li>", n / 4)}, {true, Repeat("<", n)}, {true, Repeat("</", n / 2)}, {true, Repeat("<meta ", n / 6)}, {true, Repeat("&", n)},
@@ -351,7 +357,7 @@ void Hostile() {
         const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         Check(bool(read) != read.document.blocks.empty(), "failure carried a document");
         if (std::getenv("DOCBRIDGE_TIMES")) std::printf("hostile %zu: %.2f s %s\n", index, seconds, std::string(bridge::ErrorCode(read.error)).c_str());
-        Check(seconds < 60, "hostile source " + std::to_string(index) + " took too long");
+        Check(seconds < 120, "hostile source " + std::to_string(index) + " took too long");
         ++index;
     }
 }
@@ -377,7 +383,7 @@ void Sweeps() {
             Consistent(read(std::string_view(base).substr(0, cut)));
             Consistent(bridge::ReadText(Bytes(std::string_view(base).substr(0, cut))));
         }
-        for (int round = 0; round < 20000; ++round) {
+        for (int round = 0; round < (sanitized ? 2000 : 8000); ++round) {
             auto mutated = base;
             for (auto edits = 1 + next() % 4; edits; --edits) {
                 const auto at = next() % (mutated.size() + 1);

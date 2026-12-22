@@ -617,13 +617,17 @@ template <class F> void Declarations(std::string_view html, F&& visit) {
 } // namespace
 
 void MapHtml(Bytes html, const HtmlOptions& options, const Limits& limits, bool autolink, doc::Document& document, ReadReport& report) {
-    // The tokenizer looks for "--!>" from every comment to the end of the source; refuse
-    // sources where that would be quadratic work beyond a fixed budget.
+    // The tokenizer looks for "--!>" from every comment to the end of the source, stopping at
+    // every dash. Estimate that quadratic work (about 5 ns per dash and 1 ns per 20 bytes)
+    // and refuse sources that would need more than a few seconds of it.
     const std::string_view text(reinterpret_cast<const char*>(html.data()), html.size());
-    std::uint64_t scanned = 0;
-    for (auto p = text.find("<!--"); p != std::string_view::npos; p = text.find("<!--", p + 4)) {
-        scanned += text.size() - p;
-        if (scanned > (16ull << 30)) Fail(Error::work_limit);
+    auto dashes = static_cast<std::uint64_t>(std::count(text.begin(), text.end(), '-'));
+    std::uint64_t work = 0;
+    for (std::size_t p = 0, last = 0; (p = text.find("<!--", p)) != std::string_view::npos; last = p, p += 4) {
+        const auto passed = text.substr(last, p - last);
+        dashes -= static_cast<std::uint64_t>(std::count(passed.begin(), passed.end(), '-'));
+        work += dashes * 5 + (text.size() - p) / 20;
+        if (work > 8'000'000'000ull) Fail(Error::work_limit);
     }
     mk::html::TreeStats stats;
     const auto tree = mk::html::ParseHtml(html, {limits.maximumDepth, limits.maximumItems, 64}, stats);
