@@ -21,6 +21,8 @@ void Notes::text(View name, View value) {
         clean.resize(cut);
     }
     const auto trimmed = Trim(clean);
+    for (const auto& entry : entries_)
+        if (entry.name == name && !entry.value.empty()) { count("repeated_metadata_dropped"); return; }
     if (!trimmed.empty()) entries_.push_back({std::string(name), std::string(trimmed), 0});
 }
 std::uint64_t Notes::counted(View name) const {
@@ -226,6 +228,10 @@ void Collector::finish() {
         std::stable_sort(cues.begin(), cues.end(), before);
     }
     std::sort(clears_.begin(), clears_.end());
+    std::int64_t last = -1; // end of the document, when the file states any end at all
+    if (openToTheEnd)
+        for (const auto& cue : cues) last = std::max(last, cue.endMilliseconds);
+    if (last >= 0) last = std::max(last, cues.back().startMilliseconds + derivedMilliseconds);
     std::int64_t later = -1, group = -1; // the next strictly later start
     std::size_t clear = clears_.size();
     for (std::size_t i = cues.size(); i-- > 0;) {
@@ -235,7 +241,7 @@ void Collector::finish() {
             while (clear > 0 && clears_[clear - 1] > cue.startMilliseconds) --clear;
             std::int64_t end = clear < clears_.size() ? clears_[clear] : -1;
             if (end >= 0 && (later < 0 || end <= later)) { cue.endMilliseconds = end; continue; }
-            cue.endMilliseconds = later >= 0 ? later : cue.startMilliseconds + derivedMilliseconds;
+            cue.endMilliseconds = last >= 0 ? last : later >= 0 ? later : cue.startMilliseconds + derivedMilliseconds;
             notes_.count("end_times_derived");
         } else if (cue.endMilliseconds <= cue.startMilliseconds) {
             cue.endMilliseconds = cue.startMilliseconds + 1;
