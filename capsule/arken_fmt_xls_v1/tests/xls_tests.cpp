@@ -277,6 +277,14 @@ void Dates() {
     check("[Red]0.00;[Blue]d", 45292, "45292");
     check("\"day\" 0", 45292, "45292");
     check("@", 45292, "45292");
+    // A damaged code (declared longer than stored) still counts as far as it goes; wide codes work too.
+    for (const auto& code : {Fields({165, 40, 0x7900, 0x6d79}), Fields({165}) + Wide(u"yyyy\u5e74m\u6708")}) {
+        Buffer globals, records;
+        Xf(globals, 165);
+        AddRecord(globals, 0x41e, code);
+        Number(records, 0, 0, 45292);
+        Expect(One(globals, records), 0, 0, CellKind::date, "2024-01-01", "45292");
+    }
     // Built-in format ids without a FORMAT record.
     const std::pair<std::uint32_t, const char*> builtins[] = {{13, "1.5"}, {14, "1900-01-01T12:00:00"}, {18, "1900-01-01T12:00:00"},
         {22, "1900-01-01T12:00:00"}, {23, "1.5"}, {31, "1900-01-01T12:00:00"}, {47, "1900-01-01T12:00:00"}, {49, "1.5"}, {58, "1900-01-01T12:00:00"}};
