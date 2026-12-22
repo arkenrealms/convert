@@ -71,12 +71,17 @@ def by_java(texts):
 
 def same(ours, theirs): return (isinstance(ours, str) and theirs == "!") or ours == theirs
 
-def lone(value):  # java.lang.String and Python admit unpaired surrogates, which UTF-8 cannot carry
-    return value != "!" and any("\ud800" <= c <= "\udfff" for k, v in value.items() for c in k + (v or ""))
+def lone(text):  # java.lang.String and Python admit unpaired surrogates, which UTF-8 cannot carry
+    try:
+        for e in javaproperties.parse(text):
+            if isinstance(e, javaproperties.KeyValue) and any("\ud800" <= c <= "\udfff" for c in e.key + e.value): return True
+    except javaproperties.InvalidUEscapeError: pass
+    return False
 
 failed = 0
 def report(title, results):
     global failed
+    results = list(results)
     tally = collections.Counter(r[0] for r in results)
     print(f"{title}: {dict(tally)}")
     shown = 0
@@ -88,7 +93,9 @@ def report(title, results):
 def judge(texts, ours, theirs):
     for t, a, b in zip(texts, ours, theirs):
         if same(a, b): yield ("rejected by both" if b == "!" else "equal",)
-        elif lone(b) and isinstance(a, str) and "invalid_unicode" in a: yield ("unpaired surrogate",)
+        elif isinstance(a, str) and "invalid_unicode" in a and (lone(t) or "\ufffd" in str(b)): yield ("unpaired surrogate",)
+        # The JDK makes an empty key of a file that ends in a line holding only a backslash.
+        elif re.search(r"(^|[\r\n])[ \t\f]*\\([\r\n][ \t\f\r\n]*)?$", t) and b != "!" and {**a, "": ""} == b: yield ("lone backslash at the end",)
         else: yield ("DIFFERENT", t, a, b)
 
 def soup(pieces, most): return "".join(random.choice(pieces) for _ in range(random.randint(0, most)))
@@ -123,12 +130,18 @@ ours, theirs = read("properties", cases), by_java(cases)
 if theirs: report("properties read, java.util.Properties", judge(cases, ours, theirs))
 def jp_ok(t, a, b, j):
     if same(a, b): return ("rejected by both" if b == "!" else "equal",)
-    if j is not None and same(a, j): return ("javaproperties differs from Java",)
+    if isinstance(a, str) and "invalid_unicode" in a and lone(t): return ("unpaired surrogate",)
+    if j is not None and (same(a, j) or (a != j != "!" and {**a, "": ""} == j)): return ("javaproperties differs from Java",)
     return ("DIFFERENT", t, a, b)
 report("properties read, javaproperties", [jp_ok(*x) for x in zip(cases, ours, map(by_javaproperties, cases), theirs or [None] * N)])
 
 cases = [env_case() for _ in range(N)]
-report("env read, python-dotenv", judge(cases, read("env", cases), map(by_dotenv, cases)))
+def env_ok(t, a, b):
+    if same(a, b): return ("rejected by both" if b == "!" else "equal",)
+    if re.search(r"=[ \t]+#", t): return ("comment after an empty value (fixed after python-dotenv 1.2)",)
+    if re.search(r"(^|[\r\n])[ \t]*export[ \t]+([\r\n=#]|$)", t): return ("a variable named export",)
+    return ("DIFFERENT", t, a, b)
+report("env read, python-dotenv", [env_ok(*x) for x in zip(cases, read("env", cases), map(by_dotenv, cases))])
 
 # ---- Seeded data written here, read by the oracle ----
 def value(): return soup(word + [" ", " ", "=", ":", ";", "#", "\\", "'", '"', "\n", "\t", "$", "[", "]", "%"], 7)
