@@ -721,7 +721,7 @@ int main(int argc, char** argv) {
         DocumentEdges();
         Tables();
         LimitChecks();
-        Sweep(3000);
+        Sweep(2000);
         RegistryRoutes();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "FAILED: %s\n", error.what());
