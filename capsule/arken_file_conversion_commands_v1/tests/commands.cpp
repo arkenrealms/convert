@@ -436,6 +436,15 @@ void prepare(const fs::path& root){
  call("epub_to_markdown",{{"source_path","inputs/drm.epub"},{"output_path","outputs/drm.md"}},"toolError",std::string(D::ErrorMessage(D::TextDocumentError::epub_drm)));
  call("odt_to_txt",{{"source_path","inputs/sheet.ods"},{"output_path","outputs/wrong-kind.txt"}},"toolError",std::string(D::ErrorMessage(D::TextDocumentError::odf_wrong_kind)));
  write(root/"files/inputs/object.json",docx_fixture::Bytes("{\"a\":[1]}"));
+ // Sheet names come from the file and have no length limit in ODS: a reply above the transport's
+ // 4 MiB must be a typed failure that writes nothing, not the end of the server. convert_file
+ // bounds its report instead and converts.
+ std::string tables;for(int i=0;i<5;++i)tables+="<table:table table:name=\"n"+std::to_string(i)+std::string(600000,'y')+"\"><table:table-row><table:table-cell office:value-type=\"string\"><text:p>k</text:p></table:table-cell></table:table-row></table:table>";
+ write(root/"files/inputs/long-names.ods",docx_fixture::Bytes(P::Ods(tables)));
+ call("ods_to_csv",{{"source_path","inputs/long-names.ods"},{"output_path","outputs/long-names-typed.csv"}},"toolError","nothing was written. (reply_limit)");
+ Json names=Json::array();for(int i=0;i<5;++i)names.push_back("n"+std::to_string(i)+std::string(1019,'y')+"...");
+ converted("convert_file",{{"source_path","inputs/long-names.ods"}},"outputs/long-names.csv",docx_fixture::Bytes("k\n"),{{"lossy",true},{"report",Json{{"columns",1},{"formulas",0},{"formulas_without_value",0},
+  {"merged_ranges",0},{"ragged_rows",0},{"rows",1},{"selected_sheet",0},{"sheet_count",5},{"sheet_names",names},{"trimmed_repeated_cells",0},{"trimmed_repeated_rows",0}}.dump()}});
  call("json_to_csv",{{"source_path","inputs/object.json"},{"output_path","outputs/object.csv"}},"toolError",std::string(T::ErrorMessage(T::Error::json_not_table)));
  call("xlsx_to_csv",{{"source_path","inputs/book.xlsx"},{"output_path","outputs/nope.csv"},{"sheet_name","Nope"}},"toolError",std::string(T::ErrorMessage(T::Error::sheet_not_found)));
  write(root/"files/inputs/macro.xlsx",docx_fixture::Bytes(P::Xlsx({{"S","","<sheetData/>"}},{},"application/vnd.ms-excel.sheet.macroEnabled.main+xml")));
