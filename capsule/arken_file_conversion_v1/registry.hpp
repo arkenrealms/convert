@@ -24,7 +24,7 @@
 // receives complete source bytes plus explicit limits and returns a complete
 // result or a typed failure, never a partial success.
 namespace arken::file_conversion::v1::registry {
-inline constexpr std::string_view revision = "arken-format-registry-v1-r1";
+inline constexpr std::string_view revision = "arken-format-registry-v1-r2";
 using Bytes = std::span<const std::byte>;
 
 // Model kinds: the in-memory interchange a decoder produces and an encoder consumes.
@@ -191,6 +191,16 @@ struct Transcoder {
     std::string notes;
     bool lossy = false;
 };
+// Same-model processing step selected by options (audio: sample_rate, channels, bit_depth;
+// image: width, height, rotate; ...). A filter runs after decoding (and any transform) when
+// at least one of the options it declares is present, in registration order.
+struct Filter {
+    std::string model;
+    std::vector<OptionSpec> options;
+    std::function<Decoded(const Model&, const Options&, const Limits&)> run;
+    std::string notes;
+    bool lossy = false;
+};
 // A tiny valid source file used by generic proofs to exercise every route.
 struct Sample {
     std::string format;
@@ -215,6 +225,7 @@ public:
     void addEncoder(Encoder encoder) { encoders_.push_back(std::move(encoder)); }
     void addTransform(Transform transform) { transforms_.push_back(std::move(transform)); }
     void addTranscoder(Transcoder transcoder) { transcoders_.push_back(std::move(transcoder)); }
+    void addFilter(Filter filter) { filters_.push_back(std::move(filter)); }
     void addSample(Sample sample) { samples_.push_back(std::move(sample)); }
 
     [[nodiscard]] const std::vector<FormatInfo>& formats() const noexcept { return formats_; }
@@ -222,6 +233,7 @@ public:
     [[nodiscard]] const std::vector<Encoder>& encoders() const noexcept { return encoders_; }
     [[nodiscard]] const std::vector<Transform>& transforms() const noexcept { return transforms_; }
     [[nodiscard]] const std::vector<Transcoder>& transcoders() const noexcept { return transcoders_; }
+    [[nodiscard]] const std::vector<Filter>& filters() const noexcept { return filters_; }
     [[nodiscard]] const std::vector<Sample>& samples() const noexcept { return samples_; }
 
     [[nodiscard]] const FormatInfo* format(std::string_view id) const noexcept {
@@ -247,69 +259,38 @@ public:
         return best;
     }
     [[nodiscard]] bool canConvert(std::string_view from, std::string_view to) const {
-        return static_cast<bool>(plan(from, to));
+        return !plan(from, to).empty();
     }
     // Decode `source` as `from` and encode it as `to`. Checks the byte budgets, rejects
-    // options that the selected route does not declare, and converts any exception into
-    // a typed failure.
+    // options that no step of the selected route declares, and converts any exception into
+    // a typed failure. When several routes exist (a format may have more than one decoder
+    // or encoder) they are tried in registration order: the first success wins, otherwise
+    // the first route's failure is returned.
     [[nodiscard]] Conversion convert(std::string_view from, std::string_view to, Bytes source,
                                      const Options& options = {}, const Limits& limits = {}) const {
-        Conversion result;
-        const auto fail = [&](std::string code, std::string message) {
+        const auto failed = [](std::string code, std::string message) {
+            Conversion result;
             result.failure = Failure{std::move(code), std::move(message)};
-            result.bytes.clear();
             return result;
         };
         const auto* target = format(to);
-        if (!format(from)) return fail("unknown_input_format", "The input format is not registered.");
-        if (!target) return fail("unknown_output_format", "The output format is not registered.");
-        if (source.empty()) return fail("empty_source", "The source file is empty.");
+        if (!format(from)) return failed("unknown_input_format", "The input format is not registered.");
+        if (!target) return failed("unknown_output_format", "The output format is not registered.");
+        if (source.empty()) return failed("empty_source", "The source file is empty.");
         if (source.size() > limits.maximumSourceBytes)
-            return fail("source_limit", "The source file is larger than this conversion admits.");
-        const auto route = plan(from, to);
-        if (!route) return fail("conversion_unavailable", "No conversion is registered between these formats.");
-        for (const auto& [name, value] : options.values()) {
-            (void)value;
-            if (!declares(*route, name))
-                return fail("invalid_options", "Option '" + name + "' is not accepted by this conversion.");
-        }
-        try {
-            if (route->transcoder) {
-                auto encoded = route->transcoder->run(source, options, limits);
-                if (!encoded) return fail(encoded.failure->code, encoded.failure->message);
-                result.bytes = std::move(encoded.bytes);
-                result.report = std::move(encoded.report);
-                result.route = "transcode";
-                result.lossy = route->transcoder->lossy;
-            } else {
-                auto decoded = route->decoder->run(source, options, limits);
-                if (!decoded) return fail(decoded.failure->code, decoded.failure->message);
-                result.report = std::move(decoded.report);
-                result.route = "decode:" + decoded.model.kind;
-                if (route->transform) {
-                    auto bridged = route->transform->run(decoded.model, options, limits);
-                    if (!bridged) return fail(bridged.failure->code, bridged.failure->message);
-                    result.report.insert(result.report.end(), bridged.report.begin(), bridged.report.end());
-                    decoded.model = std::move(bridged.model);
-                    result.route += ":transform:" + decoded.model.kind;
-                }
-                auto encoded = route->encoder->run(decoded.model, options, limits);
-                if (!encoded) return fail(encoded.failure->code, encoded.failure->message);
-                result.report.insert(result.report.end(), encoded.report.begin(), encoded.report.end());
-                result.bytes = std::move(encoded.bytes);
-                result.route += ":encode";
-                result.lossy = route->encoder->lossy;
+            return failed("source_limit", "The source file is larger than this conversion admits.");
+        const auto routes = plan(from, to);
+        if (routes.empty()) return failed("conversion_unavailable", "No conversion is registered between these formats.");
+        std::optional<Conversion> first;
+        for (const auto& route : routes) {
+            auto attempt = run(route, source, options, limits);
+            if (attempt) {
+                attempt.mediaType = target->mediaType;
+                return attempt;
             }
-        } catch (const std::bad_alloc&) {
-            return fail("allocation_failed", "The conversion ran out of memory.");
-        } catch (...) {
-            return fail("internal_failure", "The conversion failed unexpectedly.");
+            if (!first) first = std::move(attempt);
         }
-        if (result.bytes.empty()) return fail("empty_output", "The conversion produced no output.");
-        if (result.bytes.size() > limits.maximumOutputBytes)
-            return fail("output_limit", "The converted file is larger than this conversion admits.");
-        result.mediaType = target->mediaType;
-        return result;
+        return *first;
     }
 
 private:
@@ -319,36 +300,105 @@ private:
         const Transform* transform = nullptr;
         const Encoder* encoder = nullptr;
     };
-    [[nodiscard]] std::optional<Route> plan(std::string_view from, std::string_view to) const {
+    [[nodiscard]] std::vector<Route> plan(std::string_view from, std::string_view to) const {
+        std::vector<Route> routes;
         for (const auto& transcoder : transcoders_)
-            if (transcoder.from == from && transcoder.to == to) return Route{&transcoder, nullptr, nullptr, nullptr};
+            if (transcoder.from == from && transcoder.to == to) routes.push_back(Route{&transcoder, nullptr, nullptr, nullptr});
         for (const auto& decoder : decoders_) {
             if (decoder.format != from) continue;
             for (const auto& encoder : encoders_)
                 if (encoder.format == to && encoder.model == decoder.model)
-                    return Route{nullptr, &decoder, nullptr, &encoder};
+                    routes.push_back(Route{nullptr, &decoder, nullptr, &encoder});
         }
         for (const auto& decoder : decoders_) {
             if (decoder.format != from) continue;
             for (const auto& encoder : encoders_) {
-                if (encoder.format != to) continue;
+                if (encoder.format != to || encoder.model == decoder.model) continue;
                 for (const auto& transform : transforms_)
                     if (transform.from == decoder.model && transform.to == encoder.model)
-                        return Route{nullptr, &decoder, &transform, &encoder};
+                        routes.push_back(Route{nullptr, &decoder, &transform, &encoder});
             }
         }
-        return std::nullopt;
+        return routes;
     }
     [[nodiscard]] static bool declares(const std::vector<OptionSpec>& specs, std::string_view name) {
         for (const auto& spec : specs)
             if (spec.name == name) return true;
         return false;
     }
-    [[nodiscard]] static bool declares(const Route& route, std::string_view name) {
-        return (route.transcoder && declares(route.transcoder->options, name)) ||
-               (route.decoder && declares(route.decoder->options, name)) ||
-               (route.transform && declares(route.transform->options, name)) ||
-               (route.encoder && declares(route.encoder->options, name));
+    [[nodiscard]] static bool selected(const Filter& filter, const Options& options) {
+        for (const auto& spec : filter.options)
+            if (options.has(spec.name)) return true;
+        return false;
+    }
+    [[nodiscard]] bool declares(const Route& route, std::string_view name) const {
+        if ((route.transcoder && declares(route.transcoder->options, name)) ||
+            (route.decoder && declares(route.decoder->options, name)) ||
+            (route.transform && declares(route.transform->options, name)) ||
+            (route.encoder && declares(route.encoder->options, name)))
+            return true;
+        if (!route.encoder) return false;
+        for (const auto& filter : filters_)
+            if (filter.model == route.encoder->model && declares(filter.options, name)) return true;
+        return false;
+    }
+    [[nodiscard]] Conversion run(const Route& route, Bytes source, const Options& options, const Limits& limits) const {
+        Conversion result;
+        const auto fail = [&](std::string code, std::string message) {
+            result.failure = Failure{std::move(code), std::move(message)};
+            result.bytes.clear();
+            return result;
+        };
+        for (const auto& [name, value] : options.values()) {
+            (void)value;
+            if (!declares(route, name))
+                return fail("invalid_options", "Option '" + name + "' is not accepted by this conversion.");
+        }
+        try {
+            if (route.transcoder) {
+                auto encoded = route.transcoder->run(source, options, limits);
+                if (!encoded) return fail(encoded.failure->code, encoded.failure->message);
+                result.bytes = std::move(encoded.bytes);
+                result.report = std::move(encoded.report);
+                result.route = "transcode";
+                result.lossy = route.transcoder->lossy;
+            } else {
+                auto decoded = route.decoder->run(source, options, limits);
+                if (!decoded) return fail(decoded.failure->code, decoded.failure->message);
+                result.report = std::move(decoded.report);
+                result.route = "decode:" + decoded.model.kind;
+                if (route.transform) {
+                    auto bridged = route.transform->run(decoded.model, options, limits);
+                    if (!bridged) return fail(bridged.failure->code, bridged.failure->message);
+                    result.report.insert(result.report.end(), bridged.report.begin(), bridged.report.end());
+                    decoded.model = std::move(bridged.model);
+                    result.route += ":transform:" + decoded.model.kind;
+                }
+                for (const auto& filter : filters_) {
+                    if (filter.model != decoded.model.kind || !selected(filter, options)) continue;
+                    auto filtered = filter.run(decoded.model, options, limits);
+                    if (!filtered) return fail(filtered.failure->code, filtered.failure->message);
+                    result.report.insert(result.report.end(), filtered.report.begin(), filtered.report.end());
+                    decoded.model = std::move(filtered.model);
+                    result.route += ":filter";
+                    result.lossy = result.lossy || filter.lossy;
+                }
+                auto encoded = route.encoder->run(decoded.model, options, limits);
+                if (!encoded) return fail(encoded.failure->code, encoded.failure->message);
+                result.report.insert(result.report.end(), encoded.report.begin(), encoded.report.end());
+                result.bytes = std::move(encoded.bytes);
+                result.route += ":encode";
+                result.lossy = result.lossy || route.encoder->lossy;
+            }
+        } catch (const std::bad_alloc&) {
+            return fail("allocation_failed", "The conversion ran out of memory.");
+        } catch (...) {
+            return fail("internal_failure", "The conversion failed unexpectedly.");
+        }
+        if (result.bytes.empty()) return fail("empty_output", "The conversion produced no output.");
+        if (result.bytes.size() > limits.maximumOutputBytes)
+            return fail("output_limit", "The converted file is larger than this conversion admits.");
+        return result;
     }
 
     std::vector<FormatInfo> formats_;
@@ -356,6 +406,7 @@ private:
     std::vector<Encoder> encoders_;
     std::vector<Transform> transforms_;
     std::vector<Transcoder> transcoders_;
+    std::vector<Filter> filters_;
     std::vector<Sample> samples_;
 };
 } // namespace arken::file_conversion::v1::registry
