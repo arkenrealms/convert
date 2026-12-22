@@ -306,13 +306,13 @@ readstat_error_t sav_parse_long_variable_names_record(void *data, int count, sav
 								// been set when this record is processed. So just set the longname to every
 								// matching variable, ghost or real.
 								varlookup_t *iter_match = found;
-								while (ctx->scan_steps++ <= SAV_MAX_SCAN_STEPS && iter_match >= table && strcmp(iter_match->name, temp_key) == 0) {
+								while ((ctx->scan_steps += 16) <= SAV_MAX_SCAN_STEPS && iter_match >= table && strcmp(iter_match->name, temp_key) == 0) {
 									spss_varinfo_t *info = ctx->varinfo[iter_match->index];
 									snprintf(info->longname, sizeof(info->longname), "%*s", (int)str_len, temp_val);
 									iter_match--;
 								}
 								iter_match = found + 1;
-								while (ctx->scan_steps++ <= SAV_MAX_SCAN_STEPS && iter_match - table < var_count && strcmp(iter_match->name, temp_key) == 0) {
+								while ((ctx->scan_steps += 16) <= SAV_MAX_SCAN_STEPS && iter_match - table < var_count && strcmp(iter_match->name, temp_key) == 0) {
 									spss_varinfo_t *info = ctx->varinfo[iter_match->index];
 									snprintf(info->longname, sizeof(info->longname), "%*s", (int)str_len, temp_val);
 									iter_match++;
@@ -641,12 +641,12 @@ readstat_error_t sav_parse_very_long_string_record(void *data, int count, sav_ct
 								// names may conflict with real variable names.
 								varlookup_t *first_match = found, *last_match = found;
 								varlookup_t *iter_match = found - 1;
-								while (ctx->scan_steps++ <= SAV_MAX_SCAN_STEPS && iter_match >= table && strcmp(iter_match->name, temp_key) == 0) {
+								while ((ctx->scan_steps += 16) <= SAV_MAX_SCAN_STEPS && iter_match >= table && strcmp(iter_match->name, temp_key) == 0) {
 									first_match = iter_match;
 									iter_match--;
 								}
 								iter_match = found + 1;
-								while (ctx->scan_steps++ <= SAV_MAX_SCAN_STEPS && iter_match - table < var_count && strcmp(iter_match->name, temp_key) == 0) {
+								while ((ctx->scan_steps += 16) <= SAV_MAX_SCAN_STEPS && iter_match - table < var_count && strcmp(iter_match->name, temp_key) == 0) {
 									last_match = iter_match;
 									iter_match++;
 								}

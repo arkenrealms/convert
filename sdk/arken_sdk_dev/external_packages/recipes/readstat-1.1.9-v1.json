@@ -14,7 +14,7 @@
     "root": "sdk",
     "path": "third_party/readstat",
     "commit": "104ba03a8da116eb8c094abc18bc2530b733eda9",
-    "treeSha256": "ec012e4e23f031d171fd098919a9c5860b41b95b181fe8c9257c8714e87a3436",
+    "treeSha256": "c9b0a65355c32508a2129778423a04e397feadab4988b081a1dd13b061a2763b",
     "files": [
       {
         "path": "ARKEN_CHANGES.md",
@@ -154,7 +154,7 @@
       },
       {
         "path": "src/spss/readstat_sav_parse.c",
-        "sha256": "38e23e7b14d17a41c1fc29241f007068e0e4cb1978a8e3a455a709c799e5c169"
+        "sha256": "7f1c3049f9ed18122062afb8d0e52297cfc365e84e0200db9d25900c77c7ca08"
       },
       {
         "path": "src/spss/readstat_sav_parse.h",
@@ -162,7 +162,7 @@
       },
       {
         "path": "src/spss/readstat_sav_read.c",
-        "sha256": "65a60a0ee16f3e2282975b3eb12cf1104022bc3e0614794acb888e917d478b41"
+        "sha256": "006feb5f261ed2aee1033e1f5330867619a5addfb04ce4421d8b9ced6e37f4d4"
       },
       {
         "path": "src/spss/readstat_spss.c",

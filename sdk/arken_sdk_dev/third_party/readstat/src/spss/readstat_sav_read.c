@@ -1614,7 +1614,7 @@ static readstat_error_t sav_parse_records_pass2(sav_ctx_t *ctx) {
                         retval = READSTAT_ERROR_PARSE;
                         goto cleanup;
                     }
-                    ctx->scan_steps += 4 * (uint64_t)ctx->var_index;
+                    ctx->scan_steps += 32 * (uint64_t)ctx->var_index; /* a sort */
                 }
                 if (ctx->scan_steps > SAV_MAX_SCAN_STEPS) {
                     retval = READSTAT_ERROR_TOO_MANY_COLUMNS;
