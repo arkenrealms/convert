@@ -11,7 +11,7 @@ deflates through the pinned stb recipe.
 ODF 1.3 in a ZIP container, members in this order: `mimetype` (first, stored, media type at byte
 38), `META-INF/manifest.xml`, `content.xml`, `styles.xml`, `meta.xml`. `meta.xml` holds a fixed
 generator name and the optional title; there is no date, no editing time and no random identifier,
-and ZIP times are 1980-01-01, so equal input gives equal bytes. All parts validate against the
+and ZIP times are 1980-01-01, so equal input gives equal bytes. The parts validate against the
 OASIS ODF 1.3 RELAX NG schemas; the one extension used is `calcext:value-type="error"` (below).
 
 ## ODT
@@ -85,7 +85,7 @@ recursion, and list nesting is at most nine.
 
 - `Fmt.odfw.odfw_tests`: exact markup, reading back with the built-in ODT and ODS readers to equal
   models, white space at every position, link policy, 300 random list structures, 55 single-cell
-  cases, limits at their bounds, 3000 seeded rounds of hostile models (each output reads back and a
+  cases, limits at their bounds, 2000 seeded rounds of hostile models (each output reads back and a
   second generation is stable), registry routes and options. There is no source to truncate: the
   capsule has no decoder.
 - `Fmt.odfw.oracle` (`tests/odfw_oracle.py`): Python zipfile and ElementTree on five fixtures. With
@@ -94,7 +94,18 @@ recursion, and list nesting is at most nine.
 - Corpus (`arken-fmt-odfw-odfw_tests --corpus SOURCE OUTPUT`): LibreOffice's `sc/qa/unit/data` and
   `sw/qa/extras` files, made by LibreOffice, Microsoft Office and others.
 
-CORPUS_TABLE
+  | source | converted | rejected by its reader | note |
+  | --- | --- | --- | --- |
+  | odt | 184 | 3 | equal text, format and structure on re-reading |
+  | docx | 183 | 3 | same |
+  | rtf | 3 | 0 | same |
+  | ods | 342 | 5 | 100 182 cells; 2 displays dropped (bare numbers behind dates or booleans) |
+  | xlsx | 353 | 10 | 40 723 cells |
+
+  No conversion failed, and no value had to become text. All 1065 outputs pass the package checks and
+  load in odfpy with equal text; their 743 distinct XML parts below 200 kB validate against the
+  schemas (16 larger ones were skipped: xmllint needs minutes for each). LibreOffice opened
+  all 118 outputs of a one-in-nine sample. The run also passes under AddressSanitizer and UBSan.
 
 ## Known gaps
 

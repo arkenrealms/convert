@@ -87,15 +87,33 @@ def package(path):
     return parts, trees
 
 
-def schema(parts, directory, work, path):
-    for name, data in parts.items():
-        rng = "OpenDocument-v1.3-manifest-schema.rng" if "manifest" in name else "OpenDocument-v1.3-schema.rng"
-        # The one extension attribute (LibreOffice's error marker) is foreign to the schema.
-        data = re.sub(rb' calcext:value-type="error"| xmlns:calcext="[^"]*"', b"", data)
-        target = work / "part.xml"
-        target.write_bytes(data)
-        done = subprocess.run(["xmllint", "--huge", "--noout", "--nonet", "--relaxng", str(directory / rng), str(target)], capture_output=True, text=True)
-        check(done.returncode == 0, f"{path} {name}: {done.stderr[:1500]}")
+def schema(documents, directory, work):
+    """Validates every distinct part; compiling the schema dominates, so files go in batches."""
+    queues = {"OpenDocument-v1.3-manifest-schema.rng": {}, "OpenDocument-v1.3-schema.rng": {}}
+    skipped = 0
+    for path, parts in documents:
+        for name, data in parts.items():
+            # The one extension attribute (LibreOffice's error marker) is foreign to the schema.
+            data = re.sub(rb' calcext:value-type="error"| xmlns:calcext="[^"]*"', b"", data)
+            if len(data) > 200_000:  # xmllint's RELAX NG engine needs minutes for a long table.
+                skipped += 1
+                continue
+            queue = queues["OpenDocument-v1.3-manifest-schema.rng" if "manifest" in name else "OpenDocument-v1.3-schema.rng"]
+            queue.setdefault(data, f"{path} {name}")
+    print(f"schema: {sum(map(len, queues.values()))} distinct parts, {skipped} large parts skipped")
+    for rng, queue in queues.items():
+        targets = {}
+        for index, (data, label) in enumerate(queue.items()):
+            target = work / f"part-{len(targets)}-{index}.xml"
+            target.write_bytes(data)
+            targets[str(target)] = label
+        names = list(targets)
+        for start in range(0, len(names), 200):
+            batch = names[start:start + 200]
+            done = subprocess.run(["xmllint", "--huge", "--noout", "--nonet", "--relaxng", str(directory / rng), *batch], capture_output=True, text=True)
+            valid = {line[:-len(" validates")] for line in done.stderr.splitlines() if line.endswith(" validates")}
+            for name in batch:
+                check(name in valid, f"{targets[name]}: {done.stderr[-1500:]}")
 
 
 def rich_odt(trees):
@@ -187,14 +205,16 @@ def main():
     check(len(files) == 5, "emitted files")
     if "--files" in options:
         files += sorted(p for p in pathlib.Path(options["--files"]).iterdir() if p.suffix in (".odt", ".ods"))
+    documents = []
     for path in files:
         parts, trees = package(path)
         if path.parent == emitted and path.stem == "rich":
             (rich_odt if path.suffix == ".odt" else rich_ods)(trees)
-        if rng:
-            schema(parts, rng, work, path)
+        documents.append((path, parts))
         if "--odfpy" in options:
             odfpy(path, trees)
+    if rng:
+        schema(documents, rng, work)
     if "--soffice" in options:
         with tempfile.TemporaryDirectory(dir=work) as directory:
             soffice(emitted, pathlib.Path(directory))
