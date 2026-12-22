@@ -126,7 +126,9 @@ ArchiveResult ReadMbox(Bytes source, bool unescapeFrom, const Limits& limits) {
                 // text that some writer did not quote.
                 std::size_t ignored = 0;
                 const bool undated = (blank || Trim(line) == "From -") && IsFieldLine(content(next, ignored));
-                if (from.valid || !open || undated) {
+                if (!open && !from.valid && !undated)
+                    Fail("not_mbox", "The first 'From ' line has no date and no message header follows it.");
+                if (from.valid || undated) {
                     close();
                     if (!blank) context.count("separators_without_blank_line");
                     if (entries.size() >= limits.maximumMessages) Fail("message_limit", "The mailbox has more messages than this conversion admits.");

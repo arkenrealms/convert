@@ -50,6 +50,19 @@ int Base64Value(char c) noexcept {
     if (c == '/') return 63;
     return -1;
 }
+// Complete base64 groups and white space only, with at least one group.
+bool CompleteBase64(std::string_view s) noexcept {
+    int have = 0;
+    bool any = false, padding = false;
+    for (const char c : s) {
+        if (c == '\r' || c == '\n' || c == ' ' || c == '\t') continue;
+        if (c == '=' ? have < 2 : padding || Base64Value(c) < 0) return false;
+        padding = c == '=';
+        any = true;
+        if (++have == 4) { have = 0; padding = false; }
+    }
+    return any && have == 0;
+}
 }
 Base64 DecodeBase64(std::string_view s) {
     Base64 result;
@@ -57,7 +70,11 @@ Base64 DecodeBase64(std::string_view s) {
     std::uint32_t group = 0;
     int have = 0;
     std::size_t at = 0;
-    bool padded = false;
+    bool padded = false, joined = false;
+    const auto partial = [&] { // the last group has 2 or 3 characters
+        result.bytes.push_back(static_cast<char>((group >> (have == 2 ? 4 : 10)) & 0xff));
+        if (have == 3) result.bytes.push_back(static_cast<char>((group >> 2) & 0xff));
+    };
     for (; at < s.size() && !padded; ++at) {
         const char c = s[at];
         const int value = Base64Value(c);
@@ -69,6 +86,18 @@ Base64 DecodeBase64(std::string_view s) {
                 group = 0;
             }
         } else if (c == '=' && have >= 2) {
+            // Some writers encode a file in separately padded pieces; the pieces after the first
+            // are data, not a footer, when all that follows is complete base64.
+            const auto rest = std::min(s.find_first_not_of("= \t\r\n", at), s.size());
+            if (rest < s.size() && (joined || CompleteBase64(s.substr(rest)))) {
+                joined = true; // the whole remainder was checked
+                ++result.joined;
+                partial();
+                have = 0;
+                group = 0;
+                at = rest - 1;
+                continue;
+            }
             padded = true;
         } else if (c != '\r' && c != '\n' && c != ' ' && c != '\t') {
             ++result.ignored;
@@ -76,8 +105,7 @@ Base64 DecodeBase64(std::string_view s) {
     }
     if (have == 1) result.dangling = true;
     if (have >= 2) {
-        result.bytes.push_back(static_cast<char>((group >> (have == 2 ? 4 : 10)) & 0xff));
-        if (have == 3) result.bytes.push_back(static_cast<char>((group >> 2) & 0xff));
+        partial();
         result.missingPadding = !padded;
     }
     for (; at < s.size(); ++at)
@@ -131,7 +159,7 @@ bool DecodeUuencode(std::string_view s, std::string& out) {
             else if (!Trim(line).empty()) return false;
             continue;
         }
-        if (line == "end") return true;
+        if (line == "end") return at >= s.size() || Trim(s.substr(at)).empty(); // a second file would be lost
         if (line.empty()) continue;
         const auto six = [&](std::size_t i) {
             return i < line.size() ? (static_cast<unsigned>(static_cast<unsigned char>(line[i])) - 32u) & 63u : 0u;
