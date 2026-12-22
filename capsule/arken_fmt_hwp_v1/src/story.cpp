@@ -131,22 +131,24 @@ std::uint32_t OutlineStyleLevel(std::string_view name) noexcept {
     return level <= 10 ? level : 0;
 }
 
-void Paragraph::text(std::string_view value, bool bold, bool italic, const std::string& link) {
+void Paragraph::text(std::string_view value, bool bold, bool italic, const Link& link) {
     if (value.empty()) return;
     context_.budget.memory(value.size());
     if (!runs_.empty()) {
         auto& last = runs_.back();
-        if (last.bold == bold && last.italic == italic && last.link == link) {
+        if (last.bold == bold && last.italic == italic && (link == lastLink_ || (link && last.link == *link))) {
+            lastLink_ = link;
             last.text += value;
             return;
         }
     }
-    context_.budget.memory(sizeof(doc::Run) + link.size());
+    context_.budget.memory(sizeof(doc::Run) + (link ? link->size() : 0));
     auto& run = runs_.emplace_back();
     run.text = value;
     run.bold = bold;
     run.italic = italic;
-    run.link = link;
+    if (link) run.link = *link;
+    lastLink_ = link;
 }
 bool Paragraph::flush() {
     const bool blank = std::all_of(runs_.begin(), runs_.end(), [](const doc::Run& run) { return Blank(run.text); });
@@ -183,6 +185,7 @@ void Paragraph::table(std::uint64_t rows, std::uint64_t columns, std::vector<Cel
         for (auto& block : caption) sink_.push_back(std::move(block));
     };
     if (captionFirst) addCaption();
+    if (cells.empty() && rows && columns) Fail(Error::corrupt_table, "A table holds no cells.");
     if (!cells.empty()) {
         if (!rows || !columns || rows > 65535 || columns > 65535) Fail(Error::corrupt_table);
         context_.budget.item(1 + rows + rows * columns);
@@ -278,7 +281,7 @@ std::string LinkTarget(std::string_view command) {
     return out;
 }
 void AddAutomaticNumber(Paragraph& paragraph, Statistics& stats, std::uint32_t number, std::string_view prefix, std::string_view suffix,
-                        bool plainDigits, bool bold, bool italic, const std::string& link) {
+                        bool plainDigits, bool bold, bool italic, const Link& link) {
     if (!plainDigits) ++stats.numbersAsDigits;
     std::string text(prefix);
     text += std::to_string(number);

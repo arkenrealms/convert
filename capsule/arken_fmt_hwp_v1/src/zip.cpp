@@ -3,7 +3,7 @@
 #include <cstring>
 
 namespace arken::fmt::hwp::detail {
-Zip::Zip(Bytes source, std::uint64_t maximumExpanded) : source_(source), remaining_(maximumExpanded) {
+Zip::Zip(Bytes source, std::uint64_t maximumExpanded) : source_(source), remaining_(maximumExpanded), unread_(source.size()) {
     constexpr std::size_t endSize = 22, maximumEntries = 65535, maximumName = 4096;
     if (source.size() < endSize) Fail(Error::not_hwpx);
     // The last end record whose comment fits the rest of the file.
@@ -60,6 +60,8 @@ std::string Zip::read(const ZipEntry& entry) {
     const auto data = local + 30 + name + extra;
     if (entry.compressed > size - data) Fail(Error::invalid_package);
     const auto body = source_.subspan(data, static_cast<std::size_t>(entry.compressed));
+    if (entry.compressed > unread_) Fail(Error::invalid_package, "ZIP members overlap.");
+    unread_ -= entry.compressed;
     remaining_ -= entry.expanded;
     std::string out;
     if (entry.method == 0) {

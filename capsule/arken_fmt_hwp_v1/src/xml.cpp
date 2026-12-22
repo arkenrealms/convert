@@ -213,6 +213,11 @@ std::uint64_t Xml::number(std::string_view name, std::uint64_t fallback) const {
     }
     return fallback;
 }
+void Xml::chargeReplay(const Xml& bookmark) {
+    const auto cost = static_cast<std::uint64_t>(at_ - bookmark.at_) / 32;
+    if (cost > *nodes_) Fail(Error::record_limit);
+    *nodes_ -= cost;
+}
 void Xml::skip() {
     for (std::size_t depth = 1; depth;) {
         const auto event = next();

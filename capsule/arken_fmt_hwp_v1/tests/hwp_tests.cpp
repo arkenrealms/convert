@@ -491,6 +491,105 @@ void Hwpx() {
     Check(!patch(16, 1), "checksum ignored");
 }
 
+// Inputs that once lost text, repeated it, or made the work grow far beyond the file.
+void Regressions() {
+    // An equation inside the caption of an equation is reported once.
+    const auto equationCode = samples::Control(11, "eqed");
+    const auto script = [](Buffer& out, std::uint32_t level, std::u16string_view text) {
+        samples::PutRecord(out, 0x58, level, Join({Numbers({{0, 4}}), Text(text), Numbers({{0, 12}})}));
+    };
+    Buffer s;
+    samples::PutParagraph(s, 0, equationCode);
+    PutControl(s, 1, "eqed", Numbers({}, 42));
+    samples::PutRecord(s, tagList, 2, Numbers({{1, 4}, {0, 4}}, 30));
+    samples::PutParagraph(s, 2, u"cap " + equationCode);
+    PutControl(s, 3, "eqed", Numbers({}, 42));
+    script(s, 4, u"inner");
+    script(s, 2, u"outer");
+    const auto equations = Decode(s);
+    Same(equations, "outer|cap inner|", "equation in an equation caption");
+    Check(equations.statistics.equationsAsScript == 2, "nested equation counter");
+
+    // Paragraphs outside a list and tables without cells are damage, not silent loss.
+    s.clear();
+    samples::PutParagraph(s, 0, u"a");
+    samples::PutParagraph(s, 1, u"lost");
+    Fails(Decode(s), E::corrupt_record, "nested paragraph without a list");
+    s.clear();
+    samples::PutParagraph(s, 0, tableCode);
+    PutControl(s, 1, "tbl ");
+    PutTable(s, 2, 2, 2);
+    Fails(Decode(s), E::corrupt_table, "table without cells");
+    Fails(Package(P("<hp:tbl rowCnt=\"2\" colCnt=\"2\"/>")), E::corrupt_table, "hwpx table without cells");
+
+    // A damaged body with an empty preview is a failure, not an empty document.
+    hwp::Options options;
+    options.previewFallback = true;
+    auto damaged = Body({});
+    for (const char16_t* preview : {u"", u"\r\n \r\n"}) {
+        damaged.preview = preview;
+        Fails(hwp::DecodeHwp(samples::BuildHwp(damaged), {}, options), E::corrupt_record, "empty preview");
+    }
+
+    // 3,000 nested fields inside a link of 60,000 characters: 180 MB when each keeps a copy.
+    std::u16string text = samples::Control(3, "%hlk");
+    for (int i = 0; i < 3000; ++i) text += samples::Control(3, "%unk");
+    text += u"x";
+    for (int i = 0; i < 3000; ++i) text += samples::Control(4, "%unk") + u"y";
+    s.clear();
+    samples::PutParagraph(s, 0, text);
+    PutControl(s, 1, "%hlk", Join({Numbers({{0, 5}}), Text(std::u16string(60000, u'l')), Numbers({{0, 8}})}));
+    for (int i = 0; i < 3000; ++i) PutControl(s, 1, "%unk", Join({Numbers({{0, 5}}), Text(u""), Numbers({{0, 8}})}));
+    const auto linked = Decode(s);
+    Same(linked, "[" + std::string(60000, 'l') + "]{x" + std::string(3000, 'y') + "}|", "nested fields");
+    // The same for a 4 MB target compared with 100,000 pieces of text (400 GB when compared each time).
+    std::string pieces;
+    for (int i = 0; i < 100'000; ++i) pieces += "z<!---->";
+    const auto compared = Package(P("<hp:ctrl><hp:fieldBegin type=\"HYPERLINK\"><hp:parameters><hp:stringParam name=\"Path\">" + std::string(4'000'000, 'l') +
+        "</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl>" + T(pieces)));
+    Check(compared && compared.document.blocks.size() == 1 && compared.document.blocks[0].runs.size() == 1 &&
+        compared.document.blocks[0].runs[0].text.size() == 100'000, "long link with many pieces");
+
+    // Text art: line break symbols are removed in one pass (6 MB here).
+    std::string breaks;
+    for (int i = 0; i < 1'000'000; ++i) breaks += "\xe2\x90\x8d\xe2\x90\x8a";
+    Same(Package(P("<hp:textart text=\"a\xe2\x90\x8d\xe2\x90\x8a\xe2\x90\x8b" "b" + breaks + "\"/>")), "a\n\xe2\x90\x8b" "b" + std::string(1'000'000, '\n') + "|", "text art line breaks");
+
+    // Reading an alternative again costs nodes in proportion to its bytes.
+    std::string choices = T(std::string(1'000'000, 'q'));
+    for (int i = 0; i < 100; ++i) choices = "<hp:switch><hp:case>" + choices + "</hp:case></hp:switch>";
+    hwp::Limits limits;
+    limits.maximumRecords = 1'000'000;
+    Fails(hwp::DecodeHwpx(samples::BuildZip(samples::HwpxMembers(P(choices))), limits), E::record_limit, "replayed text");
+
+    // Two members with one body: the first one's extra field covers the header of the second.
+    const std::string shared = "<s:sec xmlns:s=\"u\"><p><run><t>two</t></run></p></s:sec>" + std::string(50'000, ' ');
+    auto members = samples::HwpxMembers("");
+    members.pop_back();
+    members[2] = {"Contents/section0.xml", shared, false};
+    members.push_back({"Contents/section1.xml", shared, false});
+    Same(hwp::DecodeHwpx(samples::BuildZip(members)), "two|two|", "two separate members");
+    members[2].content.clear();
+    auto zip = samples::BuildZip(members);
+    const auto position = [&](std::string_view what, std::size_t start) {
+        return std::string_view(reinterpret_cast<const char*>(zip.data()), zip.size()).find(what, start);
+    };
+    zip[position("Contents/section0.xml", 0) - 2] = std::byte{30 + 21};
+    const auto directory = position("PK\1\2", 0);
+    const auto one = position("Contents/section0.xml", directory) - 30, two = position("Contents/section1.xml", directory) - 30;
+    for (std::size_t i = 0; i < 12; ++i) zip[one + i] = zip[two + i]; // checksum and sizes
+    Fails(hwp::DecodeHwpx(zip), E::invalid_package, "members with one body");
+
+    // A writer that deflates the mimetype member.
+    members = samples::HwpxMembers(P(T("x")));
+    members[0].deflate = true;
+    const auto other = samples::BuildZip(members);
+    Check(hwp::LooksLikeHwpx(other) && bool(hwp::DecodeHwpx(other)), "deflated mimetype not recognized");
+    members[2].name = "OEBPS/section.xml";
+    members.pop_back();
+    Check(!hwp::LooksLikeHwpx(samples::BuildZip(members)), "foreign package recognized");
+}
+
 // ---- Damage ----
 struct Random {
     std::uint32_t state = 2463534242u;
@@ -674,6 +773,7 @@ int main(int argc, char** argv) {
         HwpRejections();
         Limits();
         Hwpx();
+        Regressions();
         Damage();
         Registry();
     } catch (const std::exception& error) {
