@@ -1,5 +1,6 @@
 #include "reader.hpp"
 #include "large_raster.hpp"
+#include "photographic_raster.hpp"
 #include "resource_profile.hpp"
 #include "arken_image_codecs_v1/animation.hpp"
 #include <cstdlib>
@@ -13,12 +14,15 @@ namespace {
 // Explicit offline PNG map imports admit 32M RGBA pixels plus one filter
 // byte per row. Default callers retain their smaller decoded-pixel budget.
 constexpr std::size_t maximum_allocation=128u*1024u*1024u+8192u;
+// The allocator adds room for the MCU padding of one component's progressive coefficients, so a
+// photographic CMYK JPEG at the 64M pixel bound whose sides are not MCU multiples still fits.
+constexpr std::size_t maximum_padded_allocation=maximum_allocation+4u*1024u*1024u;
 void* raster_allocate(std::size_t size){
-    if(size>maximum_allocation){errno=EOVERFLOW;return nullptr;}
+    if(size>maximum_padded_allocation){errno=EOVERFLOW;return nullptr;}
     auto* value=std::malloc(size);if(!value&&size)errno=ENOMEM;return value;
 }
 void* raster_reallocate(void* pointer,std::size_t size){
-    if(size>maximum_allocation){errno=EOVERFLOW;return nullptr;}
+    if(size>maximum_padded_allocation){errno=EOVERFLOW;return nullptr;}
     auto* value=std::realloc(pointer,size);if(!value&&size)errno=ENOMEM;return value;
 }
 // Observe this synchronous decoder call's allocator failure without global
@@ -43,7 +47,7 @@ struct RasterAllocationObservation {
 #define STBI_NO_LINEAR
 #define STBI_NO_THREAD_LOCALS
 #define STBI_NO_FAILURE_STRINGS
-#define STBI_MAX_DIMENSIONS 8192
+#define STBI_MAX_DIMENSIONS 16384 // The photographic ceiling; every caller also checks its own profile.
 #define STBI_MALLOC(size) raster_allocate(size)
 #define STBI_REALLOC(pointer,size) raster_reallocate(pointer,size)
 #define STBI_FREE(pointer) std::free(pointer)
@@ -234,7 +238,8 @@ DecodeError png_inflate_shape(Bytes bytes,std::uint32_t width,std::uint32_t heig
         const auto h=interlaced?(height>y0[pass]?(height-y0[pass]+dy[pass]-1)/dy[pass]:0):height;
         if(w&&h)extent+=(((std::uint64_t(w)*channels*depth+7)/8)+1)*h;
     }
-    const auto limit=options.resourceProfile!=RasterProfile::bounded?maximumLargeRasterAllocation:maximum_allocation;
+    const auto limit=options.resourceProfile==RasterProfile::photographic?maximumPhotographicAllocation
+        :options.resourceProfile!=RasterProfile::bounded?maximumLargeRasterAllocation:maximum_allocation;
     if(!extent||extent>limit||extent>std::uint64_t(std::numeric_limits<int>::max()))return DecodeError::resource_limit;
     // png_profile already verified every chunk, its CRC and the final IEND.
     // Only IHDR + one IDAT + IEND with plain, non-interlaced RGBA8 has
@@ -584,7 +589,8 @@ DecodeResult DecodeBmp(Bytes bytes,const DecodeOptions& options){
     if(planes!=1)return Failure(DecodeError::invalid_layout,core?22:26);
     const bool topDown=height<0;
     if(topDown)height=-height;
-    if(width<=0||height<=0||width>8192||height>8192
+    const auto ceiling=std::int64_t(DimensionCeiling(options.resourceProfile));
+    if(width<=0||height<=0||width>ceiling||height>ceiling
         ||!Dimensions(static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),options))
         return Failure(DecodeError::invalid_dimensions,18);
     const auto w=static_cast<std::uint32_t>(width),h=static_cast<std::uint32_t>(height);
@@ -840,6 +846,9 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
     if(profile!=DecodeError::none)return Failure(profile);
     int width=0,height=0,components=0;auto data=reinterpret_cast<const unsigned char*>(bytes.data());
     if(!stbi_info_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components))return Failure(DecodeError::invalid_layout);
+    // stb admits 16384 per side; the other profiles keep the rejection they had at 8192.
+    const auto ceiling=int(DimensionCeiling(options.resourceProfile));
+    if(width>ceiling||height>ceiling)return Failure(DecodeError::invalid_layout);
     if(width<=0||height<=0||!Dimensions(static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),options))return Failure(DecodeError::invalid_dimensions);
     if(format==Format::png){
         DecodeResult png;
@@ -852,8 +861,10 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
     }
     const auto expected_width=width,expected_height=height;
     if(format==Format::png&&U8(bytes,24)==16){
-        if(std::uint64_t(width)*height*8>maximum_allocation)return Failure(DecodeError::resource_limit);
-        std::unique_ptr<stbi_us,decltype(&stbi_image_free)> pixels(stbi_load_16_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
+        const bool photographic=options.resourceProfile==RasterProfile::photographic;
+        if(!photographic&&std::uint64_t(width)*height*8>maximum_allocation)return Failure(DecodeError::resource_limit);
+        std::unique_ptr<stbi_us,decltype(&stbi_image_free)> pixels(photographic?LoadPhotographic16(bytes,width,height)
+            :stbi_load_16_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
         if(!pixels)return Failure(allocation.failure());
         if(width!=expected_width||height!=expected_height)return Failure(DecodeError::invalid_dimensions);
         DecodeResult result;result.image.width=width;result.image.height=height;result.image.sourceBitsPerChannel=16;
@@ -868,7 +879,7 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
     DecodeResult result;
     if(cmyk){
         std::vector<std::uint8_t> planes;
-        if(!jpeg_cmyk(bytes,static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),planes))return Failure(DecodeError::invalid_layout);
+        if(!jpeg_cmyk(bytes,static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),planes))return Failure(allocation.failure());
         result.image.width=static_cast<std::uint32_t>(width);result.image.height=static_cast<std::uint32_t>(height);
         result.image.rgba8.resize(planes.size());
         if(!skcms_Transform(planes.data(),skcms_PixelFormat_RGBA_8888,skcms_AlphaFormat_Unpremul,&colour.profile,
@@ -878,7 +889,13 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
         orient(result.image,jpeg.orientation);
         return result;
     }
-    if(options.resourceProfile!=RasterProfile::bounded){
+    if(options.resourceProfile==RasterProfile::photographic){
+        const std::unique_ptr<std::uint8_t,decltype(&stbi_image_free)> pixels(LoadPhotographic8(bytes,width,height),stbi_image_free);
+        if(!pixels)return Failure(allocation.failure());
+        if(width!=expected_width||height!=expected_height)return Failure(DecodeError::invalid_dimensions);
+        result.image.width=static_cast<std::uint32_t>(width);result.image.height=static_cast<std::uint32_t>(height);
+        result.image.rgba8.assign(pixels.get(),pixels.get()+std::size_t(width)*height*4);
+    }else if(options.resourceProfile!=RasterProfile::bounded){
         result=DecodeLargeRasterPixels(bytes,width,height,options.maximumPixels);
         if(!result)return result;
     }else{
@@ -906,7 +923,7 @@ DecodeResult DecodeDataPng8(std::span<const std::byte> bytes,const DecodeOptions
         if((options.resourceProfile!=RasterProfile::tiledPngImport&&
             !detail::ValidProfile(options.resourceProfile,Format::png))||!options.maximumPixels||
             options.maximumPixels>detail::DecodePixelCeiling(options.resourceProfile,Format::png)||
-            !options.maximumDimension||options.maximumDimension>8192)
+            !options.maximumDimension||options.maximumDimension>detail::DimensionCeiling(options.resourceProfile))
             return detail::Failure(DecodeError::resource_limit);
         return detail::DecodeRasterWithIntent(Format::png,bytes,options,true);
     }catch(const std::bad_alloc&){return detail::Failure(DecodeError::allocation_failed);}

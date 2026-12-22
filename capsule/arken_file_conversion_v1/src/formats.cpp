@@ -17,7 +17,7 @@ constexpr Limits Row(std::uint64_t source, std::uint64_t output, std::uint64_t m
 // The one table of per-family limits. Image and audio models are bounded by the owners' pixel
 // and sample budgets (four bytes each).
 constexpr std::array<FamilyLimitsRow, 10> familyLimits{{
-    {"image", Row(maximumSourceBytes, maximumOutputBytes, std::uint64_t{maximumPixels} * 4)},
+    {"image", Row(registryImageSourceBytes, registryImageOutputBytes, registryImagePixels * 4)},
     {"audio", Row(maximumAudioSourceBytes, maximumAudioOutputBytes, maximumAudioSamples * 4)},
     {"document", Row(32 * MiB, 32 * MiB, 128 * MiB)},
     {"ebook", Row(32 * MiB, 32 * MiB, 128 * MiB)},
@@ -88,22 +88,40 @@ std::string_view Code(image::EncodeError error) noexcept {
     }
     return "encode_failed";
 }
+// The size bound a source or model exceeded, naming the output format's own bound where it is smaller.
+std::string ImageBound(ImageFormat format, bool output) {
+    if (output && format == ImageFormat::ico)
+        return "An ICO rendition holds at most " + Number(image::maximumIconDimension) + "x" + Number(image::maximumIconDimension) + " pixels; the image is not resized.";
+    if (output && format == ImageFormat::webp)
+        return "A WebP image holds at most " + Number(image::maximumWebpDimension) + " pixels per side.";
+    const std::string avif = "One coded AVIF image holds at most " + Number(image::maximumAvifDimension) + " pixels per side.";
+    if (output && format == ImageFormat::avif) return avif;
+    return (format == ImageFormat::avif ? avif + " " : "") + "Images are limited to " + Number(registryImageDimension) + " pixels per side and " + Number(registryImagePixels) + " pixels in total.";
+}
 void ImageDecoder(Registry& target, std::string id, ImageFormat format, std::string notes) {
     target.addDecoder({std::move(id), std::string(kind::image), {},
         [format](Bytes source, const Options&, const Limits& limits) {
-            // The standalone image profile: its pixel and dimension bounds, and 16-bit PNG/TIFF
-            // rounded to 8 bits and reported.
+            // The registry's own image bounds (formats.hpp), and 16-bit PNG/TIFF rounded to
+            // 8 bits and reported.
             image::DecodeOptions options;
-            options.maximumSourceBytes = Least(limits.maximumSourceBytes, maximumSourceBytes);
-            options.maximumPixels = Least(limits.maximumModelBytes / 4, maximumPixels);
-            options.maximumDimension = maximumDimension;
+            options.maximumSourceBytes = Least(limits.maximumSourceBytes, registryImageSourceBytes);
+            options.maximumPixels = Least(limits.maximumModelBytes / 4, registryImagePixels);
+            options.maximumDimension = registryImageDimension;
+            options.resourceProfile = image::RasterProfile::photographic;
             options.allowPng16BitRenderingDerivative = true;
             auto decoded = image::DecodeImage(format, source, options);
-            if (!decoded) return DecodeFailure(std::string(Code(decoded.issue.code)), std::string(image::ErrorMessage(decoded.issue.code)));
+            if (!decoded) {
+                std::string message(image::ErrorMessage(decoded.issue.code));
+                if (decoded.issue.code == image::DecodeError::invalid_dimensions) message += " " + ImageBound(format, false);
+                return DecodeFailure(std::string(Code(decoded.issue.code)), std::move(message));
+            }
             Decoded result;
             result.report = {{"width", Number(decoded.image.width)}, {"height", Number(decoded.image.height)},
                 {"source_frames", Number(decoded.image.frameCount)},
                 {"source_bits_per_channel", Number(decoded.image.sourceBitsPerChannel)}};
+            // A HEIF container may hold several top-level images; only its primary one is decoded.
+            if ((format == ImageFormat::heif || format == ImageFormat::avif) && decoded.image.frameCount > 1)
+                result.report.push_back({"top_level_images", Number(decoded.image.frameCount)});
             result.model = MakeModel(kind::image, std::move(decoded.image));
             return result;
         }, std::move(notes)});
@@ -116,17 +134,24 @@ void ImageEncoder(Registry& target, std::string id, ImageFormat format, std::vec
         [format, settings](const Model& model, const Options& options, const Limits& limits) {
             const auto& source = ModelAs<image::Image>(model);
             image::EncodeOptions encode;
-            encode.maximumOutputBytes = Least(limits.maximumOutputBytes, maximumOutputBytes);
-            encode.maximumPixels = maximumPixels;
-            encode.maximumDimension = maximumDimension;
+            encode.maximumOutputBytes = Least(limits.maximumOutputBytes, registryImageOutputBytes);
+            encode.maximumPixels = registryImagePixels;
+            encode.maximumDimension = registryImageDimension;
+            encode.resourceProfile = image::RasterProfile::photographic;
             if (settings)
                 if (auto failure = settings(options, encode)) return EncodeFailure(failure->code, failure->message);
             auto encoded = image::EncodeImage(format, source.width, source.height, source.rgba8, encode);
-            if (!encoded) return EncodeFailure(std::string(Code(encoded.error)), std::string(image::EncodeErrorMessage(encoded.error)));
+            if (!encoded) {
+                std::string message(image::EncodeErrorMessage(encoded.error));
+                if (encoded.error == image::EncodeError::invalid_dimensions) message += ". " + ImageBound(format, true);
+                if (encoded.error == image::EncodeError::output_limit) message += " of " + Number(encode.maximumOutputBytes) + ".";
+                return EncodeFailure(std::string(Code(encoded.error)), std::move(message));
+            }
             Encoded result;
             result.bytes = std::move(encoded.bytes);
             if (format == ImageFormat::jpeg) result.report.push_back({"alpha_flattened", Flag(encoded.alphaFlattened)});
             if (format == ImageFormat::webp) result.report.push_back({"lossy_output", Flag(!encode.webpLossless)});
+            if (format == ImageFormat::avif) result.report.push_back({"lossy_output", Flag(!encode.avifLossless)});
             return result;
         }, std::move(notes), lossy});
 }
@@ -147,6 +172,16 @@ std::optional<Failure> WebpSettings(const Options& options, image::EncodeOptions
     encode.webpQuality = static_cast<std::uint32_t>(quality);
     return std::nullopt;
 }
+#if defined(ARKEN_IMAGE_HEIF_DECODER)
+std::optional<Failure> AvifSettings(const Options& options, image::EncodeOptions& encode) {
+    if (!options.boolean("avif_lossless", encode.avifLossless)) return OptionFailure("avif_lossless must be true or false.");
+    std::int64_t quality = encode.avifQuality;
+    if (!options.integer("avif_quality", 1, 100, quality)) return OptionFailure("avif_quality must be a whole number from 1 to 100.");
+    if (options.has("avif_quality") && encode.avifLossless) return OptionFailure("avif_quality requires avif_lossless=false.");
+    encode.avifQuality = static_cast<std::uint32_t>(quality);
+    return std::nullopt;
+}
+#endif
 std::optional<Failure> TiffSettings(const Options& options, image::EncodeOptions& encode) {
     if (!options.boolean("tiff_deflate", encode.tiffDeflate)) return OptionFailure("tiff_deflate must be true or false.");
     return std::nullopt;
@@ -187,7 +222,19 @@ void RegisterImages(Registry& target) {
     ImageEncoder(target, "webp", ImageFormat::webp,
         {{"webp_lossless", "boolean", "true", "Exact RGBA; false writes lossy VP8 with exact alpha."},
          {"webp_quality", "integer:1..100", "90", "Lossy quality; requires webp_lossless=false."}},
-        WebpSettings, "Lossless unless webp_lossless=false; lossy_output reports which. No metadata is written.");
+        WebpSettings, "Lossless unless webp_lossless=false; lossy_output reports which. At most 16383 pixels per side. No metadata is written.");
+
+#if defined(ARKEN_IMAGE_HEIF_DECODER)
+    // Present only where the memory-only HEIC/AVIF codecs are compiled in.
+    Format(target, "heic", "HEIC/HEIF image", "image", {"heic", "heif", "hif"}, "image/heic", sniff::Heic);
+    Format(target, "avif", "AVIF", "image", {"avif"}, "image/avif", sniff::Avif);
+    ImageDecoder(target, "heic", ImageFormat::heif, "The primary HEVC still image, 8 bits per channel, tiled or not; top_level_images reports a collection's image count when it holds more than one. Container rotation, mirroring and cropping, an RGB ICC profile and P3/BT.2020 primaries are applied; Exif is ignored. 10-bit, HDR (PQ, HLG) and premultiplied-alpha images and image sequences are rejected.");
+    ImageDecoder(target, "avif", ImageFormat::avif, "The primary AV1 still image, 8 bits per channel; otherwise as for heic. One coded image or tile holds at most 8192 pixels per side. Animated AVIF is rejected.");
+    ImageEncoder(target, "avif", ImageFormat::avif,
+        {{"avif_lossless", "boolean", "true", "Exact RGBA; false writes lossy 4:2:0 colour with exact alpha."},
+         {"avif_quality", "integer:1..100", "60", "Lossy quality; requires avif_lossless=false."}},
+        AvifSettings, "Lossless unless avif_lossless=false; lossy_output reports which. At most 8192 pixels per side; large images take minutes. No metadata is written.");
+#endif
 }
 
 // ---- Audio ----

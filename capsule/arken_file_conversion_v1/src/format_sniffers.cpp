@@ -21,6 +21,21 @@ bool Icon(Bytes b, unsigned type) noexcept {
     return b.size() >= 22 && Le16(b, 0) == 0 && Le16(b, 2) == type && count > 0 && count <= 1024 && At(b, 9) == 0
         && Le32(b, 18) >= 6 + 16 * count;
 }
+// True when `wanted` accepts the major brand or a compatible brand of a leading ISOBMFF ftyp box.
+template <class Wanted> bool Brand(Bytes b, Wanted wanted) {
+    const std::size_t size = std::size_t{At(b, 0)} << 24 | At(b, 1) << 16 | At(b, 2) << 8 | At(b, 3);
+    if (!Has(b, 4, "ftyp") || size < 16 || size > b.size()) return false;
+    if (wanted(b.subspan(8, 4))) return true;
+    for (std::size_t at = 16; at + 4 <= size; at += 4)
+        if (wanted(b.subspan(at, 4))) return true;
+    return false;
+}
+bool HevcBrand(Bytes b) {
+    for (const std::string_view brand : {"heic", "heix", "hevc", "hevx", "heim", "heis"})
+        if (Has(b, 0, brand)) return true;
+    return false;
+}
+bool AvifBrand(Bytes b) { return Has(b, 0, "avif") || Has(b, 0, "avis"); }
 // First packet of the first Ogg page.
 bool OggPacket(Bytes b, std::string_view magic) noexcept { return Has(b, 0, "OggS") && Has(b, 27 + At(b, 26), magic); }
 // ODF and EPUB packages start with a stored "mimetype" member.
@@ -63,6 +78,9 @@ bool Tiff(Bytes b) {
 }
 bool Webp(Bytes b) { return Has(b, 0, "RIFF") && Has(b, 8, "WEBP"); }
 bool Dds(Bytes b) { return Has(b, 0, "DDS ") && Le32(b, 4) == 124; }
+// mif1 and msf1 name the container, not the codec, so they never match without an HEVC brand.
+bool Heic(Bytes b) { return Brand(b, HevcBrand) && !AvifBrand(b.subspan(8, 4)); }
+bool Avif(Bytes b) { return Brand(b, AvifBrand); }
 bool Wav(Bytes b) { return Has(b, 0, "RIFF") && Has(b, 8, "WAVE"); }
 bool Flac(Bytes b) { return Has(b, 0, "fLaC"); }
 bool Aiff(Bytes b) { return Has(b, 0, "FORM") && (Has(b, 8, "AIFF") || Has(b, 8, "AIFC")); }
