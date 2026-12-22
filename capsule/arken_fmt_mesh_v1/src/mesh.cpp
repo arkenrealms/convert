@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <numeric>
 
 namespace arken::fmt::mesh {
@@ -99,11 +100,11 @@ float Narrow(double value) noexcept {
 bool ParseFloat(std::string_view token, float& out) noexcept {
     if (token.size() > 1 && token[0] == '+' && token[1] != '-' && token[1] != '+') token.remove_prefix(1);
     const auto* end = token.data() + token.size();
-    const auto parsed = std::from_chars(token.data(), end, out);
+    const auto parsed = arken::number_text::FromChars(token.data(), end, out);
     if (parsed.ptr != end || parsed.ec == std::errc::invalid_argument) return false;
     if (parsed.ec == std::errc::result_out_of_range) {
         double wide = 0;
-        if (std::from_chars(token.data(), end, wide).ec == std::errc{}) {
+        if (arken::number_text::FromChars(token.data(), end, wide).ec == std::errc{}) {
             out = Narrow(wide);
         } else {
             // Beyond double as well: a negative exponent is a vanishing value, otherwise infinite.

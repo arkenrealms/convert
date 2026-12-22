@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <cmath>
 #include <numeric>
 
@@ -24,7 +25,7 @@ void Digits(std::string& out, std::uint64_t value, unsigned width) {
 }
 std::string RealText(double value) {
     char buffer[64];
-    const auto end = std::to_chars(buffer, buffer + sizeof buffer, value).ptr;
+    const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value).ptr;
     std::string text(buffer, end);
     if (text.find_first_not_of("-0123456789") == std::string::npos) text += ".0"; // never collides with an integer key
     return text;
@@ -367,7 +368,7 @@ bool InstantFromReal(double value, Instant& out, bool& rounded) {
     if (!std::isfinite(value) || value < static_cast<double>(firstSecond) || value >= static_cast<double>(lastSecond + 1)) return false;
     // The shortest decimal that names this double is what the producer meant: 0.1, not 0.1000000000000000055.
     char buffer[512];
-    const auto end = std::to_chars(buffer, buffer + sizeof buffer, std::fabs(value), std::chars_format::fixed).ptr;
+    const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, std::fabs(value), std::chars_format::fixed).ptr;
     std::int64_t seconds = 0;
     const char* at = buffer;
     for (; at != end && *at != '.'; ++at) seconds = seconds * 10 + (*at - '0');

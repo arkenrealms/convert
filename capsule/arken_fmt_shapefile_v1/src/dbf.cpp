@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -38,7 +39,7 @@ Value Number(std::string_view raw, bool whole, DbfStats& stats) {
         if (parsedLarge.ptr == last && parsedLarge.ec == std::errc{}) return Value::Unsigned(large);
     }
     double real = 0;
-    const auto parsed = std::from_chars(first, last, real);
+    const auto parsed = arken::number_text::FromChars(first, last, real);
     if (parsed.ptr != last || parsed.ec != std::errc{} || !std::isfinite(real)) {
         ++stats.invalidNumbers;
         return Value::Null();

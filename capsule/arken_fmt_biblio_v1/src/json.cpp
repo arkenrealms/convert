@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <charconv>
 #include <cmath>
 
@@ -119,7 +120,7 @@ private:
             if (*first != '-' && std::from_chars(first, last, big).ec == std::errc{}) return Value::Unsigned(big);
         }
         double value = 0;
-        if (std::from_chars(first, last, value).ec != std::errc{} || !std::isfinite(value)) Fail("invalid_json", "A JSON number is out of range.");
+        if (arken::number_text::FromChars(first, last, value).ec != std::errc{} || !std::isfinite(value)) Fail("invalid_json", "A JSON number is out of range.");
         return Value::Real(value);
     }
     bool word(std::string_view w) {
@@ -190,7 +191,7 @@ public:
             case Kind::real: {
                 if (!std::isfinite(v.real)) Fail("invalid_number", "JSON cannot represent NaN or an infinity.");
                 char buffer[40];
-                const auto end = std::to_chars(buffer, buffer + sizeof buffer, v.real).ptr;
+                const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, v.real).ptr;
                 const std::string_view text(buffer, static_cast<std::size_t>(end - buffer));
                 out += text;
                 if (text.find_first_of(".e") == std::string_view::npos) out += ".0";

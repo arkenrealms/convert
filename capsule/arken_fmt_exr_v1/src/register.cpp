@@ -1,4 +1,5 @@
 #include "arken_fmt_exr_v1/exr.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -18,7 +19,7 @@ exr::Limits Bounded(const registry::Limits& limits) {
 }
 template <class T> std::string Number(T value) {
     char text[64];
-    const auto end = std::to_chars(text, text + sizeof text, value).ptr;
+    const auto end = arken::number_text::ToChars(text, text + sizeof text, value).ptr;
     return std::string(text, end);
 }
 std::string WindowText(const std::int32_t (&window)[4]) {
@@ -31,7 +32,7 @@ registry::Decoded Run(registry::Bytes source, const registry::Options& options, 
     if (!options.choice("window", {"display", "data"}, window)) return registry::DecodeFailure("invalid_options", "window must be display or data.");
     if (!options.boolean("premultiplied", chosen.premultiplied)) return registry::DecodeFailure("invalid_options", "premultiplied must be true or false.");
     if (const auto stops = options.text("exposure_stops")) {
-        const auto parsed = std::from_chars(stops->data(), stops->data() + stops->size(), chosen.exposureStops, std::chars_format::fixed);
+        const auto parsed = arken::number_text::FromChars(stops->data(), stops->data() + stops->size(), chosen.exposureStops, std::chars_format::fixed);
         if (parsed.ec != std::errc{} || parsed.ptr != stops->data() + stops->size() || !(std::fabs(chosen.exposureStops) <= 32))
             return registry::DecodeFailure("invalid_options", "exposure_stops must be a decimal number between -32 and 32.");
     }

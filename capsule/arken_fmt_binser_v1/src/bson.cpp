@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <bit>
 #include <cmath>
 #include <limits>
@@ -463,7 +464,7 @@ private:
             if (first == "$numberDouble" && IsText(&content)) {
                 double parsed = 0;
                 const auto* end = content.text.data() + content.text.size();
-                const auto result = std::from_chars(content.text.data(), end, parsed);
+                const auto result = arken::number_text::FromChars(content.text.data(), end, parsed);
                 if (result.ec != std::errc{} || result.ptr != end) return false;
                 real(name, parsed);
                 return true;

@@ -1,5 +1,6 @@
 #pragma once
 #include "common.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 
 // Objects, placements and their expansion into one mesh; shared by the two readers.
 namespace arken::fmt::threemf::detail {
@@ -87,7 +88,7 @@ public:
 private:
     template <class T> Text& number(T value) {
         char buffer[32];
-        const auto end = std::to_chars(buffer, buffer + sizeof buffer, value).ptr;
+        const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value).ptr;
         return *this << std::string_view(buffer, static_cast<std::size_t>(end - buffer));
     }
     std::string out_;

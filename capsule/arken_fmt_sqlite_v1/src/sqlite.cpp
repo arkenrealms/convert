@@ -1,4 +1,5 @@
 #include "arken_fmt_sqlite_v1/sqlite.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "engine.hpp"
 #include <algorithm>
 #include <charconv>
@@ -82,7 +83,7 @@ std::string Hex(const unsigned char* data, std::size_t size) {
 // Shortest decimal that reads back to the same double, always recognisable as a real.
 std::string Real(double value) {
     char buffer[40];
-    const auto result = std::to_chars(buffer, buffer + sizeof buffer, value);
+    const auto result = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value);
     std::string text(buffer, result.ptr);
     if (text.find_first_of(".e") == std::string::npos) text += ".0";
     return text;

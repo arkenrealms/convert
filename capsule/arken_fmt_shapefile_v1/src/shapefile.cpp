@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -18,7 +19,7 @@ std::string Lower(std::string_view text) {
 }
 std::string RealText(double value) {
     char buffer[32];
-    const auto end = std::to_chars(buffer, buffer + sizeof buffer, value);
+    const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value);
     return std::string(buffer, end.ptr);
 }
 void Count(registry::Report& report, const char* name, std::uint64_t value) {

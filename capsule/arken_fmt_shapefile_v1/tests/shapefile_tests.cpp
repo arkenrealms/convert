@@ -1,4 +1,5 @@
 #include "arken_fmt_shapefile_v1/shapefile.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <array>
 #include <bit>
 #include <charconv>
@@ -47,8 +48,8 @@ void Json(std::string& out, const models::Value& value) {
     case K::boolean: out += value.boolean ? "true" : "false"; break;
     case K::integer: out += std::to_string(value.integer); break;
     case K::unsignedInteger: out += std::to_string(value.unsignedInteger); break;
-    case K::real: out.append(buffer, std::to_chars(buffer, buffer + sizeof buffer, value.real).ptr);
-        if (markReals && std::trunc(value.real) == value.real && std::string_view(buffer, 40).substr(0, static_cast<std::size_t>(std::to_chars(buffer, buffer + sizeof buffer, value.real).ptr - buffer)).find('e') == std::string_view::npos) out += ".0";
+    case K::real: out.append(buffer, arken::number_text::ToChars(buffer, buffer + sizeof buffer, value.real).ptr);
+        if (markReals && std::trunc(value.real) == value.real && std::string_view(buffer, 40).substr(0, static_cast<std::size_t>(arken::number_text::ToChars(buffer, buffer + sizeof buffer, value.real).ptr - buffer)).find('e') == std::string_view::npos) out += ".0";
         break;
     case K::text: case K::timestamp: Quote(out, value.text); break;
     case K::bytes: throw std::runtime_error("unexpected bytes value");

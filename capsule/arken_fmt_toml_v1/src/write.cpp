@@ -1,4 +1,5 @@
 #include "arken_fmt_toml_v1/toml.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "text.hpp"
 #include <algorithm>
 #include <bit>
@@ -263,7 +264,7 @@ private:
         const double size = std::fabs(v);
         const auto style = size != 0 && (size < 1e-5 || size >= 1e16) ? std::chars_format::scientific : std::chars_format::fixed;
         char buffer[64];
-        const auto end = std::to_chars(buffer, buffer + sizeof buffer, v, style).ptr;
+        const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, v, style).ptr;
         const std::string_view text(buffer, static_cast<std::size_t>(end - buffer));
         put(text);
         if (text.find_first_of(".e") == std::string_view::npos) put(".0");

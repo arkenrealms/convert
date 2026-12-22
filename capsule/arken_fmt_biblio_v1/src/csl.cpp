@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -28,7 +29,7 @@ const std::unordered_map<std::string_view, Variable>& Variables() {
 }
 std::string RealText(double v) {
     char buffer[40];
-    const auto end = std::to_chars(buffer, buffer + sizeof buffer, v).ptr;
+    const auto end = arken::number_text::ToChars(buffer, buffer + sizeof buffer, v).ptr;
     return {buffer, end};
 }
 // Scalars become text; nullopt for null; arrays of scalars are joined; anything else is rejected.

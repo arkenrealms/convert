@@ -1,5 +1,6 @@
 #pragma once
 #include "arken_fmt_yaml_v1/yaml.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <charconv>
 #include <cmath>
 #include <cstdio>
@@ -31,7 +32,7 @@ inline void Dump(const yaml::Value& v, std::string& out) {
         case Kind::unsignedInteger: out += std::to_string(v.unsignedInteger); break;
         case Kind::real: {
             char b[64];
-            const auto r = std::to_chars(b, b + sizeof b, v.real);
+            const auto r = arken::number_text::ToChars(b, b + sizeof b, v.real);
             out += "{\"$real\":\"" + std::string(b, r.ptr) + "\"}";
             break;
         }
