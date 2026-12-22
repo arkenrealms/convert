@@ -739,6 +739,7 @@ private:
 Value ReadEntries(Context& context, std::string_view source, const BibtexReadOptions& options) {
     const auto entries = Parser(context, source).run();
     if (entries.empty()) Fail("no_entries", "The file holds no BibTeX entries.");
+    context.items = 0; // the parsed fields and the model each have the full value budget
     std::unordered_map<std::string, const Entry*> byKey;
     for (const auto& entry : entries)
         if (!entry.key.empty()) byKey.try_emplace(Lower(entry.key), &entry);
@@ -755,9 +756,16 @@ Value ReadEntries(Context& context, std::string_view source, const BibtexReadOpt
         const auto inherit = [&](const Entry& parent, bool cross) {
             const bool titled = !fields.contains("booktitle") && cross && BookLike(BibtexToCslType(entry.type)) && BibtexToCslType(entry.type) != "book";
             const bool parentBook = std::any_of(parent.fields.begin(), parent.fields.end(), [](const Field& f) { return f.name == "booktitle"; });
+            const bool issue = cross && parent.type == "periodical" && ArticleLike(BibtexToCslType(entry.type));
+            const bool untitled = !fields.contains("journal") && !fields.contains("journaltitle");
             for (const auto& field : parent.fields) {
                 if (!Inheritable(field.name)) continue;
                 context.node();
+                if (issue && field.name.ends_with("title") && !field.name.starts_with("short")) {
+                    if (untitled && field.name == "title") fields.emplace("journaltitle", &field.raw);
+                    if (untitled && field.name == "subtitle") fields.emplace("journalsubtitle", &field.raw);
+                    continue;
+                }
                 if (cross && (field.name == "title" || field.name == "subtitle" || field.name == "titleaddon")) {
                     if (titled && !parentBook) fields.emplace(field.name == "title" ? "booktitle" : field.name == "subtitle" ? "booksubtitle" : "booktitleaddon", &field.raw);
                     if (field.name != "title") continue;

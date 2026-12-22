@@ -166,9 +166,10 @@ Value ReadRecords(Context& context, std::string_view source) {
     std::string* last = nullptr;
     std::string tag;
     bool open = false, blank = false;
-    std::uint64_t outside = 0;
+    std::uint64_t outside = 0, before = 0;
     const auto close = [&] {
         if (!open) return;
+        context.items = before; // the tags of one record are temporary: only the model counts
         for (auto it = record.tags.begin(); it != record.tags.end();) {
             std::erase(it->second, std::string());
             it = it->second.empty() ? record.tags.erase(it) : std::next(it);
@@ -196,6 +197,7 @@ Value ReadRecords(Context& context, std::string_view source) {
             if (tag == "PMID" || (blank && open)) close();
             if (!open && items.array.empty() && tag != "PMID" && tag != "PMC" && tag != "TI" && tag != "BTI" && tag != "OWN")
                 Fail("not_medline", "The file does not start with a MEDLINE record (PMID- line).");
+            if (!open) before = context.items;
             open = true;
             blank = false;
             context.node();

@@ -59,7 +59,7 @@ constexpr Symbol symbols[] = {
     {"texteuro", "€"}, {"euro", "€"}, {"EUR", "€"}, {"textyen", "¥"}, {"textcent", "¢"}, {"S", "§"}, {"textsection", "§"}, {"P", "¶"}, {"textparagraph", "¶"},
     {"dag", "†"}, {"textdagger", "†"}, {"ddag", "‡"}, {"textdaggerdbl", "‡"}, {"textbullet", "•"}, {"textperiodcentered", "·"}, {"textdegree", "°"}, {"degree", "°"},
     {"textordfeminine", "ª"}, {"textordmasculine", "º"}, {"textonehalf", "½"}, {"textonequarter", "¼"}, {"textthreequarters", "¾"}, {"textmu", "µ"}, {"textonesuperior", "¹"},
-    {"texttwosuperior", "²"}, {"textthreesuperior", "³"}, {"textnumero", "№"}, {"textperthousand", "‰"}, {"textminus", "−"}, {"textohm", "Ω"}, {"textcurrency", "¤"}, {"textbrokenbar", "¦"},
+    {"texttwosuperior", "²"}, {"textthreesuperior", "³"}, {"textnumero", "№"}, {"textperthousand", "‰"}, {"textminus", "−"}, {"textcurrency", "¤"}, {"textbrokenbar", "¦"},
     {"TeX", "TeX"}, {"LaTeX", "LaTeX"}, {"BibTeX", "BibTeX"}, {"LaTeXe", "LaTeX2e"}, {"quad", " "}, {"qquad", " "}, {"space", " "}, {"newline", " "}, {"par", "\n"}, {"thinspace", "\u2009"},
     // Mathematics
     {"alpha", "α", true}, {"beta", "β", true}, {"gamma", "γ", true}, {"delta", "δ", true}, {"epsilon", "ε", true}, {"varepsilon", "ε", true}, {"zeta", "ζ", true},
@@ -76,7 +76,7 @@ constexpr Symbol symbols[] = {
     {"uparrow", "↑", true}, {"downarrow", "↓", true}, {"longrightarrow", "⟶", true}, {"mapsto", "↦", true}, {"ell", "ℓ", true}, {"hbar", "ℏ", true}, {"Re", "ℜ", true}, {"Im", "ℑ", true}, {"aleph", "ℵ", true},
     {"angle", "∠", true}, {"perp", "⊥", true}, {"parallel", "∥", true}, {"langle", "⟨", true}, {"rangle", "⟩", true}, {"prime", "′", true}, {"dagger", "†", true}, {"ddagger", "‡", true}, {"bullet", "∙", true}, {"cdots", "⋯", true},
     {"flat", "♭", true}, {"sharp", "♯", true}, {"natural", "♮", true}, {"checkmark", "✓", true},
-    {"sin", "sin", true}, {"cos", "cos", true}, {"tan", "tan", true}, {"log", "log", true}, {"ln", "ln", true}, {"exp", "exp", true}, {"min", "min", true}, {"max", "max", true}, {"lim", "lim", true}, {"det", "det", true}, {"dim", "dim", true}, {"ker", "ker", true}, {"mid", "|", true},
+    {"sin", "sin", true}, {"cos", "cos", true}, {"tan", "tan", true}, {"log", "log", true}, {"ln", "ln", true}, {"exp", "exp", true}, {"min", "min", true}, {"max", "max", true}, {"lim", "lim", true}, {"det", "det", true}, {"dim", "dim", true}, {"ker", "ker", true}, {"mid", "|", true}, {"textohm", "Ω"},
 };
 const Symbol* FindSymbol(std::string_view command) {
     static const auto table = [] {
@@ -453,12 +453,12 @@ const std::unordered_map<std::string_view, const Symbol*>& WriterSymbols() {
     return table;
 }
 // One non-ASCII character as TeX, false when there is no command for it.
-bool EncodeCharacter(std::string& out, char32_t c, bool dotless, int depth = 0) {
+bool EncodeCharacter(std::string& out, char32_t c, int depth = 0) {
     std::string utf8;
     AppendUtf8(utf8, c);
     if (const auto it = WriterSymbols().find(utf8); it != WriterSymbols().end()) {
         const auto& symbol = *it->second;
-        if (symbol.math) out.append("\\ensuremath{\\").append(symbol.command).append("}");
+        if (symbol.math) out.append("{$\\").append(symbol.command).append("$}"); // braces keep BibTeX from recasing \\Omega
         else out.append("{\\").append(symbol.command).append("}");
         return true;
     }
@@ -472,12 +472,10 @@ bool EncodeCharacter(std::string& out, char32_t c, bool dotless, int depth = 0) 
     if (single) command = std::string_view(&single, 1);
     if (command.empty()) return false;
     std::string base;
-    const bool above = parts.mark != 0x323 && parts.mark != 0x331 && parts.mark != 0x327 && parts.mark != 0x328;
-    if (dotless && above && (parts.base == 'i' || parts.base == 'j')) base = parts.base == 'i' ? "\\i" : "\\j";
-    else if (parts.base < 0x80) base = static_cast<char>(parts.base);
-    else if (!EncodeCharacter(base, parts.base, dotless, depth + 1)) return false;
+    if (parts.base < 0x80) base = static_cast<char>(parts.base);
+    else if (!EncodeCharacter(base, parts.base, depth + 1)) return false;
     out.append("{\\").append(command);
-    if (IsAlpha(command.front()) || (base.size() > 1 && base.front() != '\\')) out.append("{").append(base).append("}");
+    if (IsAlpha(command.front()) || base.size() > 1) out.append("{").append(base).append("}");
     else out += base;
     out += '}';
     return true;
@@ -666,7 +664,7 @@ void EncodeTex(Context& context, std::string& out, std::string_view text, const 
             else if (point == 0x2009) out += "\\,";
             else {
                 std::string encoded;
-                if (EncodeCharacter(encoded, point, true)) out += encoded;
+                if (EncodeCharacter(encoded, point)) out += encoded;
                 else {
                     out += text.substr(start, at - start);
                     context.tally.add("non_ascii_characters_kept");

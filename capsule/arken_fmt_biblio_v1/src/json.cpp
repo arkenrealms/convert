@@ -277,6 +277,7 @@ namespace arken::fmt::biblio {
 ReadResult ReadCslJson(Bytes source, const Limits& limits) {
     return detail::Reading(source, limits, [](detail::Context& context, std::string_view text) {
         const auto parsed = detail::ParseJson(context, text);
+        context.items = 0; // the parsed tree and the normalised copy each have the full value budget
         return detail::NormaliseCsl(context, parsed);
     });
 }
