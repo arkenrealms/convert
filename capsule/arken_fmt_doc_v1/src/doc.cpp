@@ -167,8 +167,7 @@ private:
                 open.pop_back();
                 ++stats_.fields;
                 const std::uint32_t last = field.separator == none ? cp : field.separator;
-                const bool inserted = interpretField(instruction(field.begin + 1, last), field.separator != none, field.separator, cp);
-                hide(field.begin, inserted ? last - 1 : last); // text replacing the field appears at its end mark
+                hide(field.begin, interpretField(field.begin, field.separator != none, last, cp));
             }
         }
         // A field that never ends hides nothing: its marks are dropped and its text is kept.
@@ -189,11 +188,14 @@ private:
         }
         return out;
     }
-    bool interpretField(const std::string& code, bool hasResult, std::uint32_t separator, std::uint32_t end) {
+    // Returns the last position to hide: normally the end of the instruction. `separator` is the end mark
+    // when the field has no result.
+    std::uint32_t interpretField(std::uint32_t begin, bool hasResult, std::uint32_t separator, std::uint32_t end) {
+        const auto code = instruction(begin + 1, separator);
         if (!hasResult) ++stats_.fieldsWithoutResult;
-        if (code.size() >= maximumInstruction) return false;
+        if (code.size() >= maximumInstruction) return separator;
         const auto words = Words(code);
-        if (words.empty()) return false;
+        if (words.empty()) return separator;
         const auto name = Lower(words[0].text);
         if (hasResult && name == "hyperlink") {
             std::string target, anchor;
@@ -209,7 +211,7 @@ private:
             }
             if (target.empty()) {
                 ++stats_.internalLinks;
-                return false;
+                return separator;
             }
             if (!anchor.empty() && target.find('#') == std::string::npos) target += "#" + anchor;
             charge(target.size());
@@ -221,7 +223,7 @@ private:
             const auto& digits = words[1].text;
             const bool hex = digits.size() > 2 && digits[0] == '0' && (digits[1] | 0x20) == 'x';
             const auto parsed = std::from_chars(digits.data() + (hex ? 2 : 0), digits.data() + digits.size(), value, hex ? 16 : 10);
-            if (parsed.ec != std::errc{} || value < 0x20 || value > 0xffff) return false;
+            if (parsed.ec != std::errc{} || value < 0x20 || value > 0xffff) return separator;
             std::string font;
             bool unicode = false;
             for (std::size_t i = 2; i < words.size(); ++i) {
@@ -232,27 +234,27 @@ private:
             char32_t c = FromSymbolFont(font, value);
             if (c) ++stats_.symbolsMapped;
             else c = value < 0x100 && !unicode ? FromWindows1252(static_cast<std::uint8_t>(value)) : value;
-            if ((c >= 0x7f && c < 0xa0) || (c >= 0xd800 && c < 0xe000) || c >= 0xfffe) return false;
+            if ((c >= 0x7f && c < 0xa0) || (c >= 0xd800 && c < 0xe000) || c >= 0xfffe) return separator;
             Insert insert{end, {}};
             AppendUtf8(insert.text, c);
             inserts_.push_back(std::move(insert));
             --stats_.fieldsWithoutResult;
-            return true;
+            return end - 1; // the character appears at the end mark
         } else if (!hasResult && (name == "macrobutton" || name == "gotobutton") && words.size() > 2) {
             // The button's caption is the rest of the instruction, after the macro or bookmark name.
-            std::size_t at = 0;
-            for (int skip = 0; skip < 2; ++skip) {
-                at = code.find_first_not_of(' ', at);
-                at = at == std::string::npos ? at : code.find(' ', at);
-            }
-            at = at == std::string::npos ? at : code.find_first_not_of(' ', at);
-            if (at == std::string::npos) return false;
-            charge(code.size() - at);
-            inserts_.push_back({end, code.substr(at, code.find_last_not_of(' ') + 1 - at)});
+            auto cp = begin + 1;
+            const auto skip = [&](bool blanks) {
+                while (cp < end && (hidden_[cp] || (text_[cp] == u' ') == blanks)) ++cp;
+            };
+            skip(true);
+            skip(false);
+            skip(true);
+            skip(false);
+            skip(true);
             --stats_.fieldsWithoutResult;
-            return true;
+            return cp - 1;
         }
-        return false;
+        return separator;
     }
 
     // ---- Model ----
