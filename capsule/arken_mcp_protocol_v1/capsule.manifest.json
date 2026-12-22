@@ -5,10 +5,25 @@
   "public_dependencies": [
     "arken_schema_cpp_v1"
   ],
-  "private_dependencies": [],
+  "private_dependencies": ["arken_jobs_curl_transport_v1"],
   "test_dependencies": [],
   "description": "Bounded MCP lifecycle and generated tool discovery; no domain execution, authentication or billing.",
   "components": {
+    "stdio_client": {
+      "cmake": "cmake/StdioClient.cmake",
+      "public_dependencies": [],
+      "private_dependencies": []
+    },
+    "native_transport": {
+      "cmake": "cmake/NativeTransport.cmake",
+      "public_dependencies": [],
+      "private_dependencies": []
+    },
+    "http_client": {
+      "cmake": "cmake/HttpClient.cmake",
+      "public_dependencies": [],
+      "private_dependencies": ["arken_jobs_curl_transport_v1"]
+    },
     "rpc": {
       "cmake": "cmake/Rpc.cmake",
       "public_dependencies": [

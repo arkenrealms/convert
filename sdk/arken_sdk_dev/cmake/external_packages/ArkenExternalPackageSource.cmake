@@ -585,8 +585,8 @@ function(_arken_extpkg_materialize_archive_source
     set(_receipt "${_entry}/source.receipt.json")
     set(_complete "${_entry}/.complete")
     file(MAKE_DIRECTORY "${cache_root}/locks" "${cache_root}/downloads" "${cache_root}/sources/sha256")
-    # Sources such as LLVM require bounded complete-tree verification; the
-    # resolved cache root already applies each recipe\'s workspace isolation.
+    # Acquisition and explicit qualification verify complete source trees.
+    # Development reuses their admitted identity; optimization is not release intent.
     file(LOCK "${cache_root}/locks/source-${_expected_sha}.lock" GUARD FUNCTION TIMEOUT 3600)
 
     if(EXISTS "${_entry}")
@@ -627,16 +627,24 @@ function(_arken_extpkg_materialize_archive_source
                         "${_max_entries}"
                         "${_max_extracted_bytes}"
                     )
-                    _arken_extpkg_tree_identity(_observed_tree "${_entry}/source" "${recipe_id}")
-                    if(NOT "${_observed_tree}" STREQUAL "${_tree_sha}")
+                    set(_tree_matches TRUE)
+                    if(ARKEN_EXTERNAL_PACKAGES_QUALIFICATION_MODE)
+                        _arken_extpkg_tree_identity(_observed_tree "${_entry}/source" "${recipe_id}")
+                        if(NOT "${_observed_tree}" STREQUAL "${_tree_sha}")
+                            set(_tree_matches FALSE)
+                        endif()
+                    endif()
+                    if(NOT _tree_matches)
                         _arken_extpkg_quarantine_cache_entry("${_entry}" "source tree hash mismatch")
                     else()
                         _arken_extpkg_verify_declared_files("${recipe_json}" "${_source_root}" "${recipe_id}")
-                        _arken_extpkg_verify_expected_source_tree(
-                            "${recipe_json}"
-                            "${_source_root}"
-                            "${recipe_id}"
-                        )
+                        if(ARKEN_EXTERNAL_PACKAGES_QUALIFICATION_MODE)
+                            _arken_extpkg_verify_expected_source_tree(
+                                "${recipe_json}"
+                                "${_source_root}"
+                                "${recipe_id}"
+                            )
+                        endif()
                         set(_identity "${_expected_sha}:${_tree_sha}")
                         if(NOT _expected_commit STREQUAL "")
                             string(APPEND _identity ":${_expected_commit}")
@@ -644,7 +652,11 @@ function(_arken_extpkg_materialize_archive_source
                         set(${out_root} "${_source_root}" PARENT_SCOPE)
                         set(${out_identity} "${_identity}" PARENT_SCOPE)
                         set(${out_receipt} "${_receipt}" PARENT_SCOPE)
-                        message(STATUS "Arken external package ${recipe_id}: resolved from verified cache")
+                        if(ARKEN_EXTERNAL_PACKAGES_QUALIFICATION_MODE)
+                            message(STATUS "Arken external package ${recipe_id}: resolved from verified cache")
+                        else()
+                            message(STATUS "Arken external package ${recipe_id}: reusing admitted source (development; no tree revalidation)")
+                        endif()
                         return()
                     endif()
                 endif()
@@ -652,19 +664,11 @@ function(_arken_extpkg_materialize_archive_source
         endif()
     endif()
 
-    if(offline)
-        _arken_extpkg_error(
-            "arken.external_packages.offline.source_missing"
-            "acquisition"
-            "${recipe_id}"
-            "Offline mode is enabled and verified source ${_expected_sha} is absent. Populate the exact cache object in an authorized online build, then retry."
-        )
-    endif()
-
-    string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef _nonce)
-    set(_download "${cache_root}/downloads/${_expected_sha}.partial-${_nonce}")
-    set(_downloaded FALSE)
-    set(_last_error "")
+    # A caller may atomically supply this exact digest-named archive after an
+    # independent HTTPS download. It is input, never an admitted source cache:
+    # copy it to this resolver's nonce file and run the normal validation below.
+    # Preserve the supplied archive and all other operations' partial files.
+    set(_predownload "${cache_root}/downloads/${_expected_sha}.archive")
     foreach(_url IN LISTS _urls)
         if(NOT _url MATCHES "^https://")
             if(NOT ARKEN_EXTERNAL_PACKAGES_ALLOW_TEST_SOURCES OR NOT _url MATCHES "^file://")
@@ -675,6 +679,57 @@ function(_arken_extpkg_materialize_archive_source
                     "Archive URL must use HTTPS. Local file URLs are admitted only for controlled package-graph tests."
                 )
             endif()
+        endif()
+    endforeach()
+    if(IS_SYMLINK "${_predownload}" OR IS_DIRECTORY "${_predownload}")
+        _arken_extpkg_error(
+            "arken.external_packages.archive.predownload_invalid"
+            "acquisition"
+            "${recipe_id}"
+            "Predownloaded archive must be a regular, non-symlink file: ${_predownload}"
+        )
+    endif()
+    if(offline AND NOT EXISTS "${_predownload}")
+        _arken_extpkg_error(
+            "arken.external_packages.offline.source_missing"
+            "acquisition"
+            "${recipe_id}"
+            "Offline mode is enabled and verified source ${_expected_sha} is absent. Supply the exact pinned archive at ${_predownload} or populate the source cache in an authorized online build, then retry."
+        )
+    endif()
+
+    string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef _nonce)
+    set(_download "${cache_root}/downloads/${_expected_sha}.partial-${_nonce}")
+    set(_downloaded FALSE)
+    set(_last_error "")
+    set(_acquisition "configured-url-download")
+    if(EXISTS "${_predownload}")
+        file(SIZE "${_predownload}" _predownload_size)
+        if(_predownload_size EQUAL 0 OR _predownload_size GREATER _max_archive_bytes)
+            _arken_extpkg_error(
+                "arken.external_packages.archive.size_limit_exceeded"
+                "acquisition"
+                "${recipe_id}"
+                "Predownloaded archive bytes ${_predownload_size} must be positive and at most ${_max_archive_bytes}: ${_predownload}"
+            )
+        endif()
+        file(COPY_FILE "${_predownload}" "${_download}")
+        file(SHA256 "${_download}" _download_sha)
+        if(NOT "${_download_sha}" STREQUAL "${_expected_sha}")
+            file(REMOVE "${_download}")
+            _arken_extpkg_error(
+                "arken.external_packages.archive.predownload_digest_mismatch"
+                "acquisition"
+                "${recipe_id}"
+                "Predownloaded archive ${_predownload} expected SHA-256 ${_expected_sha}, observed ${_download_sha}. The supplied input was preserved."
+            )
+        endif()
+        set(_downloaded TRUE)
+        set(_acquisition "predownloaded-archive")
+    endif()
+    foreach(_url IN LISTS _urls)
+        if(_downloaded)
+            break()
         endif()
         foreach(_attempt RANGE 1 2)
             file(
@@ -787,12 +842,15 @@ function(_arken_extpkg_materialize_archive_source
     )
     _arken_extpkg_tree_identity(_tree_sha "${_temporary}/source" "${recipe_id}")
     _arken_extpkg_json_escape(_expected_commit_json "${_expected_commit}")
+    string(JSON _source_urls_json GET "${recipe_json}" source urls)
     set(_receipt_json
         "{\n"
         "  \"schemaVersion\": 1,\n"
         "  \"sourceObjectId\": \"sha256:${_expected_sha}\",\n"
         "  \"archiveSha256\": \"${_expected_sha}\",\n"
         "  \"archiveBytes\": ${_archive_size},\n"
+        "  \"sourceUrls\": ${_source_urls_json},\n"
+        "  \"acquisition\": \"${_acquisition}\",\n"
         "  \"treeSha256\": \"${_tree_sha}\",\n"
         "  \"commit\": \"${_expected_commit_json}\"\n"
         "}\n"

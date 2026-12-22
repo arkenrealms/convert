@@ -10,6 +10,7 @@ constexpr bool ValidProfile(RasterProfile profile,Format format) noexcept {
         ||(profile==RasterProfile::largeRaster&&LargeRasterFormat(format));
 }
 constexpr std::uint64_t DecodePixelCeiling(RasterProfile profile,Format format) noexcept {
+    if(profile==RasterProfile::tiledPngImport&&format==Format::png)return 64ull*1024*1024;
     return (profile==RasterProfile::largeRaster||format==Format::png?32ull:8ull)*1024*1024;
 }
 constexpr std::uint64_t EncodePixelCeiling(RasterProfile profile,Format format) noexcept {

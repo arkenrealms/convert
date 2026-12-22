@@ -8,7 +8,8 @@ namespace arken::image::v1 {
 // avif: still AVIF images (AV1), decoded and encoded by the same compiled-in libheif instance
 // (ARKEN_IMAGE_CODECS_V1_HEIF); otherwise unsupported content / unsupported_format.
 enum class Format : std::uint32_t {pcx=1, cel=2, dc6=3, blp=4, dds=5, tga=6, png=7, bmp=8, jpeg=9, gif=10, ico=11, tiff=12, webp=13, heif=14, avif=15};
-enum class RasterProfile : std::uint32_t {bounded, largeRaster};
+// tiledPngImport is an explicit offline decode before splitting source art into bounded pages.
+enum class RasterProfile : std::uint32_t {bounded, largeRaster, tiledPngImport};
 struct DecodeOptions {
     std::uint32_t frameIndex=0, directionIndex=0, mipIndex=0;
     std::uint32_t celWidth=0, celFrameHeaderBytes=0;
@@ -23,6 +24,8 @@ struct DecodeOptions {
     bool allowPng16BitRenderingDerivative=false;
     // Explicit resident-image opt-in; numeric budgets still apply per call.
     RasterProfile resourceProfile=RasterProfile::bounded;
+    // D2 ground sprites treat a literal palette index zero like an RLE skip.
+    bool dc6TransparentIndexZero=false;
 };
 struct Image {
     std::uint32_t width=0, height=0, frameCount=1, directionCount=1, mipCount=1;
@@ -53,6 +56,14 @@ struct DecodeResult {
 // HEIF and AVIF: see HEIF_NOTES.md and AVIF_NOTES.md (compiled-in qualification only).
 // Unsupported variants are typed rejections, never partial images.
 [[nodiscard]] DecodeResult DecodeImage(Format format,std::span<const std::byte> bytes,
+    const DecodeOptions& options={}) noexcept;
+// The same bounded PNG/JPEG/BMP/GIF decoder without unrelated format codecs.
+[[nodiscard]] DecodeResult DecodeRasterImage(Format format,std::span<const std::byte> bytes,
+    const DecodeOptions& options={}) noexcept;
+// Material/normal data import: preserve stored eight-bit PNG samples without
+// applying color profiles, gamma or chromaticity. CRC, structure and resource
+// admission still apply. Sixteen-bit samples never become a lossy derivative.
+[[nodiscard]] DecodeResult DecodeDataPng8(std::span<const std::byte> bytes,
     const DecodeOptions& options={}) noexcept;
 [[nodiscard]] std::string_view ErrorMessage(DecodeError error) noexcept;
 // Height/data import, never a luminance or rendering conversion. Samples retain

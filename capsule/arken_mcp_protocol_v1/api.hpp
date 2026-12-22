@@ -1,4 +1,5 @@
 #pragma once
+#include <span>
 #include "arken_schema_cpp_v1/tool_json.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -101,6 +102,9 @@ private:
 [[nodiscard]] Json failure(const Json &id, int code, std::string_view message);
 [[nodiscard]] Json reply(const Json &id, Json result, bool initialize = false);
 [[nodiscard]] Json toolReply(const Json &id, const Json &result, bool error);
+// Memory-only MCP image content. Explicit 1400 KiB media budget leaves room
+// for base64 expansion and metadata in the bounded native HTTP envelope.
+[[nodiscard]] Json imageContent(std::span<const std::byte> bytes, std::string_view mimeType);
 [[nodiscard]] std::string responsePrefix(const Json &id);
 
 struct HttpRequest {

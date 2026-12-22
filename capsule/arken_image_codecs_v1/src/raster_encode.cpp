@@ -7,6 +7,9 @@
 #endif
 #include <algorithm>
 #include <new>
+#include <array>
+#include <cstdlib>
+#include <memory>
 // JPEG's floating-point DCT must round the same way on native CPUs and
 // WebAssembly. Fusing multiply-adds changes coefficients near quantization ties.
 #if defined(__clang__)
@@ -95,6 +98,52 @@ EncodeResult EncodeImage(Format format,std::uint32_t width,std::uint32_t height,
         if(output.error!=EncodeError::none)return failure(output.error);
         if(!accepted||output.bytes.empty())return failure(EncodeError::encoding_failed);
         return {EncodeError::none,format==Format::jpeg&&alpha,std::move(output.bytes)};
+    }catch(const std::bad_alloc&){return failure(EncodeError::allocation_failed);}
+    catch(...){return failure(EncodeError::encoding_failed);}
+}
+EncodeResult EncodeScalarPng16(std::uint32_t width,std::uint32_t height,
+    std::span<const std::uint16_t> samples,const EncodeOptions& options) noexcept {
+    const auto pixels=std::uint64_t(width)*height;
+    if(!detail::ValidProfile(options.resourceProfile,Format::png)||!options.maximumPixels
+        ||options.maximumPixels>detail::EncodePixelCeiling(options.resourceProfile,Format::png)
+        ||!options.maximumDimension||options.maximumDimension>8192||!options.maximumOutputBytes
+        ||options.maximumOutputBytes>detail::EncodeByteCeiling(options.resourceProfile)
+        ||options.alphaPolicy!=AlphaPolicy::preserve)return failure(EncodeError::invalid_options);
+    if(!width||!height||width>options.maximumDimension||height>options.maximumDimension
+        ||pixels>options.maximumPixels)return failure(EncodeError::invalid_dimensions);
+    if(samples.size()!=pixels)return failure(EncodeError::invalid_extent);
+    try {
+        const std::size_t stride=std::size_t(width)*2+1;
+        std::vector<unsigned char> filtered(stride*height);
+        for(std::uint32_t y=0;y<height;++y){
+            auto* row=filtered.data()+std::size_t(y)*stride;row[0]=1; // PNG Sub filter, two bytes per scalar.
+            unsigned previous_hi=0,previous_lo=0;
+            for(std::uint32_t x=0;x<width;++x){const auto v=samples[std::size_t(y)*width+x];
+                const unsigned hi=v>>8,lo=v&255u;
+                row[1+2*x]=static_cast<unsigned char>(hi-previous_hi);
+                row[2+2*x]=static_cast<unsigned char>(lo-previous_lo);previous_hi=hi;previous_lo=lo;}
+        }
+        int compressed_size=0;
+        std::unique_ptr<unsigned char,decltype(&std::free)> compressed(
+            stbi_zlib_compress(filtered.data(),static_cast<int>(filtered.size()),&compressed_size,8),&std::free);
+        if(!compressed||compressed_size<=0)return failure(EncodeError::encoding_failed);
+        if(std::uint64_t(compressed_size)+57>options.maximumOutputBytes)return failure(EncodeError::output_limit);
+        static constexpr auto crc_table=[](){std::array<std::uint32_t,256> table{};
+            for(std::uint32_t i=0;i<256;++i){auto v=i;for(unsigned bit=0;bit<8;++bit)v=(v>>1)^((v&1)?0xedb88320u:0u);table[i]=v;}return table;}();
+        std::vector<std::byte> bytes;bytes.reserve(std::size_t(compressed_size)+57);
+        const auto put=[&](std::uint32_t value){for(int shift=24;shift>=0;shift-=8)bytes.push_back(std::byte((value>>shift)&255));};
+        const auto chunk=[&](const char* type,std::span<const unsigned char> data){
+            put(static_cast<std::uint32_t>(data.size()));std::uint32_t crc=0xffffffffu;
+            const auto append_crc=[&](unsigned char v){bytes.push_back(std::byte(v));crc=(crc>>8)^crc_table[(crc^v)&255u];};
+            for(unsigned i=0;i<4;++i)append_crc(static_cast<unsigned char>(type[i]));
+            for(const auto v:data)append_crc(v);put(crc^0xffffffffu);
+        };
+        for(const auto v:std::array<unsigned char,8>{137,80,78,71,13,10,26,10})bytes.push_back(std::byte(v));
+        std::array<unsigned char,13> header{};
+        for(unsigned i=0;i<4;++i){header[i]=static_cast<unsigned char>(width>>(24-8*i));header[4+i]=static_cast<unsigned char>(height>>(24-8*i));}
+        header[8]=16;header[9]=0;
+        chunk("IHDR",header);chunk("IDAT",{compressed.get(),static_cast<std::size_t>(compressed_size)});chunk("IEND",{});
+        return {EncodeError::none,false,std::move(bytes)};
     }catch(const std::bad_alloc&){return failure(EncodeError::allocation_failed);}
     catch(...){return failure(EncodeError::encoding_failed);}
 }

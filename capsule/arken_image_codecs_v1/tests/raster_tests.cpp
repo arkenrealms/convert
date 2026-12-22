@@ -44,6 +44,31 @@ int main(int argc,char** argv){
         const auto packed=image::DecodeImage(image::Format::png,raster_fixture::LayoutPng(9,2,false,true));
         require(packed&&packed.image.rgba8==std::vector<std::uint8_t>(9*2*4,255),"Sub-byte PNG row padding rejected");
         require(!image::DecodeImage(image::Format::png,raster_fixture::LayoutPng(1,1,false,false,true)),"Excess inflated PNG bytes accepted");
+        {
+            // One RGBA8 IDAT is unfiltered in place. A first-row Paeth
+            // uses zero top neighbours. A malformed next row must never
+            // expose the partially reconstructed first row.
+            for(unsigned filter:{0u,1u,2u,3u,4u,5u}){
+                auto png=raster_fixture::LayoutPng(2,2,false);png.resize(33);
+                unsigned char raw[]={4,1,2,3,4,4,4,4,4,static_cast<unsigned char>(filter),7,8,9,10,5,5,5,5};
+                int length=0;
+                std::unique_ptr<unsigned char,decltype(&std::free)> data(stbi_zlib_compress(raw,sizeof(raw),&length,5),std::free);
+                require(data&&length>0,"Filter fixture compression failed");
+                const auto* bytes=reinterpret_cast<const std::byte*>(data.get());
+                for(const auto& chunk:{raster_fixture::PngChunk("IDAT",{bytes,bytes+length}),raster_fixture::PngChunk("IEND",{})})
+                    png.insert(png.end(),chunk.begin(),chunk.end());
+                const auto out=image::DecodeRasterImage(image::Format::png,png);
+                if(filter==5)require(out.issue.code==image::DecodeError::invalid_layout&&out.image.rgba8.empty(),
+                    "Invalid filter exposed a partial image");
+                else{
+                    const std::array<std::array<unsigned char,8>,5> expected{{
+                      {7,8,9,10,5,5,5,5},{7,8,9,10,12,13,14,15},{8,10,12,14,10,11,12,13},
+                      {7,9,10,12,11,12,13,15},{8,10,12,14,13,15,17,19}}};
+                    require(out&&out.image.rgba8.size()==16&&std::equal(expected[filter].begin(),expected[filter].end(),
+                        out.image.rgba8.begin()+8),"Overlapping RGBA scanlines changed");
+                }
+            }
+        }
         const std::vector<std::uint8_t> grey{128,128,128,37,64,64,64,255};
         const auto plain=image::EncodePng(2,1,grey);require(bool(plain),"ICC fixture PNG encode");
         const auto icc=raster_fixture::IccPayload(raster_fixture::LinearRgbProfile());
@@ -483,6 +508,17 @@ void PngTests(){
     require(Decoded(image::Format::png,rf::WithChunk(rf::WithChunk(base,"gAMA",linearGamma),"sRGB",{std::byte{0}}),"PNG sRGB wins")==plain,"PNG sRGB chunk did not override gAMA");
     const auto icc=rf::IccPayload(rf::LinearRgbProfile());
     const auto iccOnly=Decoded(image::Format::png,rf::WithIcc(base,icc),"PNG iCCP");
+    // PBR and tangent-normal values are data even when an image exporter
+    // attaches display color metadata. The normal color path above is retained.
+    for(const auto& dataImage:{base,rf::WithChunk(base,"gAMA",linearGamma),
+        rf::WithChunk(base,"cHRM",p3),rf::WithIcc(base,icc)}){
+        const auto decoded=image::DecodeDataPng8(dataImage);
+        require(decoded&&decoded.image.rgba8==plain,"PNG material data was color converted");
+    }
+    image::DecodeOptions lossyData;lossyData.allowPng16BitRenderingDerivative=true;
+    require(!image::DecodeDataPng8(rf::Png16(),lossyData),"PNG material data silently lost 16-bit precision");
+    auto corruptData=base;corruptData.back()^=std::byte{1};
+    require(!image::DecodeDataPng8(corruptData),"PNG material data bypassed CRC validation");
     require(Decoded(image::Format::png,rf::WithIcc(rf::WithChunk(rf::WithChunk(base,"gAMA",rf::BeWords({45455})),"cHRM",p3),icc),"PNG iCCP wins")==iccOnly,"PNG iCCP did not override cHRM/gAMA");
     Expect(image::Format::png,rf::WithIcc(rf::WithChunk(base,"sRGB",{std::byte{0}}),icc),image::DecodeError::invalid_layout,"PNG sRGB and iCCP together admitted");
     Expect(image::Format::png,rf::WithChunk(base,"gAMA",rf::BeWords({0})),image::DecodeError::invalid_layout,"PNG zero gAMA admitted");

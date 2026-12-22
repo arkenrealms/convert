@@ -3,6 +3,27 @@
   "name": "Arken File Conversion v1",
   "version": "1.0.0",
   "components": {
+    "editor_models": {
+      "cmake": "cmake/EditorModels.cmake",
+      "public_headers": ["model.hpp", "static_model.hpp", "editor_model.hpp"],
+      "external_dependencies": [{"recipe":"ufbx-0.23.0-v1","scope":"private","components":["ufbx"]},{"recipe":"fast-float-8.0.2-v1","scope":"private","components":["fast_float"]}],
+      "public_dependencies": ["arken_aocb_v1"],
+      "private_dependencies": ["arken_parametric_authoring_v1", "arken_parametric_scene_builder_v1", "arken_editor_foundation_v1", "arken_ao_geometry_cook_v1", "arken_ao_texture_material_cook_v1", "arken_image_codecs_v1", "arken_ao_preview_v1", "arken_zip_v1"]
+    },
+    "models": {
+      "cmake": "cmake/Models.cmake",
+      "public_headers": ["model.hpp", "static_model.hpp"],
+      "external_dependencies": [{"recipe":"ufbx-0.23.0-v1","scope":"private","components":["ufbx"]},{"recipe":"fast-float-8.0.2-v1","scope":"private","components":["fast_float"]}],
+      "public_dependencies": [],
+      "private_dependencies": ["arken_zip_v1"]
+    },
+    "parametric_models": {
+      "cmake": "cmake/ParametricModels.cmake",
+      "public_headers": ["model.hpp", "static_model.hpp", "parametric_model.hpp"],
+      "external_dependencies": [{"recipe":"ufbx-0.23.0-v1","scope":"private","components":["ufbx"]},{"recipe":"fast-float-8.0.2-v1","scope":"private","components":["fast_float"]}],
+      "public_dependencies": ["arken_parametric_scene_builder_v1"],
+      "private_dependencies": ["arken_zip_v1", "arken_image_codecs_v1", "arken_ao_texture_material_cook_v1", "arken_ao_geometry_cook_v1", "arken_aocb_v1", "arken_editor_foundation_v1", "arken_ao_preview_v1"]
+    },
     "image_processing": {
       "cmake": "cmake/ImageProcessing.cmake",
       "public_dependencies": ["arken_image_codecs_v1", "arken_canvas_execution_v1"],
@@ -25,8 +46,12 @@
     }
   },
   "description": "Portable bounded file-conversion commands over existing Arken codec owners; independent of UI, transport, storage and payment.",
-  "public_dependencies": ["arken_image_codecs_v1", "arken_canvas_execution_v1"],
-  "private_dependencies": ["arken_mcp_suggestions_v1", "arken_player_v1", "arken_pdf_v1"],
+  "public_dependencies": ["arken_image_codecs_v1", "arken_canvas_execution_v1", "arken_parametric_scene_builder_v1"],
+  "private_dependencies": ["arken_mcp_suggestions_v1", "arken_player_v1", "arken_pdf_v1", "arken_zip_v1"],
   "test_dependencies": [],
+  "external_dependencies": [
+    {"recipe":"ufbx-0.23.0-v1","scope":"private","components":["ufbx"],"reason":"Bounded FBX and OBJ parsing through selected model-source callbacks."},
+    {"recipe":"fast-float-8.0.2-v1","scope":"private","components":["fast_float"],"reason":"Locale-independent portable STL coordinate parsing."}
+  ],
   "capabilities": ["bounded_image_conversion", "standalone_lossless_audio_conversion", "standalone_lossy_audio_conversion", "standalone_document_text_extraction", "standalone_table_conversion", "standalone_markup_conversion", "explicit_alpha_loss", "memory_only_conversion", "bounded_encoded_image_processing", "image_processing_profile_inventory"]
 }

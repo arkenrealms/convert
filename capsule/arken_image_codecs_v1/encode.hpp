@@ -42,5 +42,9 @@ struct EncodeResult {
 // JPEG transparency requires explicit white-matte consent. No I/O or metadata copy.
 [[nodiscard]] EncodeResult EncodeImage(Format,std::uint32_t width,std::uint32_t height,
     std::span<const std::uint8_t> rgba8,const EncodeOptions& options={}) noexcept;
+// Numeric height/data PNG: one unsigned 16-bit channel, no colour transfer,
+// metadata, gamma conversion or normalization. Large rasters opt in explicitly.
+[[nodiscard]] EncodeResult EncodeScalarPng16(std::uint32_t width,std::uint32_t height,
+    std::span<const std::uint16_t> samples,const EncodeOptions& options={}) noexcept;
 [[nodiscard]] std::string_view EncodeErrorMessage(EncodeError) noexcept;
 }

@@ -5,6 +5,10 @@
 #include <cstring>
 #include <limits>
 
+#if defined(__ARM_FEATURE_SHA2) && defined(__AARCH64EL__)
+#include <arm_neon.h>
+#endif
+
 namespace arken::digest::v1
 {
 namespace
@@ -23,6 +27,7 @@ constexpr std::array<std::uint32_t, 64u> round_constants{{
     0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u,
 }};
 
+#if !defined(__ARM_FEATURE_SHA2) || !defined(__AARCH64EL__)
 [[nodiscard]] constexpr std::uint32_t load_be32(std::byte const* bytes) noexcept
 {
     return (static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(bytes[0])) << 24u)
@@ -30,6 +35,7 @@ constexpr std::array<std::uint32_t, 64u> round_constants{{
         | (static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(bytes[2])) << 8u)
         | static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(bytes[3]));
 }
+#endif
 }
 
 Sha256Hasher::Sha256Hasher() noexcept
@@ -40,6 +46,32 @@ Sha256Hasher::Sha256Hasher() noexcept
 
 void Sha256Hasher::compress(std::byte const* block) noexcept
 {
+#if defined(__ARM_FEATURE_SHA2) && defined(__AARCH64EL__)
+    // Use SHA2 only where the compilation target guarantees it. Leave
+    // buffering, checkpoint state and finalization common to all targets.
+    const auto high = vld1q_u32(state_.data());
+    const auto low = vld1q_u32(state_.data() + 4);
+    auto abcd = high;
+    auto efgh = low;
+    uint32x4_t words[4];
+    for(unsigned i = 0; i < 4; ++i) {
+        const auto bytes = vld1q_u8(reinterpret_cast<const std::uint8_t*>(block + 16*i));
+        words[i] = vreinterpretq_u32_u8(vrev32q_u8(bytes));
+    }
+    for(unsigned i = 0; i < 16; ++i) {
+        auto& w = words[i & 3];
+        const auto term = vaddq_u32(w, vld1q_u32(round_constants.data() + i*4));
+        if(i < 12) {
+            const auto next = vsha256su0q_u32(w, words[(i+1) & 3]);
+            w = vsha256su1q_u32(next, words[(i+2) & 3], words[(i+3) & 3]);
+        }
+        const auto previous = abcd;
+        abcd = vsha256hq_u32(abcd, efgh, term);
+        efgh = vsha256h2q_u32(efgh, previous, term);
+    }
+    vst1q_u32(state_.data(), vaddq_u32(high, abcd));
+    vst1q_u32(state_.data() + 4, vaddq_u32(low, efgh));
+#else
     std::array<std::uint32_t, 16u> words{};
     for(std::size_t index = 0u; index < words.size(); ++index)
         words[index] = load_be32(block + index * 4u);
@@ -88,6 +120,7 @@ void Sha256Hasher::compress(std::byte const* block) noexcept
     state_[5u] += f;
     state_[6u] += g;
     state_[7u] += h;
+#endif
 }
 
 bool Sha256Hasher::update(std::span<std::byte const> bytes) noexcept
