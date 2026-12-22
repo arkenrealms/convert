@@ -181,6 +181,10 @@ void TimedText() {
     Reads(Format::ttml, Tt("", "<div timeContainer='seq'><div><p dur='2s'>a</p><p dur='3s'>b</p></div><p dur='1s'>c</p></div>"), "0-2000 |a#0-3000 |b#3000-4000 |c");
     Reads(Format::ttml, Tt("", "<div><p begin='1s' end='5s'>One <span begin='1s'>two </span><span begin='2s' end='3s'>three</span></p></div>"),
         "1000-2000 |One#2000-3000 |One two#3000-4000 |One two three#4000-5000 |One two", {{"timed_span_paragraphs_split", "1"}});
+    // An open end lasts to the end of the document when the file states ends; regions have their own times.
+    Reads(Format::ttml, Tt("", "<div><p>title</p><p begin='1s' end='2s'>a</p><p begin='7s' end='9s'>b</p></div>"), "0-12000 |title#1000-2000 |a#7000-9000 |b", {{"end_times_derived", "1"}});
+    Reads(Format::ttml, Tt("", "<div><p begin='1s'>a</p><p begin='3s'>b</p></div>"), "1000-3000 |a#3000-8000 |b");
+    Reads(Format::ttml, Tt("", "<div region='r'><p begin='1s' end='9s'>a <span begin='1s'>b</span></p><p end='3s'>c</p></div>", "<layout><region xml:id='r' begin='4s' end='5s'/></layout>"), "4000-5000 |a b", {{"inactive_text_dropped", "1"}});
     // White space, breaks, styles by attribute, reference, region and inheritance.
     Reads(Format::ttml, Tt("", "<div><p begin='0s' end='1s'>\n   a \n  b <br/>\n  c<span xml:space='preserve'>  d </span></p></div>"), "0-1000 |a b/c  d");
     const std::string styles = "<styling><style xml:id='b' tts:fontWeight='bold'/><style xml:id='bi' style='b' tts:fontStyle='italic' tts:color='red'/><style xml:id='loop' style='loop2'/><style xml:id='loop2' style='loop'/></styling>"
@@ -319,6 +323,27 @@ void Limits() {
     Rejects(Format::lrc, tags + std::string(100'000, 'x'), "model_limit", {}, limits);
     Rejects(Format::lrc, tags + "[00:01.00][00:01.00]x", "item_limit");
 }
+// Inputs that would take quadratic time in a naive reader; the CTest timeout is the check.
+void Pathological() {
+    const auto repeat = [](std::string_view piece, std::size_t times) { std::string out; for (std::size_t i = 0; i < times; ++i) out += piece; return out; };
+    const std::size_t many = 300'000;
+    const std::string stamp = "00:00:01.000 --> 00:00:02.000\n";
+    for (const char* piece : {"{\\", "<", "<b", "<b>", "&", "{", "</i><i>", "->", "<i>x</i>"}) {
+        (void)st::Read(Format::srt, View(stamp + repeat(piece, many)));
+        (void)st::Read(Format::vtt, View("WEBVTT\n\n" + stamp + repeat(piece, many)));
+        (void)st::Read(Format::microdvd, View("{1}{2}" + repeat(piece, many)));
+        (void)st::Read(Format::lrc, View("[00:01.00]" + repeat(piece, many)));
+        (void)st::Read(Format::ass, View("[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,," + repeat(piece, many)));
+        Check(!st::Read(Format::ttml, View("<tt>" + repeat(piece, many))), "broken XML accepted");
+    }
+    std::string styles = "[V4+ Styles]\n";
+    for (int i = 0; i < 10'000; ++i) styles += "Style: s" + std::to_string(i) + ",Arial\n";
+    Check(bool(st::Read(Format::ass, View(styles + "[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,s1,,0,0,0,," + repeat("{\\rs0}x", many / 10)))), "many styles rejected");
+    Rejects(Format::ass, styles + "Style: one more\n", "item_limit");
+    (void)st::Read(Format::ass, View("[Script Info]\n" + repeat("Title: x\n", many)));
+    (void)st::Read(Format::srt, View(repeat("1\n\n", many) + stamp + "x"));
+    (void)st::Read(Format::srt, View(repeat("\n", many) + repeat(stamp, 20'000)));
+}
 // The model's rules hold for whatever a reader accepts: every writer takes it.
 void Accepts(Format format, std::string_view source) {
     registry::Limits limits;
@@ -409,7 +434,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(st::revision).c_str()); return 0; }
     Run("SubRip", SubRip); Run("WebVtt", WebVtt); Run("SubStation", SubStation); Run("Others", Others); Run("TimedText", TimedText);
-    Run("Writers", Writers); Run("Limits", Limits); Run("Registry", Registry); Run("Sweeps", Sweeps);
+    Run("Writers", Writers); Run("Limits", Limits); Run("Pathological", Pathological); Run("Registry", Registry); Run("Sweeps", Sweeps);
     if (failures) return 1;
     std::printf("Subtitle format checks passed: %u\n", checks);
     return 0;

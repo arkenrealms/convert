@@ -1,9 +1,9 @@
 #include "detail.hpp"
+#include <map>
 
 // Advanced SubStation Alpha (v4.00+, v4.00++) and SubStation Alpha v4.
 namespace arken::fmt::subtitle::detail {
 namespace {
-struct NamedStyle { std::string name; unsigned style = 0; };
 struct Columns { // positions of the named fields of a Format line
     std::vector<std::string> names;
     [[nodiscard]] std::size_t find(View name) const {
@@ -115,16 +115,13 @@ void ReadAss(Source& source) {
     enum class Section { none, info, styles, events, files, other } section = Section::none;
     Columns styleColumns, eventColumns;
     bool version4 = false, known = false, defaultStyleColumns = true;
-    std::vector<NamedStyle> styles;
+    std::map<std::string, unsigned, std::less<>> styles; // the last definition of a name counts
     auto& notes = source.notes;
     const StyleLookup lookup = [&](View name) {
         name = StyleName(name);
-        const NamedStyle* fallback = nullptr;
-        for (auto it = styles.rbegin(); it != styles.rend(); ++it) {
-            if (it->name == name) return it->style;
-            if (!fallback && it->name == "Default") fallback = &*it;
-        }
-        return fallback ? fallback->style : 0u;
+        auto found = styles.find(name);
+        if (found == styles.end()) found = styles.find(View("Default"));
+        return found == styles.end() ? 0u : found->second;
     };
     std::vector<View> fields;
     std::uint64_t styled = 0;
@@ -185,11 +182,11 @@ void ReadAss(Source& source) {
             }
             const auto field = [&](View name) { const auto i = styleColumns.find(name); return i < fields.size() ? fields[i] : View{}; };
             long number = 0;
-            NamedStyle style{std::string(StyleName(field("name"))), 0};
-            if (ParseInteger(field("bold"), number) && BoldWeight(number)) style.style |= bold;
-            if (ParseInteger(field("italic"), number) && number) style.style |= italic;
-            if (ParseInteger(field("underline"), number) && number) style.style |= underline;
-            styles.push_back(std::move(style));
+            unsigned style = 0;
+            if (ParseInteger(field("bold"), number) && BoldWeight(number)) style |= bold;
+            if (ParseInteger(field("italic"), number) && number) style |= italic;
+            if (ParseInteger(field("underline"), number) && number) style |= underline;
+            styles.insert_or_assign(std::string(StyleName(field("name"))), style);
             cached = false;
             continue;
         }

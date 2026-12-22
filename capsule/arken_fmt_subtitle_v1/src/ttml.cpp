@@ -42,6 +42,7 @@ struct Context {
     Face face;
     bool preserve = false;
     std::string_view speaker;
+    std::int64_t regionBegin = 0, regionEnd = endless; // when the region is active
 };
 
 class Reader {
@@ -239,7 +240,7 @@ while (scale > 1'000'000) { fraction /= 10; scale /= 10; }
             } else if (count) notes_.count("style_attributes_dropped");
         }
     }
-    struct Named { std::string_view id; Face own; std::string_view references; bool region = false; Face resolved; int state = 0; };
+    struct Named { std::string_view id; Face own; std::string_view references; bool region = false; Face resolved; int state = 0; std::uint32_t node = xml::none; };
     void head(const Node& node, std::size_t depth) {
         for (auto i = node.first; i != xml::none; i = document_.nodes[i].next) {
             const auto& child = document_.nodes[i];
@@ -248,7 +249,7 @@ while (scale > 1'000'000) { fraction /= 10; scale /= 10; }
             if (is(child, "style") || is(child, "region")) {
                 const bool region = child.name == "region";
                 notes_.count(region ? "regions_dropped" : "styles_dropped");
-                Named named{id, {}, attribute(child, Space::unqualified, "style"), region, {}, 0};
+                Named named{id, {}, attribute(child, Space::unqualified, "style"), region, {}, 0, i};
                 for (auto k = child.first; k != xml::none; k = document_.nodes[k].next)
                     if (is(document_.nodes[k], "style")) face(document_.nodes[k], named.own, false);
                 face(child, named.own, false);
@@ -297,8 +298,9 @@ while (scale > 1'000'000) { fraction /= 10; scale /= 10; }
         return named.resolved;
     }
     void resolveStyles() {
-        std::stable_sort(named_.begin(), named_.end(), [](const Named& a, const Named& b) { return a.id < b.id; });
+        std::stable_sort(named_.begin(), named_.end(), [](const Named& a, const Named& b) { return a.id != b.id ? a.id < b.id : a.region < b.region; });
         std::stable_sort(agents_.begin(), agents_.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        named_.erase(std::unique(named_.begin(), named_.end(), [](const Named& a, const Named& b) { return a.id == b.id && a.region == b.region; }), named_.end());
         for (auto& named : named_) (void)resolve(named, 0);
     }
 
@@ -344,7 +346,12 @@ while (scale > 1'000'000) { fraction /= 10; scale /= 10; }
         const auto region = attribute(node, Space::unqualified, "region");
         if (!region.empty()) {
             notes_.count("region_references_dropped");
-            if (auto* named = find(region, true)) context.face = Over(context.face, named->resolved);
+            if (auto* named = find(region, true)) {
+                context.face = Over(context.face, named->resolved);
+                const auto active = interval(document_.nodes[named->node], 0, endless, false, 0);
+                context.regionBegin = std::max(context.regionBegin, active.begin);
+                context.regionEnd = std::min(context.regionEnd, active.end);
+            }
         }
         Face own = referenced(attribute(node, Space::unqualified, "style"), 0);
         face(node, own, true);
@@ -415,7 +422,8 @@ while (scale > 1'000'000) { fraction /= 10; scale /= 10; }
             const bool pause = !child.name.empty() && is(child, "br");
             if (child.name.empty() || pause) {
                 if (seq) { if (!Trim(child.text).empty()) notes_.count("untimed_text_dropped"); continue; } // zero duration
-                segments_.push_back({child.text, context.face.value & context.face.set, context.preserve, context.begin, context.end});
+                segments_.push_back({child.text, context.face.value & context.face.set, context.preserve,
+                    std::max(context.begin, context.regionBegin), std::min(context.end, context.regionEnd)});
                 if (pause) segments_.back().text.clear();
                 continue;
             }
@@ -443,6 +451,8 @@ while (scale > 1'000'000) { fraction /= 10; scale /= 10; }
         collect(node, context, 0);
         std::vector<std::int64_t> edges;
         bool content = false;
+        std::uint64_t cost = segments_.size(); // of composing the paragraph once
+        for (const auto& s : segments_) cost += s.text.size() / 16;
         for (const auto& s : segments_) {
             if (s.text.empty() || Trim(s.text).empty()) continue;
             content = true;
@@ -457,7 +467,7 @@ while (scale > 1'000'000) { fraction /= 10; scale /= 10; }
         std::int64_t from = 0, to = 0;
         const auto flush = [&] { if (!pending.empty()) source_.cues.add(round(from), round(to), pending, speaker_); pending.clear(); };
         for (std::size_t i = 0; i + 1 < edges.size(); ++i) {
-            work_ += segments_.size();
+            work_ += cost;
             if (work_ > 20'000'000) Fail("complexity_limit", "The timed text timing is too finely divided to resolve.");
             auto runs = compose(edges[i], edges[i + 1]);
             if (Blank(runs)) { flush(); continue; }
@@ -509,7 +519,10 @@ while (scale > 1'000'000) { fraction /= 10; scale /= 10; }
 };
 } // namespace
 
-void ReadTtml(Source& source) { Reader(source).run(); }
+void ReadTtml(Source& source) {
+    source.cues.openToTheEnd = true;
+    Reader(source).run();
+}
 
 namespace {
 void XmlText(std::string& out, View text) {
