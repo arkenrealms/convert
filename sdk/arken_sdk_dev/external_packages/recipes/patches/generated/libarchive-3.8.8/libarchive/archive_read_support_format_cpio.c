@@ -361,6 +361,19 @@ archive_read_format_cpio_options(struct archive_read *a,
 	return (ARCHIVE_WARN);
 }
 
+/* ARKEN: names are cut at the first NUL; tells whether that would drop anything. */
+static int
+text_after_nul(const void *text, size_t length)
+{
+	const char *p = memchr(text, 0, length);
+	const char *end = (const char *)text + length;
+
+	for (; p != NULL && p < end; p++)
+		if (*p != 0)
+			return (1);
+	return (0);
+}
+
 static int
 archive_read_format_cpio_read_header(struct archive_read *a,
     struct archive_entry *entry)
@@ -400,6 +413,12 @@ archive_read_format_cpio_read_header(struct archive_read *a,
 	h = __archive_read_ahead(a, namelength, NULL);
 	if (h == NULL)
 	    return (ARCHIVE_FATAL);
+	/* ARKEN: a name must not go on after its terminator. */
+	if (text_after_nul(h, namelength)) {
+		archive_set_error(&a->archive, ARCHIVE_ERRNO_FILE_FORMAT,
+		    "Invalid name: text after its terminator");
+		return (ARCHIVE_FATAL);
+	}
 	if (archive_entry_copy_pathname_l(entry,
 	    (const char *)h, namelength, sconv) != 0) {
 		if (errno == ENOMEM) {
@@ -428,6 +447,11 @@ archive_read_format_cpio_read_header(struct archive_read *a,
 			(size_t)cpio->entry_bytes_remaining, NULL);
 		if (hl == NULL)
 			return (ARCHIVE_FATAL);
+		if (text_after_nul(hl, (size_t)cpio->entry_bytes_remaining)) { /* ARKEN */
+			archive_set_error(&a->archive, ARCHIVE_ERRNO_FILE_FORMAT,
+			    "Invalid link target: text after its terminator");
+			return (ARCHIVE_FATAL);
+		}
 		if (archive_entry_copy_symlink_l(entry, (const char *)hl,
 		    (size_t)cpio->entry_bytes_remaining, sconv) != 0) {
 			if (errno == ENOMEM) {

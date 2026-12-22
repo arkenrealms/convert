@@ -96,6 +96,7 @@ struct Session {
     // Reads one file. `declared` is known for every format here except a few LHA level 0 files.
     std::vector<std::byte> content(struct ::archive* reader, struct ::archive_entry* entry) {
         const bool sized = archive_entry_size_is_set(entry) != 0;
+        if (!sized && format != Format::lha) Raise(Error::invalid_header);
         const std::int64_t stored = sized ? archive_entry_size(entry) : 0;
         if (stored < 0) Raise(Error::invalid_header);
         const auto declared = static_cast<std::uint64_t>(stored);
@@ -222,6 +223,7 @@ void ReadInto(Format format, std::span<const std::byte> source, const Limits& li
         if (kind == Kind::directory) {
             if (path == "." || path == "./") { ++statistics.rootEntriesSkipped; continue; }
             if (slash) path.remove_suffix(1);
+            if (format == Format::cpio && archive_entry_size(entry.get()) > 0) Raise(Error::invalid_header); // bytes no directory can keep
         }
         if (const auto error = From(rules::CheckPath(path)); error != Error::none) Raise(error);
 

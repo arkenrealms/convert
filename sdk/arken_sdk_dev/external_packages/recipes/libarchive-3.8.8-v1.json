@@ -306,13 +306,13 @@
     },
     {
       "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_cpio.c",
-      "sha256": "abea50205f0ab2ea5347314df91a9a83219e94bc0b08eee1f66da9519067333a",
+      "sha256": "9721dc8a232d4b2a600676b1be125fd314ac4d7617a92aec0413c70b6aab97f7",
       "replacementPath": "libarchive/archive_read_support_format_cpio.c",
       "expectedSourceSha256": "c58fb65ab94f858f2273569a602ab6685511cad7003963c98dd98d04734d7311"
     },
     {
       "path": "patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_iso9660.c",
-      "sha256": "d9e847bbb707d1c06c47103d86f1606bd78753035e08dc02bf65c9987a89695e",
+      "sha256": "5d3ed73406cff91fe3497e31b107d5bcd935ef5f92fb76fe7ac836dd421cbb6e",
       "replacementPath": "libarchive/archive_read_support_format_iso9660.c",
       "expectedSourceSha256": "8917bf5fc1d252bf56259cc0a3c40bb0942c0b70976b98ae056edebc5bea42ff"
     },
