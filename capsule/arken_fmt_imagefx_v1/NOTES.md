@@ -32,7 +32,8 @@ describe the finished picture, and a coloured background turns grey with `graysc
   integers (rationals), rounded once when the kernel is evaluated.
 - sRGB decoding: a 256-entry table. Encoding: a table of 255 thresholds, that is the nearest code
   value with halves up (thresholds are lowered by 1 part in 10^12, so the last bits of a sum never
-  decide a halfway case). Alpha: nearest, halves up. Overshoot is clamped. Pixels whose alpha
+  decide a halfway case). Alpha: nearest, halves up. Overshoot is clamped, after
+  colour is divided by the unclamped alpha, so a shape of one colour keeps it at its edges. Pixels whose alpha
   becomes 0 are written as 0,0,0,0.
 - `nearest` copies whole source pixels: no colour conversion, and hidden colour is kept. The pixel
   containing the exact centre is taken; a centre on a boundary takes the right/lower pixel.
@@ -92,6 +93,13 @@ centre may land on either side; the exact rational answer is used here. Such pix
 nearest, 0.7% of box) are excluded from the comparison with Pillow, and `corpus.py` counts them.
 
 What the corpus changed: halfway cases near black and in alpha now round up reliably.
+
+Independent review: a second oracle written from the definitions in this file (NumPy, full weight
+matrices, no Pillow resampling) agrees within one step on 53 pictures (libpng and lodepng test files, photographs,
+FFmpeg and Pillow drawings; 18 with transparency). It exposed a rim of wrong colour (up to 20 code values) where
+Lanczos overshoots an alpha edge; corrected in the filter and in `reference.py`.
+The 400-picture figures above predate that correction; rerun afterwards on 40 libpng pictures (18 with
+transparency), `corpus.py` reports no failure.
 
 `tests/oracle/generate_tables.py` and `generate_golden.py` regenerate the two committed headers; the
 build never runs Python.
