@@ -25,6 +25,8 @@ def ours(path, kind, *options):
 
 def date_of(kind, fmt, raw):
     """ISO text computed here from the raw number, for the common formats."""
+    if fmt.startswith("%tC"):
+        return None  # counts leap seconds, which the oracle ignores
     fmt = fmt.upper().rstrip("0123456789").rstrip(".").rstrip("0123456789")
     if kind in EPOCH:
         if fmt not in ("DATE", "DATETIME") or raw != int(raw) or not 0 <= raw < 2.6e11:
@@ -54,7 +56,11 @@ def same(path, kind, *options, **keywords):
         raise AssertionError(f"{path}: rejected as {report}")
     if kind == "sav":
         keywords["user_missing"] = True  # SPSS user-missing values are kept here, and counted
+    if report["assumed"]:
+        keywords["encoding"] = "WINDOWS-1252"  # transport files declare none
     frame, meta = READ[kind](path, disable_datetime_conversion=True, **keywords)
+    if report["datasets"] > 1:
+        frame = frame.iloc[:len(rows) - 1]  # pyreadstat reads on into the next member
     assert [c[1] for c in rows[0]] == list(meta.column_names), f"{path}: names {rows[0]} {meta.column_names}"
     assert len(rows) - 1 == len(frame), f"{path}: {len(rows) - 1} rows, expected {len(frame)}"
     cells = 0
@@ -63,6 +69,8 @@ def same(path, kind, *options, **keywords):
         for row, want in zip(rows[1:], frame.iloc[:, index].tolist()):
             shape, value, formatted = row[index]
             cells += 1
+            if kind == "por" and report["user_missing"] and shape != "empty" and (want is None or want != want):
+                continue  # pyreadstat blanks user-missing values of portable files
             if want is None or (isinstance(want, float) and math.isnan(want)) or want == "":
                 assert shape == "empty", f"{path}: {name}: {row[index]} where the oracle has nothing"
             elif isinstance(want, str):
@@ -178,7 +186,7 @@ def main():
     if len(sys.argv) > 2:
         good = bad = 0
         for path in sys.argv[2:]:
-            kind = path.rsplit(".", 1)[1].lower()
+            kind = path.rsplit(".", 1)[1].lower().replace("zsav", "sav")
             try:
                 cells = same(path, kind) + (labelled(path, kind) if kind in ("sav", "por", "dta") else 0)
                 print(f"same      {cells:8d} cells  {path}")

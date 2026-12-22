@@ -14,8 +14,12 @@
     "root": "sdk",
     "path": "third_party/readstat",
     "commit": "104ba03a8da116eb8c094abc18bc2530b733eda9",
-    "treeSha256": "cce96b94e513ee8e78269ee46233691101488639f37eacfdb0c6ef39f2b8961a",
+    "treeSha256": "ec012e4e23f031d171fd098919a9c5860b41b95b181fe8c9257c8714e87a3436",
     "files": [
+      {
+        "path": "ARKEN_CHANGES.md",
+        "sha256": "6b67aee4fcffbd31537f67e26b8e0e47798b6fee4701ad30f6f1b91ba017ea61"
+      },
       {
         "path": "LICENSE",
         "sha256": "416b611ef9448b3c7c71f584b1ebf78baff8f553b4b5368f2af732255ca19a3e"
@@ -42,11 +46,11 @@
       },
       {
         "path": "src/readstat_convert.c",
-        "sha256": "da336723f1263ac8e8464471bd4c236a3287f3af83f6bce51b818e4ad85cfec6"
+        "sha256": "93789be132f2d52189feaeaaecaffeca2f60f24a58886303345fef2ca761d473"
       },
       {
         "path": "src/readstat_convert.h",
-        "sha256": "25aa59d53c275e2c746afcd242fb520ed16287dd94b61326d5d60805083f9dcd"
+        "sha256": "31fe1d63e37eb6f3bce54efd4b2b130d907ec31f096253b76449d0c1afee4090"
       },
       {
         "path": "src/readstat_error.c",
@@ -74,7 +78,7 @@
       },
       {
         "path": "src/sas/readstat_sas.c",
-        "sha256": "1a297203f4fc448b71960b76cf3185f2e6a60eee521ba88b95056683e82d1540"
+        "sha256": "fa439ba4723318a592022829a676651d897e67a75c14f97b70a36260fd44c855"
       },
       {
         "path": "src/sas/readstat_sas.h",
@@ -82,7 +86,7 @@
       },
       {
         "path": "src/sas/readstat_sas7bdat_read.c",
-        "sha256": "0cd62f5f7053a3d10b9da9a2342cf8a73a8f3b6d9829f6cf0e7a71a350f6f94b"
+        "sha256": "fd2b61666bdaf56e13ca1f0a8cabe5e269fe81c06ba9c9c406cac242c92ea49d"
       },
       {
         "path": "src/sas/readstat_sas_rdc.c",
@@ -110,7 +114,7 @@
       },
       {
         "path": "src/sas/readstat_xport_read.c",
-        "sha256": "37ede3b1eef67a29eca837ef9c892fc069e3a72ebce9bcd3fe9f2abeb1f816d6"
+        "sha256": "b8f4a6aec46b1bface057d5be9befddb59a2730473b50378c9867073e80af9ad"
       },
       {
         "path": "src/spss/readstat_por.c",
@@ -130,7 +134,7 @@
       },
       {
         "path": "src/spss/readstat_por_read.c",
-        "sha256": "f5b9e91c9432f93f27b3ce5465076f7c883f2d05e9b498aa595125320ccfc16b"
+        "sha256": "00553083ce9c8e987eb9b44600891d13db74190add158181b7dd656e0638c3b5"
       },
       {
         "path": "src/spss/readstat_sav.c",
@@ -158,7 +162,7 @@
       },
       {
         "path": "src/spss/readstat_sav_read.c",
-        "sha256": "24b5e07c7dc8f69f88a59b55c0f9ba7d69829ce7d9c1a0653e31b15aa9ab8727"
+        "sha256": "65a60a0ee16f3e2282975b3eb12cf1104022bc3e0614794acb888e917d478b41"
       },
       {
         "path": "src/spss/readstat_spss.c",
@@ -170,7 +174,7 @@
       },
       {
         "path": "src/stata/readstat_dta.c",
-        "sha256": "ddfbb9b1fbed10a1505aba364d542948299d15b432d9e90e646d85b564085168"
+        "sha256": "01a18f40252241965717111a034d2e78ed5b573cfb72066fa3c68fa5cce0764c"
       },
       {
         "path": "src/stata/readstat_dta.h",
@@ -178,7 +182,7 @@
       },
       {
         "path": "src/stata/readstat_dta_read.c",
-        "sha256": "fd6d3213e4751d80853da9d0a081662c5eac0c5b6fa8ab807e4990f76a4b089b"
+        "sha256": "0cf00432482ec351c2f284bbb9fc464f7433bee991e9e449383aa00c456f42aa"
       }
     ]
   },

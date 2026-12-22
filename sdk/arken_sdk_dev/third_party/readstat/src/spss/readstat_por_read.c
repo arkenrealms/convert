@@ -805,7 +805,7 @@ readstat_error_t readstat_parse_por(readstat_parser_t *parser, const char *path,
 
     if (parser->output_encoding) {
         if (strcmp(parser->output_encoding, "UTF-8") != 0)
-            ctx->converter = iconv_open(parser->output_encoding, "UTF-8");
+            ctx->converter = readstat_iconv_open(parser->output_encoding, "UTF-8");
 
         if (ctx->converter == (iconv_t)-1) {
             ctx->converter = NULL;

@@ -1046,7 +1046,7 @@ static const char *sav_charset_name_for_code(int code) {
 static iconv_t sav_open_converter(const char *src_charset, const char *dst_charset) {
     if (src_charset == NULL || dst_charset == NULL)
         return (iconv_t)-1;
-    return iconv_open(dst_charset, src_charset);
+    return readstat_iconv_open(dst_charset, src_charset);
 }
 
 /* Choose the source encoding from, in order of preference: the caller's

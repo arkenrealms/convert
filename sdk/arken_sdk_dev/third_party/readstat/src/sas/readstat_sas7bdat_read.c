@@ -309,8 +309,10 @@ static readstat_error_t sas7bdat_parse_row_size_subheader(const char *subheader,
     }
 
     ctx->row_length = row_length;
-    ctx->row = readstat_realloc(ctx->row, ctx->row_length);
-    if (ctx->row == NULL) {
+    if (ctx->row_length == 0) {
+        free(ctx->row); /* arken: a dataset without variables */
+        ctx->row = NULL;
+    } else if ((ctx->row = readstat_realloc(ctx->row, ctx->row_length)) == NULL) {
         retval = READSTAT_ERROR_MALLOC;
         goto cleanup;
     }
@@ -1524,7 +1526,7 @@ readstat_error_t readstat_parse_sas7bdat(readstat_parser_t *parser, const char *
         input_encoding = SAS_DEFAULT_STRING_ENCODING;
     }
     if (ctx->output_encoding && strcmp(input_encoding, ctx->output_encoding) != 0) {
-        iconv_t converter = iconv_open(ctx->output_encoding, input_encoding);
+        iconv_t converter = readstat_iconv_open(ctx->output_encoding, input_encoding);
         if (converter == (iconv_t)-1) {
             retval = READSTAT_ERROR_UNSUPPORTED_CHARSET;
             goto cleanup;

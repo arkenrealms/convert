@@ -6,6 +6,7 @@
 
 #include "../readstat.h"
 #include "../readstat_iconv.h"
+#include "../readstat_convert.h"
 #include "../readstat_malloc.h"
 #include "../readstat_bits.h"
 
@@ -193,11 +194,11 @@ readstat_error_t dta_ctx_init(dta_ctx_t *ctx, uint32_t nvar, uint64_t nobs,
 
     if (output_encoding) {
         if (input_encoding) {
-            ctx->converter = iconv_open(output_encoding, input_encoding);
+            ctx->converter = readstat_iconv_open(output_encoding, input_encoding);
         } else if (ds_format < 118) {
-            ctx->converter = iconv_open(output_encoding, "WINDOWS-1252");
+            ctx->converter = readstat_iconv_open(output_encoding, "WINDOWS-1252");
         } else if (strcmp(output_encoding, "UTF-8") != 0) {
-            ctx->converter = iconv_open(output_encoding, "UTF-8");
+            ctx->converter = readstat_iconv_open(output_encoding, "UTF-8");
         }
         if (ctx->converter == (iconv_t)-1) {
             ctx->converter = NULL;
