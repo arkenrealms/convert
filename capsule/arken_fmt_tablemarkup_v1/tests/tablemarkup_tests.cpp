@@ -112,9 +112,21 @@ void HtmlText() {
     cell("a<span style='color:red; display : NONE'>b<span>c</span>d</span>e<b hidden>f</b>", "ae");
     cell("a<p hidden>b<p>c", "a~c");
     cell("a<span hidden>b", "a");
+    // What a hidden element covers when its end tag, or that of the items inside it, is omitted.
+    cell("<ul><li>a<li hidden>b</ul>c", "a~c");
+    cell("<ul><li hidden>a<ul><li>b</li><li>c</ul></li><li>d</ul>e", "d~e");
+    cell("<dl><dt hidden>a<dd>b</dl>", "b");
+    cell("<p hidden>a<div>b</div>", "b");
+    cell("<table><tr><td><ul><li hidden>a</ul>b</table>", "b");
+    cell("<div>a<span hidden>b</div>c", "a~c");
+    cell("<div hidden>a<div>b</div>c</div>d", "d");
+    cell("<div hidden>a</section>b</div>c", "c");
+    cell("<div style='white-space:pre'>a</div>b", "a~b");
+    Html("<table><tr><td style='white-space:pre-wrap'>x<table><tr><td>a</td><td>b</td></tr></table></table>", "x~a b");
     markup::ReadOptions options;
     options.lineBreaksAsSpaces = true;
     cell("a<br><br>b<p>c</p>", "a b c", options);
+    Html("<table><tr><td style='white-space:pre-wrap'>a\nb<br>c<p>d</p></table>", "a b c d", options);
     options = {};
     options.imageText = false;
     cell("a<img alt=b>", "a", options);
@@ -370,18 +382,22 @@ void LimitBoundaries() {
     small.maximumModelBytes = 64 << 20;
     Is(Outcome(markup::ReadHtml, bomb + "</table>", {}, small), "!model_limit", "a repeated 100 kB cell");
 }
+void References() { // a reference label holds no unescaped bracket
+    Markdown("[a]: x\n[b\\]]: y\n\n|h|\n|-|\n|[[a]] [b\\]] [a][] [c [a]]|", "h / [a] b] a [c a]");
+}
 void Linear() {
     const auto repeat = [](std::string_view s, std::size_t bytes) { std::string out; while (out.size() < bytes) out += s; return out; };
     const auto start = std::chrono::steady_clock::now();
     markup::Limits limits;
     limits.maximumCellBytes = 4 << 20;
-    for (const auto* piece : {"[", "]", "![", "[a](", "[a](<b", "*a_ ", "a**b", "*a **b ", "`", "`a``", "<!--", "<?", "<![CDATA[", "<a b='", "<a ", "&", "\\", "~a~~", "[a](b)", "[a]", "_*", "a_b*c "})
+    for (const auto* piece : {"[", "]", "![", "[a](", "[a](<b", "*a_ ", "a**b", "*a **b ", "`", "`a``", "<!--", "<?", "<!a", "<![CDATA[", "<a b='", "<a ", "&", "\\", "~a~~", "[a](b)", "[a]", "_*", "a_b*c "})
         for (const auto* prefix : {"a\\|b|c\n-|-\n", "[a]: b\n\na|b\n-|-\n"})
             Check(bool(markup::ReadMarkdown(Bytes(prefix + repeat(piece, 300'000)), {}, limits)), std::string("hostile cell of ") + piece);
     for (const auto* piece : {"<", "<!--", "<table>", "<b hidden>", "&", "</", "<script>", "<a b='", "<tr>", "<svg>", "<td>", "<td rowspan=0>", "<tr><td rowspan=0>", "--", "<table><td>"})
         (void)markup::ReadHtml(Bytes("<table><tr><td>" + repeat(piece, 1'000'000)));
     for (const auto* piece : {"> ", "- ", "a|b\n", "-|-\n", "a|b\n-|-\n\n", "<!--\n", "[a]: b\n", "```\n", "    \n", "|", "<table>\n", "1. a\n"})
         (void)markup::ReadMarkdown(Bytes(repeat(piece, 1'000'000)));
+    Check(bool(markup::ReadMarkdown(Bytes("|a|\n|-|\n|" + repeat("<!a", 4'000'000) + "|\n"), {}, limits)), "unterminated declarations"); // quadratic: minutes
     const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
     Check(spent.count() < 120, "hostile input is not handled in linear time");
 }
@@ -478,7 +494,7 @@ int main(int argc, char** argv) {
         arken_fmt_tablemarkup_register(own);
         HtmlStructure(); HtmlSpans(); HtmlText(); Types(); Encodings();
         MarkdownTables(); MarkdownBlocks(); MarkdownInline();
-        Writers(); RoundTrips(); Rejections(); LimitBoundaries(); Linear(); Sweeps(own); Routes(own);
+        Writers(); RoundTrips(); Rejections(); LimitBoundaries(); References(); Linear(); Sweeps(own); Routes(own);
     } catch (const std::exception& error) {
         std::fprintf(stderr, "FAILED: %s\n", error.what());
         return 1;

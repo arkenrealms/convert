@@ -22,7 +22,7 @@ std::string_view Trim(std::string_view s) noexcept { return TrimSpace(s); }
 // The end of an HTML tag, comment, processing instruction or declaration at s[at] == '<'
 // (CommonMark "raw HTML"), or npos. `dead` remembers terminators known to be absent, so that a
 // long run of unterminated openings stays linear.
-struct Absent { bool comment = false, instruction = false, cdata = false; };
+struct Absent { bool comment = false, instruction = false, cdata = false, declaration = false; };
 std::size_t InlineHtml(std::string_view s, std::size_t at, Absent& absent) noexcept {
     auto p = at + 1;
     if (p >= s.size()) return npos;
@@ -40,8 +40,7 @@ std::size_t InlineHtml(std::string_view s, std::size_t at, Absent& absent) noexc
         if (rest.starts_with("--")) return until("-->", p + 3, absent.comment);
         if (rest.starts_with("[CDATA[")) return until("]]>", p + 8, absent.cdata);
         if (rest.empty() || !Alpha(rest[0])) return npos;
-        const auto end = s.find('>', p + 1);
-        return end == npos ? npos : end + 1;
+        return until(">", p + 1, absent.declaration);
     }
     const auto skip = [&] { const auto start = p; while (p < s.size() && Space(s[p])) ++p; return p != start; };
     const bool closing = s[p] == '/';
@@ -157,7 +156,7 @@ private:
         std::uint32_t original = 0;
         bool opens = false, closes = false;
     };
-    struct Bracket { std::size_t node, delimiters, source; bool image; };
+    struct Bracket { std::size_t node, delimiters, source; bool image, nested; };
 
     void text(std::string_view t) {
         if (nodes_.empty() || nodes_.back().fixed || nodes_.back().mark || nodes_.back().text == "\n") nodes_.emplace_back();
@@ -274,7 +273,8 @@ private:
     void open(std::size_t p, bool image) {
         nodes_.emplace_back();
         nodes_.back().text = image ? "![" : "[";
-        brackets_.push_back({nodes_.size() - 1, delimiters_.size(), p + (image ? 2 : 1), image});
+        if (!brackets_.empty()) brackets_.back().nested = true;
+        brackets_.push_back({nodes_.size() - 1, delimiters_.size(), p + (image ? 2 : 1), image, false});
         barrier();
     }
     std::size_t close(std::size_t p) {
@@ -346,6 +346,7 @@ private:
     [[nodiscard]] std::size_t reference(std::size_t p, const Bracket& bracket) const {
         if (references_.empty()) return npos;
         const auto defined = [&](std::size_t from, std::size_t to) {
+            if (from == bracket.source && bracket.nested) return false; // a label holds no brackets
             const auto label = s_.substr(from, to - from);
             return label.size() <= 1000 && !Trim(label).empty() && references_.contains(Label(label));
         };
