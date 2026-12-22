@@ -83,7 +83,7 @@ and check allocations.
   present: same length for every continuous fixture and for the encoder's output in all eight modes; SNR
   15.3 to 36.5 dB (threshold 15 dB; 7 dB for the clipped fixtures, where fixed and
   floating point saturate differently). FFmpeg does not implement SID in either codec.
-- Real files: 54 from 15 public GitHub repositories (Android, Sony Ericsson, WeChat-style recorders,
+- Real files: 54 from 15 public GitHub repositories (phone and app recordings,
   Apache Tika, androidx/media, 3GPP reference encoder output, ...), 23,015 frames; never committed.
   47 decode; 6 AMR-WB+ transport streams named `.awb` are `wrong_magic`; 1 recording cut off inside
   its last frame is `truncated`.
@@ -93,7 +93,7 @@ and check allocations.
     discontinuous transmission.
   - Identical to a current FFmpeg's libopencore decode for 43 of the 47; the other 4 are clipped
     wideband files where the saturation patches differ, and move closer to FFmpeg's own decoder.
-  - FFmpeg's own decoder: equal length for all 34 files without SID or NO_DATA; median SNR 19.7 dB. The low
+  - FFmpeg's own decoder: equal length for all 34 files without SID or NO_DATA; median SNR 21 dB. The low
     ones (down to -0.9 dB) are clipped or synthetic signals whose fixed-point reference decode is matched exactly.
 - Truncation at every byte of every fixture, seeded byte mutations, random payloads and random
   streams of every frame type; limits at their boundaries; every reserved type; both samples
@@ -109,3 +109,6 @@ and check allocations.
 4. The AMR-NB decoder is checked bit-for-bit only against opencore-based references, and against
    FFmpeg by SNR; no output of the 3GPP TS 26.073 reference was available. Concealment of bad frames has no
    independent reference in either codec.
+
+Merging: `docs/FORMATS.md` must be regenerated (`ConvertFormats.Catalogue` fails until then);
+`ConvertFormats.Registry` and `ConvertFormats.Stdio` pass with this capsule in the server.
