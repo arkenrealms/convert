@@ -58,10 +58,11 @@ the file, so a cut file is refused even when the cut misses the selected pixels.
 
 - `tinyexr-1.0.13-v1` (BSD-3-Clause, commit 4946b5d92e13bcc8102ac2c8efd129596a90bf75, vendored as
   tracked source: `tinyexr.h` and the two headers it includes; upstream has no release asset).
-  Only chunk primitives are called: RLE expansion, the PIZ code table, range table and wavelet,
+  Only chunk primitives are called: RLE expansion, the PIZ wavelet and range lookup,
   B44 block unpacking and half/float conversion. File structure, offsets, chunk sizes and pixel
   layout are handled here, and tinyexr's parser is never called. Reasons: its PIZ decoder ignores
-  its own Huffman errors (damaged files would give pixels) and searches long codes linearly; its
+  its own Huffman errors (damaged files would give pixels), searches long codes linearly and
+  fills tables for all 65537 symbols per chunk (36 s for 8 MB of tiny tiles); its
   PXR24 decoder has no subsampling; its B44 log table truncates and is mutable global state.
   These three are first-party.
   Its unused public API stays in the object file because the header declares it `extern "C"`.
@@ -98,4 +99,4 @@ curve written independently in numpy; compared per pixel, with the clipped count
 3. Chromaticities, white point and pixel aspect ratio are reported, not applied.
 4. One layer per conversion; no option lists or combines layers, and depth or other data
    channels cannot be shown.
-5. A hostile file of many tiny PIZ tiles costs table setup per tile, bounded only by the chunk limit.
+5. A hostile file of many tiny PIZ tiles still costs about 256 KiB of table clearing per tile.
