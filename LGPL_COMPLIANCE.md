@@ -21,9 +21,10 @@ The root build (`CMakeLists.txt`, `lib.manifest.json`) produces one executable,
 | libde265 | 1.1.3 | LGPL-3.0-or-later | `libde265-1.1.3-v2` | yes (2 exact-file replacements; build files only) | HEVC decoding for libheif |
 | LAME (libmp3lame) | 3.100 | LGPL-2.0-or-later | `lame-3.100-v1` | no source changes (selected files, explicit compile definitions) | MP3 encoding (`wav_to_mp3`, `flac_to_mp3`, `convert_audio` to `mp3`) |
 
-Everything else in the binary (first-party code, stb, skcms, libwebp, libFLAC, libogg,
-libvorbis, Opus, minimp3, nlohmann/json, libaom) is under MIT, BSD, CC0 or the AOM terms
-and is, in the LGPL's vocabulary, part of the "Application" (LGPL-3.0) or the "work that
+Everything else in the binary (first-party code and the other libraries listed in
+`THIRD_PARTY_NOTICES.md`, including those that format capsules under `capsule/arken_fmt_*_v1`
+link) is under other licences, none of them GPL or LGPL; the licence audit at the top of that
+file names the ones with special conditions. All of it is, in the LGPL's vocabulary, part of the "Application" (LGPL-3.0) or the "work that
 uses the Library" (LGPL-2.0). The C library, C++ standard library and libm are linked
 dynamically from the operating system.
 
@@ -178,6 +179,6 @@ need for section 2 entirely (the remaining licences need only the notices).
   as an output format. MP3 *decoding* (`mp3_to_wav`, `convert_audio` from `mp3`) stays,
   because it uses minimp3 (CC0-1.0).
 
-With both groups removed, the binary contains only MIT, BSD, CC0 and Unlicense-alternative
-code, and `THIRD_PARTY_NOTICES.md` (minus the removed sections) is the remaining
-obligation.
+With both groups removed, no LGPL code remains in the binary. The remaining obligations are
+those in `THIRD_PARTY_NOTICES.md` (minus the removed sections), including the conditions in its
+licence audit.
