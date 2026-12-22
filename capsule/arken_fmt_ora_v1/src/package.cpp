@@ -30,7 +30,7 @@ std::string_view Text(Bytes bytes, std::uint64_t at, std::uint64_t size) {
 [[noreturn]] void Malformed(std::string message) { Fail("zip_malformed", std::move(message)); }
 [[noreturn]] void Zip64() { Fail("zip_zip64_unsupported", "The package uses ZIP64 records, which are not supported."); }
 [[noreturn]] void Encrypted() { Fail("zip_encrypted", "The package contains encrypted members."); }
-// A ZIP64 record is not refused by itself: Krita 4 builds put an empty one in the local header of
+// A ZIP64 record is not refused by itself: some Krita builds put an empty one in the local header of
 // every member. It only means something when a 32-bit size or offset holds the ZIP64 marker, and
 // that is refused where those fields are read.
 void CheckExtra(Bytes extra) {
