@@ -732,6 +732,54 @@ bool ReadNumHMetrics(const uint8_t* data, size_t data_size,
   return true;
 }
 
+// Arken: a transformed hmtx may accompany a glyf table that was stored without the
+// transform. Its side bearings then come from the xMin of the plain glyphs.
+bool ReadPlainXMins(const uint8_t* buf, size_t buf_size,
+                    std::vector<Table*>* tables, WOFF2FontInfo* info) {
+  const Table* parts[4] = {
+      FindTable(tables, kGlyfTableTag), FindTable(tables, kLocaTableTag),
+      FindTable(tables, kHeadTableTag), FindTable(tables, kMaxpTableTag)};
+  for (const Table* part : parts) {
+    if (PREDICT_FALSE(part == NULL ||
+                      (part->flags & kWoff2FlagsTransform) != 0 ||
+                      static_cast<uint64_t>(part->src_offset) +
+                              part->src_length > buf_size)) {
+      return FONT_COMPRESSION_FAILURE();
+    }
+  }
+  Buffer head(buf + parts[2]->src_offset, parts[2]->src_length);
+  Buffer maxp(buf + parts[3]->src_offset, parts[3]->src_length);
+  if (PREDICT_FALSE(!head.Skip(50) || !head.ReadU16(&info->index_format) ||
+                    !maxp.Skip(4) || !maxp.ReadU16(&info->num_glyphs))) {
+    return FONT_COMPRESSION_FAILURE();
+  }
+  Buffer loca(buf + parts[1]->src_offset, parts[1]->src_length);
+  std::vector<uint32_t> offsets(static_cast<size_t>(info->num_glyphs) + 1);
+  for (uint32_t& offset : offsets) {
+    uint16_t half;
+    if (info->index_format) {
+      if (PREDICT_FALSE(!loca.ReadU32(&offset))) {
+        return FONT_COMPRESSION_FAILURE();
+      }
+    } else {
+      if (PREDICT_FALSE(!loca.ReadU16(&half))) {
+        return FONT_COMPRESSION_FAILURE();
+      }
+      offset = 2 * static_cast<uint32_t>(half);
+    }
+  }
+  info->x_mins.assign(info->num_glyphs, 0);
+  for (size_t i = 0; i < info->num_glyphs; ++i) {
+    if (offsets[i + 1] <= offsets[i]) continue;  // empty glyph
+    Buffer glyph(buf + parts[0]->src_offset, parts[0]->src_length);
+    if (PREDICT_FALSE(!glyph.Skip(offsets[i]) || !glyph.Skip(2) ||
+                      !glyph.ReadS16(&info->x_mins[i]))) {
+      return FONT_COMPRESSION_FAILURE();
+    }
+  }
+  return true;
+}
+
 // http://dev.w3.org/webfonts/WOFF2/spec/Overview.html#hmtx_table_format
 bool ReconstructTransformedHmtx(const uint8_t* transformed_buf,
                                 size_t transformed_size,
@@ -1060,12 +1108,22 @@ bool ReconstructFont(uint8_t* transformed_buf,
         } else if (table.tag == kHmtxTableTag) {
           table.dst_offset = static_cast<uint32_t>(dest_offset);
           // Tables are sorted so all the info we need has been gathered.
+          const Table* plain_glyf = FindTable(&tables, kGlyfTableTag);
+          if (plain_glyf != NULL &&
+              (plain_glyf->flags & kWoff2FlagsTransform) == 0 &&
+              !ReadPlainXMins(transformed_buf, transformed_buf_size, &tables,
+                              info)) {
+            return FONT_COMPRESSION_FAILURE();
+          }
           if (PREDICT_FALSE(!ReconstructTransformedHmtx(
               transformed_buf + table.src_offset, table.src_length,
               info->num_glyphs, info->num_hmetrics, info->x_mins, &checksum,
               out))) {
             return FONT_COMPRESSION_FAILURE();
           }
+          // Arken: like glyf, hmtx is as long as what was rebuilt; origLength may
+          // count surplus bytes that the transform cannot represent.
+          table.dst_length = static_cast<uint32_t>(out->Size() - table.dst_offset);
         } else {
           return FONT_COMPRESSION_FAILURE();  // transform unknown
         }
