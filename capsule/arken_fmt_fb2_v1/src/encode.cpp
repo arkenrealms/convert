@@ -256,6 +256,7 @@ private:
                 case BlockKind::thematic_break: Put("<empty-line/>\n"); break;
                 case BlockKind::table: Table(block); break;
                 case BlockKind::code_block: {
+                    if (!block.language.empty()) ++report_.codeLanguagesDropped;
                     std::string code;
                     for (const auto& run : block.runs) code += run.text;
                     std::string_view rest = code;
