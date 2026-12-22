@@ -255,6 +255,7 @@ std::string DecodeText(Bytes in, std::uint32_t requested, std::uint64_t& replace
             }
         } else if (i + 1 < in.size()) {
             scalar = Pair(*wide, value, At(in, i + 1));
+            if (page == 936 && value == 0xa2 && At(in, i + 1) == 0xe3) scalar = 0x20ac; // GB 18030; undefined in 936
             // An impossible pair must not swallow a following ASCII character.
             if (scalar != bad || At(in, i + 1) >= 0x80) ++i;
         }
