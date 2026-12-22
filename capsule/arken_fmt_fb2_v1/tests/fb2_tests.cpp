@@ -121,6 +121,22 @@ void Notes() {
     Expect(source, "H1 T\nQ About.\nP x1\nH2 Notes\nP *Примечания*\nP *1* First.\nP More.\nQ *2* Cited.\nP *3*\n", "notes", options);
     Check(Read(source, options).report.notesIncluded == 3, "included notes not counted");
 }
+// Content that leaves the document has to appear in the report, and white space must not vanish with it.
+void Losses() {
+    Expect(Section("<p> <code>foo</code>\n <code>bar</code> <code>x</code><code>y</code> </p>"), "H1 T\nC foo bar xy\n", "space between code elements");
+    const auto links = Read(Section("<p>a<a l:href=\"http://e.org/\"><image l:href=\"#i\"/></a>b<a l:href=\"http://e.org/\">c<a l:href=\"http://f.org/\"> </a></a></p>"));
+    Check(links.report.emptyLinksDropped == 2 && links.report.imagesDropped == 1, "links without text not counted");
+    const auto names = Read(Book("<body><section><p>a</p></section></body>", "<author><first-name>A</first-name><first-name>B</first-name></author>"));
+    Check(names.report.metadataDropped == 1 && Dump(names.document) == "P B\nP a\n", "repeated name part not counted");
+    const auto bare = Book("<body><section><p>a</p></section></body><body name=\"notes\"><p>n</p><p>m</p></body>");
+    fb2::DecodeOptions options;
+    Check(Read(bare).report.notesDropped == 1 && Read(bare).report.notesIncluded == 0, "dropped notes outside sections not counted");
+    options.includeNotes = true;
+    Check(Read(bare, options).report.notesIncluded == 1 && Read(bare, options).report.notesDropped == 0, "included notes outside sections not counted");
+    // Structure without any text is not a book.
+    for (const char* empty : {"<p><code></code></p>", "<p><code> </code></p>", "<table><tr><td/><td> </td></tr></table>"})
+        Rejects(Book("<body><section>" + std::string(empty) + "</section></body>", ""), E::no_text, empty);
+}
 void Tolerance() {
     // Prefixed names, no namespace, blank lines before the declaration, HTML names, comments, CDATA, processing instructions.
     Expect("\n<?xml version='1.0' encoding='utf-8' standalone='yes' ?><!-- c --><fb:FictionBook xmlns:fb='x'><fb:body><fb:section><fb:p>a&nbsp;&mdash;&#x41;&#66;<![CDATA[<&]]><!--x--><?pi y?>&amp;</fb:p></fb:section></fb:body></fb:FictionBook>\n",
@@ -297,6 +313,10 @@ void Writing() {
     const auto text = Text(encoded.bytes);
     Expect(text, "H1 Book & <title>\nP intro\nH2 One\nP text*/ link/*{https://e.org/?a&b} js\nP line 1|line 2\nP line 3\nH3 Deep\n"
                  "P • a\nP \u00a0\u00a0\u00a0\u00a01. b\nP \u00a0\u00a0\u00a0\u00a02. c\nQ q1\nQ q2|q3\n-\nC if (a) {||  b;|}\nT [a;*b* *c*] [;d]\nH2 Last|Title\n", "written book");
+    auto labelled = model;
+    for (auto& block : labelled.blocks)
+        if (block.kind == K::code_block) block.language = "c";
+    Check(fb2::Encode(labelled).report.codeLanguagesDropped == 1 && encoded.report.codeLanguagesDropped == 0, "code language not counted");
     const auto& r = encoded.report;
     Check(r.listItemsAsParagraphs == 3 && r.linksDropped == 1 && r.emptyBlocksDropped == 1 && r.headingLevelsChanged == 1
         && r.cellLineBreaksDropped == 1 && r.codeLines == 4 && r.sections == 5 && !r.titleMissing, "encode report");
@@ -506,6 +526,7 @@ int main(int argc, char** argv) {
     try {
         Structure();
         Notes();
+        Losses();
         Tolerance();
         Encodings();
         Rejections();

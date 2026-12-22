@@ -28,6 +28,7 @@ family `ebook`, model kind `document`. No third-party code.
     or at the ends collapse (`empty_lines_collapsed`).
   - Paragraphs whose whole text is `code`: consecutive ones form one code block with white space
     kept. Other `code` is plain text (`inline_code_as_text`).
+    White space between two `code` elements of such a line becomes one space.
   - `strong`, `emphasis`; `a` with an external target up to 4,096 bytes, exactly as authored
     (the serializers decide which schemes become links). Internal links keep their text (counted).
   - `table`: colspan/rowspan become empty cells, short rows are padded; both counted.
@@ -36,14 +37,15 @@ family `ebook`, model kind `document`. No third-party code.
   text. `include_annotation` (default false) puts the book's annotation after the authors as quotes.
 - **Dropped and counted**: images, their descriptions, binaries (never decoded), notes and the
   annotation by default, other metadata, stylesheets, sub/sup/strikethrough/style formatting,
-  empty paragraphs, unknown children of the root.
+  empty paragraphs, external links without text, unknown children of the root. Notes outside any
+  section count as one note.
 - **Damaged structure** in well-formed XML is read through, never lost: text outside a paragraph
   becomes a paragraph, unknown elements are transparent, elements in the wrong place only break
   lines; each is counted.
 
 Rejected: malformed or truncated XML, any DOCTYPE (`doctype_rejected`), other entities
 (`unknown_entity`), other encodings, unassigned bytes, forbidden control characters, other roots, no
-body (`missing_body`), no text at all (`no_text`), and zipped `.fb2.zip` books (unpack first).
+body (`missing_body`), no text at all, even with empty tables or code (`no_text`), and zipped `.fb2.zip` books (unpack first).
 
 Limits: source, model bytes and blocks from the registry; 256 open elements; 64 attributes; 1,024
 table columns; 1,000,000 table cells per book after expansion.
@@ -58,7 +60,7 @@ FictionBook 2.1, UTF-8, valid against the published schema.
 - List items are paragraphs with a marker (`•` or a number, four no-break spaces per level).
   A paragraph with line breaks is a poem (blank lines split stanzas). Block quotes are `cite`; a
   thematic break is `empty-line`; code is one `<p><code>` per line; line breaks in table cells
-  become spaces.
+  become spaces. Code language labels have no place in FictionBook (`code_languages_dropped`).
 - Links: http, https, ftp, mailto; others keep their text (counted).
 - Options `title`, `author` (written as the nickname), `language` (default `und`). Without an author
   the required element is empty. Genre is `unrecognised`. The id is a hash of the content; the date

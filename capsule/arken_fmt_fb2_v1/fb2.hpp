@@ -56,6 +56,7 @@ struct DecodeReport {
     std::uint64_t annotationsDropped = 0, metadataDropped = 0, stylesheetsDropped = 0;
     std::uint64_t imagesDropped = 0, imageDescriptionsDropped = 0, binariesDropped = 0;
     std::uint64_t internalLinksDropped = 0, oversizedLinksDropped = 0;
+    std::uint64_t emptyLinksDropped = 0;     // external links around no text (often only an image)
     std::uint64_t formattingDropped = 0;     // strikethrough, sub, sup, style
     std::uint64_t inlineCode = 0;            // code inside ordinary text, kept as plain text
     std::uint64_t emptyLines = 0, emptyLinesCollapsed = 0, emptyParagraphsDropped = 0;
@@ -83,6 +84,7 @@ struct EncodeReport {
     std::uint64_t sections = 0, headingLevelsChanged = 0;
     std::uint64_t listItemsAsParagraphs = 0, codeLines = 0, linksDropped = 0;
     std::uint64_t emptyBlocksDropped = 0, controlCharactersDropped = 0, cellLineBreaksDropped = 0;
+    std::uint64_t codeLanguagesDropped = 0;
 };
 struct EncodeResult {
     Error error = Error::none;

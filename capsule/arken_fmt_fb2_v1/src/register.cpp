@@ -96,6 +96,7 @@ void arken_fmt_fb2_register(registry::Registry& target) {
         Count(out, "stylesheets_dropped", r.stylesheetsDropped);
         Count(out, "internal_links_dropped", r.internalLinksDropped);
         Count(out, "oversized_links_dropped", r.oversizedLinksDropped);
+        Count(out, "empty_links_dropped", r.emptyLinksDropped);
         Count(out, "formatting_dropped", r.formattingDropped);
         Count(out, "inline_code_as_text", r.inlineCode);
         Count(out, "empty_lines_collapsed", r.emptyLinesCollapsed);
@@ -142,6 +143,7 @@ void arken_fmt_fb2_register(registry::Registry& target) {
         Count(out, "heading_levels_changed", r.headingLevelsChanged);
         Count(out, "list_items_as_paragraphs", r.listItemsAsParagraphs);
         Count(out, "code_lines", r.codeLines);
+        Count(out, "code_languages_dropped", r.codeLanguagesDropped);
         Count(out, "links_dropped", r.linksDropped);
         Count(out, "empty_blocks_dropped", r.emptyBlocksDropped);
         Count(out, "control_characters_dropped", r.controlCharactersDropped);

@@ -173,7 +173,7 @@ public:
             take(notes_);
         }
         report_.emptyLinesCollapsed = report_.emptyLines - breaks_;
-        if (blocks.empty()) throw Fail{Error::no_text};
+        if (std::none_of(blocks.begin(), blocks.end(), HasText)) throw Fail{Error::no_text}; // also only empty cells or code
         if (blocks.size() > limits_.maximumBlocks) throw Fail{Error::block_limit};
         return result;
     }
@@ -201,6 +201,13 @@ private:
     void Skip(std::uint64_t& counter) {
         ++counter;
         skip_ = 1;
+    }
+    static bool HasText(const document::Block& block) {
+        const auto text = [](const std::vector<Run>& runs) {
+            return std::any_of(runs.begin(), runs.end(), [](const Run& run) { return !Blank(run.text); });
+        };
+        return text(block.runs) || std::any_of(block.rows.begin(), block.rows.end(),
+            [&](const document::Row& row) { return std::any_of(row.begin(), row.end(), text); });
     }
     static Run MakeRun(std::string text, bool bold = false) {
         Run run;
@@ -241,6 +248,7 @@ private:
         zone_ = Zone::flow;
         sink_ = noteBody_ ? &notes_ : &main_;
         discard_ = noteBody_ && !options_.includeNotes;
+        noteSections_ = noteText_ = false;
         depth_ = 0;
         noteLabel_.clear();
     }
@@ -252,10 +260,14 @@ private:
             if (bookTitle_.empty()) bookTitle_ = std::move(text);
             else ++report_.metadataDropped;
         }
-        else if (el == El::firstName) name_[0] = std::move(text);
-        else if (el == El::middleName) name_[1] = std::move(text);
-        else if (el == El::lastName) name_[2] = std::move(text);
-        else if (el == El::nickname) name_[3] = std::move(text);
+        else if (el == El::firstName) NamePart(0, std::move(text));
+        else if (el == El::middleName) NamePart(1, std::move(text));
+        else if (el == El::lastName) NamePart(2, std::move(text));
+        else if (el == El::nickname) NamePart(3, std::move(text));
+    }
+    void NamePart(std::size_t part, std::string text) {
+        if (!name_[part].empty()) ++report_.metadataDropped; // a repeated part: the last one counts
+        name_[part] = std::move(text);
     }
     void AuthorEnd() {
         std::string full;
@@ -330,6 +342,7 @@ private:
                 ++depth_;
                 ++report_.sections;
                 if (noteBody_) ++(discard_ ? report_.notesDropped : report_.notesIncluded);
+                noteSections_ = true;
                 codeOpen_ = false;
                 break;
             case El::title: mode_ = Mode::title; break;
@@ -367,6 +380,7 @@ private:
             if (!frame.open) FlushParagraph();
             return;
         }
+        if (el == El::link && link_ && !linkUsed_[link_ - 1]) ++report_.emptyLinksDropped;
         if (el >= El::strong && el <= El::lineBreak) return;
         FlushParagraph();
         switch (el) {
@@ -383,6 +397,8 @@ private:
             case El::body: case El::annotation:
                 if (frame.zone == Zone::flow) break;
                 FlushLabel();
+                if (noteBody_ && noteText_ && !noteSections_) // notes that are not in sections count as one
+                    ++(discard_ ? report_.notesDropped : report_.notesIncluded);
                 pendingBreak_ = codeOpen_ = discard_ = false;
                 break;
             default: break;
@@ -401,6 +417,7 @@ private:
         } else {
             Charge(target.size() + sizeof(std::string));
             links_.push_back(target);
+            linkUsed_.push_back(false);
             link_ = static_cast<std::uint32_t>(links_.size()); // fewer than one per source byte
         }
     }
@@ -419,6 +436,7 @@ private:
 
     void Append(std::string_view text) {
         Charge(text.size());
+        if (link_ && !linkUsed_[link_ - 1] && !Blank(text)) linkUsed_[link_ - 1] = true;
         if (!pieces_.empty()) {
             auto& last = pieces_.back();
             if (last.link == link_ && last.bold == bold_ && last.italic == italic_ && last.code == code_) {
@@ -444,8 +462,13 @@ private:
             }
         if (mode_ == Mode::blocks && !quote_ && (text ? allCode : sawCode)) {
             std::string line;
+            bool gap = false; // white space between two code elements separates them
             for (const auto& piece : pieces) {
-                if (!piece.code) continue;
+                if (!piece.code) {
+                    gap = !line.empty();
+                    continue;
+                }
+                if (std::exchange(gap, false)) line += ' ';
                 line += piece.text;
                 if (piece.bold || piece.italic || piece.link) ++report_.formattingDropped; // code blocks are plain
             }
@@ -504,6 +527,7 @@ private:
     // ---- Blocks ----
     void Emit(document::Block block) {
         codeOpen_ = false;
+        noteText_ = true;
         if (discard_) return;
         const bool heading = block.kind == BlockKind::heading;
         const bool separates = pendingBreak_ && !heading && !sink_->empty() && sink_->back().kind != BlockKind::heading;
@@ -537,6 +561,7 @@ private:
     // Consecutive paragraphs made of code only are the lines of one code block.
     void EmitCode(std::string line) {
         FlushLabel();
+        noteText_ = true;
         if (discard_) return;
         if (codeOpen_ && !pendingBreak_ && !sink_->empty()) {
             Charge(1);
@@ -654,12 +679,14 @@ private:
     std::vector<document::Block>* sink_ = &main_;
     std::uint64_t bodies_ = 0;
     std::uint32_t depth_ = 0, quote_ = 0;
+    bool noteSections_ = false, noteText_ = false; // seen in the open body
     bool noteBody_ = false, discard_ = false, pendingBreak_ = false, codeOpen_ = false;
     std::vector<Run> collected_, noteLabel_;
     // The open paragraph.
     std::vector<Piece> pieces_;
     bool open_ = false, explicit_ = false, sawCode_ = false, bold_ = false, italic_ = false, code_ = false;
     std::vector<std::string> links_;
+    std::vector<bool> linkUsed_; // the link has text
     std::uint32_t link_ = 0; // 1-based index into links_, 0 for none
     // The open table.
     bool inTable_ = false, inRow_ = false;
