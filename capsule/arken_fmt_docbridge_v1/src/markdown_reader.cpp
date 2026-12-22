@@ -233,14 +233,17 @@ private:
     void Definitions(std::size_t first) {
         definition_.assign(lines_.size(), false);
         Fence fence;
+        bool paragraph = false; // A definition cannot interrupt a paragraph: there it is text.
         for (std::size_t i = first; i < lines_.size(); ++i) {
             const auto line = Text(i);
             if (fence.mark) {
                 if (Closes(line, fence)) fence = {};
                 continue;
             }
+            const bool inside = std::exchange(paragraph, false);
             if (Opens(line, fence)) continue;
-            if (Indent(line) > 3) continue;
+            paragraph = inside ? !EndsParagraph(line) : Indent(line) <= 3 && !EndsParagraph(line) && mk::TrimAsciiSpace(line).front() != '<';
+            if (inside || Indent(line) > 3) continue;
             auto rest = mk::TrimAsciiSpace(line);
             if (rest.size() < 4 || rest[0] != '[' || rest[1] == '^') continue;
             const auto close = LabelEnd(rest, 0);
@@ -272,8 +275,19 @@ private:
             if (rest.empty() && last + 1 < lines_.size() && Title(mk::TrimAsciiSpace(Text(last + 1)))) ++last;
             for (auto k = i; k <= last; ++k) definition_[k] = true;
             i = last;
+            paragraph = false;
             definitions_.try_emplace(label, Definition{Unescape(url)}); // The first definition wins.
         }
+    }
+    // Blank lines, headings, setext underlines and thematic breaks.
+    static bool EndsParagraph(std::string_view line) {
+        const auto s = mk::TrimAsciiSpace(line);
+        if (s.empty()) return true;
+        if (Indent(line) > 3) return false;
+        const auto level = std::min(s.find_first_not_of('#'), s.size());
+        if (level) return level <= 6 && (level == s.size() || Space(s[level]));
+        return std::string_view("=-*_").find(s[0]) != npos
+            && std::all_of(s.begin(), s.end(), [&](char c) { return c == s[0] || c == ' ' || c == '\t'; });
     }
     static bool Title(std::string_view s) {
         if (s.size() < 2) return false;
@@ -468,7 +482,7 @@ private:
         return out;
     }
 
-    struct Bracket { std::size_t source; bool image, active; };
+    struct Bracket { std::size_t source; bool image; };
     // One run of nonblank lines outside fences: raw tags and reference links.
     void Inline(std::string_view s) {
         std::map<std::size_t, std::vector<std::size_t>> ticks; // Backtick runs by length, last first.
@@ -479,6 +493,7 @@ private:
         }
         for (auto& [length, starts] : ticks) std::reverse(starts.begin(), starts.end());
         std::vector<Bracket> brackets;
+        std::size_t inactive = 0; // No links inside links: "[" below this depth no longer opens one.
         const auto copy = [&](std::size_t& p, std::size_t length) { out_.append(s.substr(p, length)); p += length; };
         for (std::size_t p = 0; p < s.size();) {
             const char c = s[p];
@@ -506,7 +521,7 @@ private:
                 continue;
             }
             if (c == '[') {
-                brackets.push_back({p + 1, p && s[p - 1] == '!' && !(p > 1 && s[p - 2] == '\\'), true});
+                brackets.push_back({p + 1, p && s[p - 1] == '!' && !(p > 1 && s[p - 2] == '\\')});
                 copy(p, 1);
                 continue;
             }
@@ -517,14 +532,13 @@ private:
             }
             const auto open = brackets.back();
             brackets.pop_back();
+            const bool active = open.image || brackets.size() >= inactive;
+            inactive = std::min(inactive, brackets.size());
             const auto content = s.substr(open.source, p - open.source);
             copy(p, 1);
-            if (!open.active) continue;
+            if (!active) continue;
             const auto linked = [&] {
-                if (open.image) return;
-                for (auto& bracket : brackets) // No links inside links.
-                    if (!bracket.image) bracket.active = false;
-                std::erase_if(brackets, [](const Bracket& bracket) { return !bracket.active; });
+                if (!open.image) inactive = brackets.size();
             };
             if (p < s.size() && s[p] == '(') {
                 if (const auto end = Destination(s, p); end != npos) {
@@ -539,7 +553,7 @@ private:
                 const auto end = LabelEnd(s, p);
                 if (end == p + 1) { definition = Lookup(content); suffix = 2; }
                 else if (end != npos) { definition = Lookup(s.substr(p + 1, end - p - 1)); suffix = end + 1 - p; }
-            } else {
+            } else if (!TaskBox(s, open.source - 1, p)) {
                 definition = Lookup(content);
             }
             if (!definition) continue;
@@ -548,6 +562,23 @@ private:
             p += suffix;
             linked();
         }
+    }
+    // "[x]" at s[open, end) that starts a list item is a task box, even when a definition is named x.
+    static bool TaskBox(std::string_view s, std::size_t open, std::size_t end) {
+        if (end - open != 3 || mk::AsciiLower(s[open + 1]) != 'x' || end >= s.size() || !Space(s[end])) return false;
+        auto p = open;
+        while (p && (s[p - 1] == ' ' || s[p - 1] == '\t')) --p;
+        if (!p || p == open) return false;
+        const char mark = s[p - 1];
+        auto q = p - 1;
+        if (mark == '.' || mark == ')') {
+            while (q && mk::IsAsciiDigit(s[q - 1])) --q;
+            if (q == p - 1) return false;
+        } else if (mark != '-' && mark != '*' && mark != '+') {
+            return false;
+        }
+        while (q && (s[q - 1] == ' ' || s[q - 1] == '\t' || s[q - 1] == '>')) --q;
+        return !q || s[q - 1] == '\n';
     }
     Definition* Lookup(std::string_view label) {
         if (definitions_.empty() || label.size() > 999) return nullptr;
@@ -577,6 +608,29 @@ private:
     std::vector<Marker> markers_;
     std::set<std::string, std::less<>> missing_; // Terminators known not to occur any more.
 };
+// The shared inline parser has two quadratic searches: at every link it visits all image
+// brackets that are still open (up to 20 ns each), and an emphasis run may look back over all
+// runs before it (about 0.5 ns each). Bound both products per paragraph, taking any text
+// without a blank line as one paragraph.
+void BoundInline(std::string_view text) {
+    std::uint64_t images = 0, links = 0, runs = 0, active = 0, work = 0;
+    for (std::size_t p = 0, line = 0; p < text.size(); ++p) {
+        const char c = text[p], next = p + 1 < text.size() ? text[p + 1] : '\n', last = p ? text[p - 1] : '\n';
+        images += c == '!' && next == '[';
+        links += c == ']' && next == '(';
+        if ((c == '*' || c == '_' || c == '~') && c != last) {
+            ++runs;
+            active += c != '_' || !mk::IsAsciiAlnum(last) || !mk::IsAsciiAlnum(next); // As in snake_case: never emphasis.
+        }
+        if (c != '\n' && p + 1 < text.size()) continue;
+        if (mk::TrimAsciiSpace(text.substr(line, p + 1 - line)).empty() || p + 1 == text.size()) {
+            work += images * links * 20 + active * runs / 2;
+            if (work > 8'000'000'000ull) Fail(Error::work_limit);
+            images = links = runs = active = 0;
+        }
+        line = p + 1;
+    }
+}
 } // namespace
 } // namespace detail
 
@@ -588,6 +642,7 @@ ReadResult ReadMarkdown(Bytes source, const Limits& limits) noexcept {
         const auto text = mk::PrepareText(source);
         Preparer preparer(text, result.report);
         const auto prepared = preparer.Run();
+        BoundInline(prepared);
         const std::uint64_t budget = std::min<std::uint64_t>(limits.maximumModelBytes, 256ull * 1024 * 1024);
         markup::MarkdownToHtmlOptions options;
         options.maximumSourceBytes = std::max<std::uint64_t>(prepared.size(), 1);

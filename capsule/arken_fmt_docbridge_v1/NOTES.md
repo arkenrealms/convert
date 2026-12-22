@@ -91,13 +91,15 @@ and limited to `http`, `https`, `mailto`. List items may deepen one level at a t
 | Intermediate HTML of a Markdown file | 256 MiB, or `maximumModelBytes` when lower | `model_limit` |
 | Open HTML elements / Markdown containers | 256 / 64 | `depth_limit` |
 | Markdown links and images | 100,000 | `link_limit` |
-| Comment scanning by the tree builder (see below) | an estimated 8 s of lookahead (fixed formula) | `work_limit` |
+| Comment, bracket and emphasis scanning by the shared parsers (see below) | an estimated 8 s of lookahead (fixed formula) | `work_limit` |
 | HTML output | `maximumOutputBytes` | `output_limit` |
 
 `html_tree.cpp` looks for `--!>` from every comment to the end of the source, which is quadratic
 for a file made of comments. This capsule may not change that file, so it computes the cost first
 and refuses with `work_limit`. The Markdown preparation has its own lookahead budget; when a
-hostile file uses it up, the remaining raw HTML stays literal text.
+hostile file uses it up, the remaining raw HTML stays literal text. The shared Markdown inline parser
+is quadratic in open image brackets times links, and in emphasis runs, of one paragraph; that cost is
+bounded by the same estimate and `work_limit` (about 180,000 emphasis runs in one paragraph).
 
 ## Qualification
 
@@ -132,7 +134,8 @@ dom-examples and learning-area, mozilla/readability saved pages, html5lib-tests.
 
 ## Known gaps
 
-1. Footnotes, definition lists and math in Markdown stay literal.
+1. Footnotes, definition lists and math in Markdown stay literal. Link definitions inside block quotes
+   stay literal as well, and their references remain text.
 2. Relative links become text; there is no base address option.
 3. Declared character sets other than UTF-8, UTF-16 and windows-1252 are rejected.
 4. Code blocks inside list items lose their preformatted style, and list start values are lost

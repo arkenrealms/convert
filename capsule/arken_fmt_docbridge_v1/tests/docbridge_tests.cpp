@@ -190,6 +190,12 @@ void MarkdownModels() {
     ReadsMarkdown("`[x]` [x](https://i.org) \\[x] [ [x] ](https://o.org)\n\n    [x][x]\n\n```\n[x]\n[x]: https://f.org\n```\n\n[x]: https://e.org\n",
         "P [x] {:x}(https://i.org) [x] [ {:x}(https://e.org) ]({:https://o.org}(https://o.org))\nC() [x][x]\nC() [x]\\n[x]: https://f.org");
     ReadsMarkdown("[^1] and [x]: not a definition\n\n[^1]: note\n", "P [^1] and [x]: not a definition\nP [^1]: note");
+    // A definition cannot interrupt a paragraph; after any other block it needs no blank line.
+    ReadsMarkdown("See\n[note]: important\n\nZ [note]\n", "P See [note]: important\nP Z [note]");
+    ReadsMarkdown("# T\n[a]: http://a\nT2\n--\n[b]: http://b\n***\n[c]: http://c\n\n[a] [b] [c]\n", "H1 T\nH2 T2\n--\nP {:a}(http://a) {:b}(http://b) {:c}(http://c)");
+    // A task box is not a reference, and an inner bracket does not end an outer image.
+    ReadsMarkdown("- [x] done\n- a [x]\n\n[x]: https://e.org\n", "U0 [x] done\nU0 a {:x}(https://e.org)");
+    ReadsMarkdown("![a [b [c](https://i.org) d] e][x]\n\n[x]: https://e.org\n", "P a [b c d] e");
     auto r = Markdown("x [a]\n\n[a]: https://a.org\n[b]: https://b.org\n");
     Check(r.report.linkDefinitions == 2 && r.report.linkDefinitionsUnused == 1 && r.report.links == 1, "definition counts");
     // Raw HTML.
@@ -349,6 +355,7 @@ void Hostile() {
         {false, Repeat("[", n)}, {false, Repeat("](", n / 2)}, {false, Repeat("[a](", n / 4)}, {false, Repeat("<a b=\"", n / 6)}, {false, Repeat("<!--", n / 4)}, {false, Repeat("<!--\n\n", n / 6)},
         {false, Repeat("<div>\n\n", n / 7)}, {false, Repeat("<script>\n\n", n / 10)}, {false, Repeat("<script>", n / 8)}, {false, Repeat("<style></x ", n / 11)}, {false, Repeat("[a]: ", n / 5)},
         {false, Repeat("[a]: <\n\n", n / 8)}, {false, Repeat("a\\", n / 2)}, {false, Repeat("- [a]\n", n / 6) + "\n[a]: https://e.org\n"}, {false, Repeat("www.", n / 4)}, {false, Repeat("https://", n / 8)},
+        {false, Repeat("![", n) + Repeat("[a](b)", n / 2)}, {false, Repeat("a**b*c_", n)}, // Refused: see NOTES.md.
     };
     std::size_t index = 0;
     for (const auto& [html, source] : sources) {
@@ -360,6 +367,16 @@ void Hostile() {
         Check(seconds < 120, "hostile source " + std::to_string(index) + " took too long");
         ++index;
     }
+    const auto code = [](bool html, const std::string& source) {
+        return bridge::ErrorCode((html ? bridge::ReadHtml(Bytes(source)) : bridge::ReadMarkdown(Bytes(source))).error);
+    };
+    Check(code(false, Repeat("![", 200'000) + Repeat("[a](b)", 90'000)) == "work_limit", "open image brackets are not bounded");
+    Check(code(false, Repeat("a**b*c_", 100'000)) == "work_limit", "emphasis lookback is not bounded");
+    Check(code(false, Repeat("snake_case_name ", 100'000)) == "none" && code(false, Repeat("![a](b) [c](d)\n\n", 20'000)) == "none", "ordinary text was refused");
+    // Columns that were once covered by a row span are not scanned again for every later row.
+    const auto start = std::chrono::steady_clock::now();
+    Check(code(true, "<table><tr>" + Repeat("<td colspan=1000 rowspan=2>x", 400) + Repeat("<tr><td>z", 90'000)) == "item_limit", "wide table was not refused");
+    Check(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < 30, "covered columns are scanned for every row");
 }
 const std::string richHtml = "<!DOCTYPE html><html><head><meta charset=utf-8><title>t</title></head><body><h1>H &amp; x</h1><p>a <b>b<i>c</b></i> <a href=\"https://e.org\">l</a><br>z"
     "<ul><li>1<ol start=3><li>2</ol>t<li><pre>p\n</pre></ul><table><caption>c</caption><tr><th rowspan=2>a<th colspan=3>b<tr><td>c</table>"
