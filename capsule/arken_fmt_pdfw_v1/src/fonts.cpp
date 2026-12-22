@@ -66,6 +66,23 @@ std::uint8_t WinAnsi(char32_t c) {
         if (upperControls[i] == c) return static_cast<std::uint8_t>(0x80 + i);
     return 0;
 }
+char32_t PlainLetter(char32_t c) {
+    if (c >= 0xFF01 && c <= 0xFF5E) return c - 0xFF01 + '!';
+    if (c >= 0x1D400 && c <= 0x1D6A3) {
+        const auto letter = (c - 0x1D400) % 52;
+        return letter < 26 ? 'A' + letter : 'a' + letter - 26;
+    }
+    if (c >= 0x1D6A8 && c <= 0x1D7CB) {
+        const auto letter = (c - 0x1D6A8) % 58;
+        constexpr char16_t variants[] = {0x2202, 0x03F5, 0x03D1, 0x03F0, 0x03D5, 0x03F1, 0x03D6};
+        if (letter == 17) return 0x03F4;
+        if (letter < 25) return 0x0391 + letter;
+        if (letter == 25) return 0x2207;
+        return letter < 51 ? 0x03B1 + letter - 26 : variants[letter - 51];
+    }
+    if (c >= 0x1D7CE && c <= 0x1D7FF) return '0' + (c - 0x1D7CE) % 10;
+    return c;
+}
 
 Face::Face(std::span<const unsigned char> data) : data_(data) {
     head_ = table("head");
@@ -239,7 +256,8 @@ Embedded::Embedded(std::string_view name, std::span<const unsigned char> data, b
 }
 Embedded::Code Embedded::code(char32_t c) {
     if (const auto it = cids_.find(c); it != cids_.end()) return {it->second, entries_[it->second - 1u].width};
-    const auto glyph = face_.glyph(c);
+    auto glyph = face_.glyph(c);
+    if (!glyph) glyph = face_.glyph(PlainLetter(c));
     if (!glyph && entries_.size() >= 50'000) {
         // Far more distinct missing characters than any script: let the rest share one code.
         if (!shared_) {

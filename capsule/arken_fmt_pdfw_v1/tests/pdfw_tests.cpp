@@ -265,6 +265,15 @@ void Documents() {
     Check(s.links == 2 && s.linksDropped == 3 && Pdf(counted.bytes).count("/Subtype /Link") == 2, "unsafe links were not dropped");
     Check(String(counted.bytes).find("javascript") == std::string::npos, "script link leaked");
 
+    // Ligatures become letters; styled mathematical and full-width letters keep their text but
+    // are drawn as plain ones.
+    Document styled;
+    styled.blocks.push_back(Make(BlockKind::paragraph, "classi\xEF\xAC\x81" "ed o\xEF\xAC\x83" "ce \xF0\x9D\x91\x96 \xF0\x9D\x9B\xBC \xF0\x9D\x9F\x8F \xEF\xBC\xA1"));
+    const auto plain = pdfw::WriteDocument(styled);
+    Check(bool(plain) && plain.statistics.ligaturesExpanded == 2 && plain.statistics.lettersSubstituted == 4 && plain.statistics.missingGlyphs == 0,
+        "styled letters are miscounted");
+    Check(Pdf(plain.bytes).pages().find("(classified office ) Tj") != std::string::npos, "ligatures were not expanded");
+
     // An empty document is one blank page.
     const auto blank = pdfw::WriteDocument({});
     Check(bool(blank) && blank.statistics.pages == 1 && Pdf(blank.bytes).count("/Type /Page ") == 1, "empty document failed");
