@@ -1,4 +1,5 @@
 #include "arken_fmt_pnm_v1/pnm.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -175,7 +176,7 @@ private:
         ++at_;
         const char* begin = text.data();
         if (text.starts_with('+') && !text.starts_with("+-")) ++begin;
-        const auto parsed = std::from_chars(begin, text.data() + text.size(), h.scale);
+        const auto parsed = arken::number_text::FromChars(begin, text.data() + text.size(), h.scale);
         if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size() || !std::isfinite(h.scale) || h.scale == 0)
             return Error::invalid_scale;
         if (const auto e = CheckExtent(h, limits_); e != Error::none) return e;

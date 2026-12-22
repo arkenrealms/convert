@@ -1,4 +1,5 @@
 #include "arken_fmt_pnm_v1/pnm.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 
@@ -35,7 +36,7 @@ registry::Decoded Read(Format format, registry::Bytes source, const registry::Op
     report = {{"netpbm_variant", details.magic}, {"width", std::to_string(decoded.image.width)}, {"height", std::to_string(decoded.image.height)}};
     if (format == Format::pfm) {
         char text[32];
-        const auto end = std::to_chars(text, text + sizeof text, details.scale, std::chars_format::general, 9).ptr;
+        const auto end = arken::number_text::ToChars(text, text + sizeof text, details.scale, std::chars_format::general, 9).ptr;
         report.push_back({"pfm_scale", std::string(text, end)});
         if (details.scale != 1 && details.scale != -1) report.push_back({"pfm_scale_not_applied", "true"});
         report.push_back({"transfer", transferName});
