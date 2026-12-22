@@ -10,7 +10,9 @@
 #include <string>
 
 // No arguments: every check. --corpus OUT FILE...: decodes real documents with the built-in
-// readers, writes OUT/<n>.rtf and OUT/<n>.txt and checks that the RTF reads back equal.
+// readers, writes OUT/<n>.rtf and checks that the RTF reads back equal.
+// OUT/<n>.md and .txt hold what an external reader should recover (.md with list numbers, .txt the bare text).
+// --markdown FILE.docx...: writes FILE.docx.md, to compare what LibreOffice made of <n>.rtf.
 // --demo OUT.rtf: the document used for the external readers.
 namespace {
 namespace doc = arken::document::v1;
@@ -79,7 +81,7 @@ std::vector<doc::Run> Normal(const std::vector<doc::Run>& runs, bool plain = fal
     return out;
 }
 // Lists read back as bullets, quotes and code as paragraphs; rules and blank blocks are layout.
-doc::Document Expected(const doc::Document& model) {
+doc::Document Expected(const doc::Document& model, bool numbered = false) {
     doc::Document out;
     for (const auto& block : model.blocks) {
         if (block.kind == Kind::thematic_break) continue;
@@ -106,7 +108,7 @@ doc::Document Expected(const doc::Document& model) {
         next.runs = Normal(source, block.kind == Kind::code_block);
         if (!Visible(next.runs)) continue;
         if (block.kind == Kind::heading) { next.kind = Kind::heading; next.level = static_cast<std::uint8_t>(std::clamp<int>(block.level, 1, 6)); }
-        if (block.kind == Kind::list_item) { next.kind = Kind::list_item; next.level = std::min<std::uint8_t>(block.level, 8); }
+        if (block.kind == Kind::list_item) { next.kind = Kind::list_item; next.level = std::min<std::uint8_t>(block.level, 8); next.ordered = numbered && block.ordered; }
         out.blocks.push_back(std::move(next));
     }
     return out;
@@ -507,7 +509,14 @@ int Corpus(int argc, char** argv) {
             const auto written = RoundTrip(model, path);
             const auto name = out + "/" + std::to_string(i);
             Save(name + ".rtf", Text(written.bytes));
-            Save(name + ".txt", doc::SerializeText(Expected(model)).text);
+            auto shown = Expected(model, true);
+            Save(name + ".md", doc::SerializeMarkdown(shown).text);
+            for (auto& block : shown.blocks) {
+                if (block.kind == Kind::list_item) block.kind = Kind::paragraph;
+                for (auto& run : block.runs) run.link.clear();
+                for (auto& row : block.rows) for (auto& cell : row) for (auto& run : cell) run.link.clear();
+            }
+            Save(name + ".txt", doc::SerializeText(shown).text);
             ++totals[extension + " equal"];
             totals["links"] += static_cast<unsigned>(written.report.links);
             totals["links dropped"] += static_cast<unsigned>(written.report.linksDropped);
@@ -529,6 +538,13 @@ int main(int argc, char** argv) {
     const std::string mode = argc > 1 ? argv[1] : "";
     if (mode == "--version") { std::printf("%s\n", std::string(rtfw::revision).c_str()); return 0; }
     if (mode == "--corpus" && argc > 3) return Corpus(argc, argv);
+    if (mode == "--markdown") {
+        for (int i = 2; i < argc; ++i) {
+            const auto read = doc::ExtractDocx(Load(argv[i]));
+            Save(argv[i] + std::string(".md"), read ? doc::SerializeMarkdown(read.document).text : std::string(doc::ErrorCode(read.error)));
+        }
+        return 0;
+    }
     if (mode == "--demo" && argc == 3) { Save(argv[2], Text(rtfw::Encode(Demo()).bytes)); return 0; }
     try {
         Exact();
