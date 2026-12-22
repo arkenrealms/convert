@@ -17,7 +17,7 @@ DecodeError CompactTiffJpegTables(std::span<const std::byte> tables,std::vector<
 // JPEG interchange stream of exactly width x height with `components` source
 // components (1 gray, 3 YCbCr/RGB) into tightly packed 8-bit samples. With three
 // components, `rgb` states whether the stream must be RGB-coded (Photometric 2)
-// rather than YCbCr-coded (Photometric 6).
+// rather than YCbCr-coded (Photometric 6). A stream without EOI is truncated.
 DecodeError DecodeTiffJpeg(std::span<const std::byte> jpeg,std::uint32_t width,std::uint32_t height,
     unsigned components,bool rgb,std::vector<std::uint8_t>& samples);
 // CCITT Modified Huffman (2), Group 3 (3) and Group 4 (4) in MSB-first bit order
