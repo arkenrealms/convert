@@ -1,6 +1,7 @@
 #include "arken_fmt_stats_v1/stats.hpp"
 #include "../src/dates.hpp"
 #include "../src/samples.hpp"
+#include <bit>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -145,6 +146,39 @@ void OptionsApply() {
     Fails(stats::Decode(Format::sav, Sample("sav", "uncompressed").bytes, options), Error::invalid_options, "sav dataset");
     Fails(stats::Decode(Format::xpt, Sample("xpt", "version-5").bytes, options), Error::dataset_not_found, "missing dataset");
 }
+// A little-endian Stata format 105 file with one double variable "x".
+File Stata105(const std::vector<double>& values) {
+    std::string raw("\x69\x02\x01\x00\x01\x00", 6);
+    raw += static_cast<char>(values.size());
+    raw.append(3 + 32 + 18, '\0'); // count, dataset label, time stamp
+    raw += 'd';
+    for (const auto& [text, width] : {std::pair{"x", 9}, {"", 4}, {"%9.0g", 12}, {"", 9}, {"", 32}, {"", 3}}) { // names, sort, formats, label names, labels, end of notes
+        std::string field(text);
+        field.resize(static_cast<std::size_t>(width));
+        raw += field;
+    }
+    File file(raw.size() + 8 * values.size());
+    Put(file, 0, raw);
+    for (std::size_t i = 0; i < values.size(); ++i) PutLe(file, raw.size() + 8 * i, std::bit_cast<std::uint64_t>(values[i]), 8);
+    return file;
+}
+void Numbers() {
+    // Plain digits in the everyday range; 2^333 is the missing double up to format 105.
+    const auto result = stats::Decode(Format::dta, Stata105({100000, -2000000, 0.0001, 1e15, 0x1p333, 1e-5, 123456.5}));
+    Check(bool(result), "format 105: " + std::string(stats::ErrorCode(result.error)));
+    std::string seen;
+    for (const auto& row : result.table.rows) seen += row[0].value + ";";
+    Check(seen == "x;100000;-2000000;0.0001;1e+15;;1e-05;123456.5;", "format 105 numbers: " + seen);
+    Check(result.table.rows[5][0].kind == CellKind::empty && result.report.systemMissing == 1, "format 105 missing double");
+    // A code of -0 carries the label of 0. The file ends with three rows of id, sex and day.
+    auto file = Sample("sav", "uncompressed").bytes;
+    PutLe(file, Find(file, "\x04male") - 8, 0, 8);
+    PutLe(file, file.size() - 64, 0x8000000000000000ull, 8);
+    stats::Options options;
+    options.valueLabels = true;
+    const auto labelled = stats::Decode(Format::sav, file, options);
+    Check(bool(labelled) && labelled.table.rows[1][1].value == "male" && labelled.table.rows[1][1].formatted == "-0", "label of -0");
+}
 void Transport() {
     // Two members: the second is the first again with another first value.
     const auto one = Sample("xpt", "version-5").bytes;
@@ -173,6 +207,20 @@ void Transport() {
     auto cut = one;
     cut.resize(Find(cut, "Jos\xc3\xa9") + 2);
     Fails(stats::Decode(Format::xpt, cut), Error::truncated, "xpt cut inside a row");
+    // The format is made of 80-byte records: another length is a cut, wherever it falls.
+    for (std::size_t less = 1; less < 80; ++less) {
+        cut = one;
+        cut.resize(one.size() - less);
+        Fails(stats::Decode(Format::xpt, cut), Error::truncated, "xpt cut inside a record");
+    }
+    // Blanks: padding is not counted as rows, nor are rows that version 8 counts.
+    auto padded = one;
+    padded.resize(padded.size() + 160, std::byte{' '});
+    Check(stats::Decode(Format::xpt, one).report.blankTailRows == 0, "padding is no row");
+    Check(stats::Decode(Format::xpt, padded).report.blankTailRows > 0, "blank rows at the end are reported");
+    padded = Sample("xpt", "version-8").bytes;
+    padded.resize(padded.size() + 160, std::byte{' '});
+    Check(stats::Decode(Format::xpt, padded).report.blankTailRows == 0, "version 8 states its rows");
     File cport(200, std::byte{' '});
     Put(cport, 0, "**COMPRESSED** **COMPRESSED**");
     Fails(stats::Decode(Format::xpt, cport), Error::unsupported_variant, "cport");
@@ -318,6 +366,16 @@ void Truncation() {
             const auto a = Dump(result.table), b = Dump(full.table);
             if (a != b && !(sample.format == "xpt" && b.starts_with(a)))
                 throw std::runtime_error(sample.format + "/" + sample.name + ": a cut at " + std::to_string(cut) + " was accepted");
+        }
+        if (sample.format == "sas7bdat") {
+            // One more, empty page: the header counts it, so a cut inside it is still a cut.
+            auto file = sample.bytes;
+            const std::size_t page = 4096;
+            file.resize(file.size() + page);
+            PutLe(file, 204, (file.size() - 8192) / page, 4); // after an 8,192-byte header
+            Check(bool(stats::Decode(format, file)), sample.name + ": an empty last page");
+            file.resize(file.size() - 1);
+            Fails(stats::Decode(format, file), Error::truncated, sample.name + ": cut in an empty last page");
         }
         Check(accepted == 0 || sample.format == "por" || sample.format == "xpt" || sample.name == "compressed-labels" || sample.name == "format-113",
               sample.format + "/" + sample.name + ": " + std::to_string(accepted) + " cuts accepted");
@@ -470,7 +528,7 @@ int main(int argc, char** argv) {
             Mutations(files.empty() ? detail::Samples() : files, static_cast<unsigned>(std::atoi(argv[2])));
             return 0;
         }
-        SamplesDecode(); OptionsApply(); Transport(); Dates(); Rejections(); LimitsHold(); Truncation(); Mutations(detail::Samples(), 4000); Registry();
+        SamplesDecode(); OptionsApply(); Numbers(); Transport(); Dates(); Rejections(); LimitsHold(); Truncation(); Mutations(detail::Samples(), 4000); Registry();
         Oracle(argv[0]);
     } catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("Statistical format checks passed: %lu\n", checks);

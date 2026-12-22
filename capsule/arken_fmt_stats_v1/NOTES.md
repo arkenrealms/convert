@@ -16,7 +16,8 @@ Media types of `por` and `xpt` are not registered anywhere; they follow the patt
 ## Mapping
 
 - `rows[0]` is the header: variable names, or labels with `header=label` (the name where there is no label).
-- Numbers: the shortest text that reads back as the same binary64 value. Stata `float` is widened
+- Numbers: the shortest text that reads back as the same binary64 value, in plain digits from 0.0001 up to 1e15
+  (`100000`, not `1e+05`) and in scientific notation outside. Stata `float` is widened
   exactly first (1.1 stored as float is `1.100000023841858`).
 - Strings: UTF-8, converted by the C library's `iconv` from the declared encoding. Trailing blanks are padding in SPSS and
   SAS and are removed; Stata's are kept. An empty string is an empty cell.
@@ -27,6 +28,7 @@ Media types of `por` and `xpt` are not registered anywhere; they follow the patt
 - Left as numbers and counted (`dates_left_numeric`): years outside 1-9999, durations that are negative or 24 hours and
   longer, and Stata business calendars (`%tb`), which need a calendar file. SPSS WKDAY/MONTH and Stata `%ty` hold plain numbers.
 - Missing: system-missing and tagged missing values (`.a`-`.z`, SAS `.A`-`.Z`, `._`) are blank and counted.
+  So is 2^333, the missing double of Stata formats 104 and 105.
   SPSS user-missing values are real data: kept and counted (`user_missing_values_kept`).
 - Value labels: applied with `value_labels=true` (the code stays in `formatted`), always counted. SAS keeps
   labels in a separate catalog, so `sas7bdat` and `xpt` do not declare the option.
@@ -49,7 +51,8 @@ measurement level, alignment, column width, creation time, Stata characteristics
 `no_variables`; `dataset_not_found`; the limits below. Encrypted SAS files are not recognised as such and fail as `malformed`.
 
 xpt states no row count (version 8 may) and old Stata files no end of their label section: a cut exactly between two
-rows, or before the labels, cannot be detected. Every other cut of the samples is rejected.
+rows, or before the labels, cannot be detected. An xpt file whose length is not a multiple of 80 bytes, and a sas7bdat file
+with fewer pages than its header states, are `truncated` even when every row is there. Every other cut of the samples is rejected.
 
 ## Limits
 
@@ -83,6 +86,10 @@ minimal system without the gconv modules reads only UTF-8, ASCII and Latin-1 sou
 - Every prefix of the nine samples; 36,000 seeded mutations per run; `--mutations COUNT FILE...` repeats the sweep on any files.
 - AddressSanitizer and UndefinedBehaviorSanitizer (all of the above, the corpus, and mutations of corpus files): clean; 31,950 mutations of 213 corpus files
   gave 11,504 typed failures and 20,446 tables.
+
+- Independent review: files written by GNU PSPP (sav, por, long strings, labels, 3,000 rows against PSPP's own CSV) and the
+  haven, pyreadstat and pandas test files against pandas' own Stata, SAS and transport readers (558,724 cells). The differences
+  left are pandas': xpt zero read as 5.4e-79, deleted SAS rows returned, Stata 102 and 103 read.
 
 ## Known gaps
 
