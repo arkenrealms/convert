@@ -187,6 +187,15 @@ void DitherStatistics() {
     for (const auto v : head) text += std::to_string(v) + ",";
     Check(text == "1,1,0,0,-1,1,1,0,1,0,0,0,0,0,1,0,", "dither sequence changed: " + text);
     Check(!Run(Noise(8000, 1, 16, 10), Bits(24, fx::Dither::tpdf)).outcome.dithered, "exact widening dithered");
+    // Averaging two channels into a wider depth needs no rounding, hence no dither.
+    const auto stereo = Noise(8000, 2, 16, 100);
+    auto average = Bits(24, fx::Dither::tpdf);
+    average.channels = 1;
+    const auto averaged = Run(stereo, average);
+    Check(!averaged.outcome.dithered && !averaged.outcome.exact, "exact average dithered");
+    for (std::size_t f = 0; f < 100; ++f) Check(averaged.audio.samples[f] == (stereo.samples[2 * f] + stereo.samples[2 * f + 1]) * 128, "average value");
+    average.bitDepth = 16;
+    Check(Run(stereo, average).outcome.dithered, "rounded average not dithered");
 }
 
 // Response of an impulse resampled upwards: the output samples the continuous kernel.
@@ -363,6 +372,12 @@ void Rejections() {
     fails(audio, Rate(88200), fx::Error::sample_limit, limits);
     // A one-hertz source would expand 384000 times: refused by the limit before allocation.
     fails(Make(1, 1, 8, std::vector<std::int32_t>(1000, 1)), Rate(384000), fx::Error::sample_limit);
+    // Large results are also bounded relative to the source, whatever the sample limit admits.
+    fails(Make(1, 1, 16, std::vector<std::int32_t>(130, 77)), Rate(384000), fx::Error::sample_limit);
+    limits.maximumTotalSamples = 1ull << 40;
+    fails(Make(3999, 1, 8, std::vector<std::int32_t>(44000, 1)), Rate(384000), fx::Error::sample_limit, limits);
+    Check(Run(Make(4000, 1, 8, std::vector<std::int32_t>(44000, 1)), Rate(384000), limits).audio.frames == 44000 * 96, "documented expansion refused");
+    Check(Run(Make(1, 1, 16, std::vector<std::int32_t>(10, 77)), Rate(384000)).audio.frames == 3840000, "small expansion refused");
     for (std::uint32_t e = 0; e <= static_cast<std::uint32_t>(fx::Error::allocation_failed); ++e)
         Check(fx::ErrorCode(static_cast<fx::Error>(e)) != "unknown" && !fx::ErrorMessage(static_cast<fx::Error>(e)).empty(), "error text");
     // Many-channel sources keep their channels through rate and depth changes.
