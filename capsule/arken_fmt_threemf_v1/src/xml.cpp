@@ -318,6 +318,7 @@ bool ValidUtf8(std::string_view text) noexcept {
         if (length > 2) {
             const auto second = static_cast<unsigned char>(text[i + 1]);
             if ((lead == 0xe0 && second < 0xa0) || (lead == 0xed && second > 0x9f) || (lead == 0xf0 && second < 0x90) || (lead == 0xf4 && second > 0x8f)) return false;
+            if (lead == 0xef && second == 0xbf && static_cast<unsigned char>(text[i + 2]) >= 0xbe) return false;
         }
         i += length;
     }

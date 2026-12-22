@@ -15,7 +15,7 @@ computed in double precision and rounded to `float` once, at the end. No decoder
   The model is the part that `_rels/.rels` names, or `3D/3dmodel.model` when there is no `.rels`.
 - **Core**: `object` with `mesh` or `components`, `build` items, transforms on both, all six units. Objects that
   the build does not reach are left out and counted (`objects_not_built`), as the specification says; a package
-  without build items is a library, and every object is placed as stored (`empty_build`). Support objects are
+  without build items is a library, and every object is placed as stored (`empty_build`); a cycle is rejected. Support objects are
   included and counted. The mesh name is that of the only build item's object, otherwise the `Title` metadata.
 - **Production extension**: `p:path` on components and items, for parts in the same package, at any depth. The
   root part's unit governs; a part that states another one is counted (`part_unit_conflicts`).
@@ -35,7 +35,8 @@ computed in double precision and rounded to `float` once, at the end. No decoder
 - `constellation` and `instance`, nested in any order: rotation about x, then y, then z, then displacement; also
   the `scale*` and `mirror*` fields that Slic3r and PrusaSlicer add. An object outside every constellation is
   kept where it is stored and counted.
-- Ignored and counted: curvature (`normal`, `edge`), materials, colours, textures, texture maps, metadata.
+- Ignored and counted: curvature (`normal`, `edge`), materials, volumes that name a material (`volumes_with_material`),
+  colours, textures, texture maps, metadata. `lossy_output` is set for all but metadata and unused materials and textures.
 
 ## XML
 
@@ -52,7 +53,7 @@ prefix counts as an unknown extension, because two sample files of the 3MF Conso
 - Numbers are the shortest that read back as the same `float`. Normals, texture coordinates and colours are
   dropped and reported with `lossy_output`. Triangles that use a vertex twice are invalid in 3MF and dropped and
   counted in both formats. A mesh without a usable triangle is rejected (`no_triangles`). Source meshes from formats without a unit
-  are taken as millimetres.
+  are taken as millimetres. A name that XML cannot hold (not UTF-8, or with U+FFFE or U+FFFF) is dropped and reported.
 
 ## Limits
 

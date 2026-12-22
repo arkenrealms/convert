@@ -91,13 +91,14 @@ public:
         AddCount(report, "non_part_volumes_included", modifiers_);
         AddCount(report, "metadata_ignored", metadata_);
         AddCount(report, "materials_ignored", materials_);
+        AddCount(report, "volumes_with_material", assigned_);
         AddCount(report, "colors_ignored", colors_);
         AddCount(report, "textures_ignored", textures_);
         AddCount(report, "texture_mapped_triangles", mapped_);
         AddCount(report, "curved_vertex_normals_ignored", normals_);
         AddCount(report, "curved_edges_ignored", edges_);
         AddCount(report, "extension_elements_ignored", other_);
-        if (colors_ || mapped_ || normals_ || edges_) report.emplace_back("lossy_output", "true");
+        if (assigned_ || colors_ || mapped_ || normals_ || edges_) report.emplace_back("lossy_output", "true");
         return result;
     }
 
@@ -182,6 +183,8 @@ private:
     }
     void volume(Xml& xml, Object& object) {
         bool modifier = xml.attribute("type") == "support";
+        std::string_view material;
+        assigned_ += xml.raw("materialid", material);
         while (xml.child()) {
             if (xml.name() == "triangle") {
                 budget_.triangle();
@@ -261,7 +264,7 @@ private:
     Scene scene_;
     std::map<std::uint32_t, std::size_t> ids_;
     std::vector<Pending> pending_;
-    std::uint64_t constellations_ = 0, volumes_ = 0, modifiers_ = 0, metadata_ = 0, materials_ = 0, colors_ = 0, textures_ = 0, mapped_ = 0, normals_ = 0, edges_ = 0, other_ = 0;
+    std::uint64_t constellations_ = 0, volumes_ = 0, modifiers_ = 0, metadata_ = 0, materials_ = 0, assigned_ = 0, colors_ = 0, textures_ = 0, mapped_ = 0, normals_ = 0, edges_ = 0, other_ = 0;
 };
 } // namespace
 } // namespace detail
