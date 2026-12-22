@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -284,6 +285,61 @@ void Bounds() {
     limits.maximumCodecMemoryBytes = 8u << 20;
     Reject(Container::xz, preset6, Error::memory_limit, "8 MiB dictionary within 8 MiB", limits);
 }
+// Empty 16-byte blocks that alternate between a 512 MiB and a 384 MiB dictionary: each change of
+// size used to map and unmap a dictionary (a minute for the 64 MiB source limit).
+void DictionaryChanges() {
+    const auto put = [](Buffer& out, std::initializer_list<unsigned> values) { for (const auto value : values) out.push_back(static_cast<std::byte>(value)); };
+    const auto number = [&](Buffer& out, std::size_t value) {
+        for (; value >= 128; value >>= 7) put(out, {static_cast<unsigned>(value & 127) | 128});
+        put(out, {static_cast<unsigned>(value)});
+    };
+    const auto seal = [](Buffer& out, std::size_t from) {
+        const auto crc = Crc32(std::span(out).subspan(from));
+        out.resize(out.size() + 4);
+        Put32(out, out.size() - 4, crc);
+    };
+    const auto block = [&](unsigned dictionary) {
+        Buffer out;
+        put(out, {2, 0, 0x21, 1, dictionary, 0, 0, 0});
+        seal(out, 0);
+        put(out, {0, 0, 0, 0}); // LZMA2 end marker and block padding, no check
+        return out;
+    };
+    constexpr std::size_t blocks = 800'000;
+    const auto seconds = [&](const Buffer& large, const Buffer& smaller) {
+        Buffer file;
+        put(file, {0xfd, '7', 'z', 'X', 'Z', 0, 0, 0});
+        file.resize(12);
+        SealStreamHeader(file);
+        for (std::size_t i = 0; i < blocks; ++i) file.insert(file.end(), (i % 2 ? smaller : large).begin(), (i % 2 ? smaller : large).end());
+        const auto index = file.size();
+        put(file, {0});
+        number(file, blocks);
+        for (std::size_t i = 0; i < blocks; ++i) put(file, {13, 0}); // block size without padding, content size
+        while ((file.size() - index) % 4) put(file, {0});
+        seal(file, index);
+        Buffer footer(4);
+        Put32(footer, 0, static_cast<std::uint32_t>((file.size() - index) / 4 - 1));
+        put(footer, {0, 0});
+        const auto crc = Crc32(footer);
+        file.resize(file.size() + 4);
+        Put32(file, file.size() - 4, crc);
+        file.insert(file.end(), footer.begin(), footer.end());
+        put(file, {'Y', 'Z'});
+        const auto start = std::clock();
+        const auto read = xz::Decompress(Container::xz, file);
+        const auto used = static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC;
+        Check(bool(read) && read.bytes.empty() && read.streams == 1, "alternating dictionaries: " + std::string(xz::ErrorCode(read.error)));
+        return used;
+    };
+    const auto constant = seconds(block(34), block(34)), alternating = seconds(block(34), block(33));
+    Check(alternating < 4 * constant + 0.5, "alternating dictionaries took " + std::to_string(alternating) + " CPU seconds, constant ones " + std::to_string(constant));
+    // A kept dictionary is reused for real content of streams with larger and smaller ones.
+    const auto data = Noise(150000, 5), tiny = Noise(3000, 5);
+    const auto a = xz::Compress(Container::xz, data).bytes, b = xz::Compress(Container::xz, tiny).bytes, c = Fixture("arm.xz");
+    const auto mixed = xz::Decompress(Container::xz, Join({a, c, b, a, c}));
+    Check(bool(mixed) && mixed.bytes == Join({data, Plain(), tiny, data, Plain()}), "streams with changing dictionaries");
+}
 void Sweeps() {
     const auto first = xz::Compress(Container::xz, Noise(1500, 9)).bytes;
     const auto chain = Fixture("chain.xz");
@@ -443,7 +499,7 @@ int main(int argc, char** argv) {
         if (argc == 5 && mode == "--unpack") return Unpack(argv[2], argv[3], argv[4]);
         if (argc == 6 && mode == "--pack") return Pack(argv[2], argv[3], argv[4], argv[5]);
         if (argc == 4 && mode == "--list") return List(argv[2], argv[3]);
-        RoundTrips(); Variants(); Rejections(); Bounds(); Sweeps(); Registry();
+        RoundTrips(); Variants(); Rejections(); Bounds(); DictionaryChanges(); Sweeps(); Registry();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "FAILED: %s\n", error.what());
         return 1;

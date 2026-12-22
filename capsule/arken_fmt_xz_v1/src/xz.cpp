@@ -1,6 +1,7 @@
 #include "arken_fmt_xz_v1/xz.hpp"
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <lzma.h>
 #include <memory>
 
@@ -26,6 +27,43 @@ struct Coder {
     Coder(const Coder&) = delete;
     Coder& operator=(const Coder&) = delete;
     ~Coder() { lzma_end(&stream); }
+};
+
+// Decoder memory that keeps the largest dictionary for the next block. liblzma allocates a new one
+// whenever the declared size changes, so a file of millions of empty 16-byte blocks that alternate
+// between two huge sizes would otherwise spend a minute mapping and unmapping memory.
+class DictionaryCache {
+public:
+    DictionaryCache() = default;
+    DictionaryCache(const DictionaryCache&) = delete;
+    DictionaryCache& operator=(const DictionaryCache&) = delete;
+    ~DictionaryCache() { std::free(kept_); }
+    const lzma_allocator* allocator() const noexcept { return &allocator_; }
+
+private:
+    static constexpr std::size_t smallest = 1u << 16;
+    static void* Allocate(void* self, std::size_t count, std::size_t size) noexcept {
+        auto& cache = *static_cast<DictionaryCache*>(self);
+        if (size != 0 && count > ~std::size_t{0} / size) return nullptr;
+        const auto bytes = count * size;
+        if (bytes < smallest || cache.used_) return std::malloc(bytes);
+        if (cache.size_ < bytes) {
+            std::free(cache.kept_); // first: never both within one memory budget
+            cache.kept_ = std::malloc(bytes);
+            cache.size_ = cache.kept_ ? bytes : 0;
+        }
+        cache.used_ = cache.kept_ != nullptr;
+        return cache.kept_;
+    }
+    static void Release(void* self, void* block) noexcept {
+        auto& cache = *static_cast<DictionaryCache*>(self);
+        if (block && block == cache.kept_) cache.used_ = false;
+        else std::free(block);
+    }
+    void* kept_ = nullptr;
+    std::size_t size_ = 0;
+    bool used_ = false;
+    lzma_allocator allocator_{Allocate, Release, this};
 };
 
 // Magic bytes matched at the start of `rest`; a short match at the end of the file is a truncation.
@@ -76,7 +114,9 @@ Error Expand(Coder& coder, Bytes source, std::uint64_t budget, std::byte* buffer
     }
 }
 Error RunXz(Bytes source, const Limits& limits, std::byte* buffer, DecompressResult& result) {
+    DictionaryCache dictionaries; // outlives the coder
     Coder coder;
+    coder.stream.allocator = dictionaries.allocator();
     std::size_t at = 0;
     while (at < source.size()) {
         if (result.streams) {
