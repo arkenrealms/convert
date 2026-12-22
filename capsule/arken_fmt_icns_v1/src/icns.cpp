@@ -233,6 +233,53 @@ std::size_t PngExtent(Bytes payload) {
     }
     return payload.size();
 }
+std::uint32_t Crc32(Bytes bytes) {
+    std::uint32_t crc = 0xffffffffu;
+    for (const auto b : bytes) {
+        crc ^= std::to_integer<std::uint8_t>(b);
+        for (int bit = 0; bit < 8; ++bit) crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1u)));
+    }
+    return ~crc;
+}
+// Current Apple tools label PNG elements with a cICP chunk (usually Display P3) next to an
+// equivalent iCCP profile; the PNG decoder does not read cICP. cICP takes precedence over
+// every other colour chunk, so for the two combinations icons use, sRGB (1/13/0, full range)
+// and Display P3 (12/13/0, full range), the PNG is rewritten with the same meaning in terms
+// the decoder knows: no colour chunk, or the P3 chromaticities with the sRGB curve.
+// nullopt leaves the PNG as it is: no cICP, or one that the decoder then rejects.
+std::optional<std::vector<std::byte>> ReplaceCicp(Bytes png) {
+    unsigned primaries = 0, found = 0;
+    const auto next = [&](std::size_t at) { return at + 12 + Be32(png, at); };
+    const auto whole = [&](std::size_t at) { return at < png.size() && png.size() - at >= 12 && Be32(png, at) <= png.size() - at - 12; };
+    for (std::size_t at = 8; whole(at) && Be32(png, at + 4) != Tag("IDAT"); at = next(at)) {
+        if (Be32(png, at + 4) != Tag("cICP")) continue;
+        if (++found > 1 || Be32(png, at) != 4) return std::nullopt;
+        primaries = U8(png, at + 8);
+        if ((primaries != 1 && primaries != 12) || U8(png, at + 9) != 13 || U8(png, at + 10) != 0 || U8(png, at + 11) != 1) return std::nullopt;
+    }
+    if (!found) return std::nullopt;
+    std::vector<std::byte> out(png.begin(), png.begin() + 8);
+    out.reserve(png.size() + 44);
+    std::size_t at = 8;
+    for (bool data = false; whole(at); at = next(at)) {
+        const auto kind = Be32(png, at + 4);
+        const auto chunk = png.subspan(at, next(at) - at);
+        data = data || kind == Tag("IDAT");
+        if (!data && (kind == Tag("cICP") || kind == Tag("iCCP") || kind == Tag("sRGB") || kind == Tag("gAMA") || kind == Tag("cHRM"))) {
+            if (Crc32(chunk.subspan(4, chunk.size() - 8)) != Be32(chunk, chunk.size() - 4)) return std::nullopt;
+            continue;
+        }
+        out.insert(out.end(), chunk.begin(), chunk.end());
+        if (kind != Tag("IHDR") || primaries != 12) continue;
+        PutBe32(out, 32);
+        const auto start = out.size();
+        PutBe32(out, Tag("cHRM"));
+        for (const auto value : {31270u, 32900u, 68000u, 32000u, 26500u, 69000u, 15000u, 6000u}) PutBe32(out, value);
+        PutBe32(out, Crc32(Bytes(out).subspan(start)));
+    }
+    out.insert(out.end(), png.begin() + static_cast<std::ptrdiff_t>(at), png.end()); // a damaged tail stays damaged
+    return out;
+}
 struct SizeRow { std::uint32_t side, type; };
 // The types Apple's own tools and Pillow use for a lone PNG of that many pixels.
 constexpr SizeRow outputTypes[] = {{16, Tag("icp4")}, {32, Tag("ic11")}, {64, Tag("ic12")}, {128, Tag("ic07")},
@@ -281,14 +328,17 @@ Error DecodeElement(Bytes source, const Element& element, const Limits& limits, 
         if (pixels > limits.maximumModelBytes / 4) return Error::model_limit;
         const auto extent = PngExtent(payload);
         image::DecodeOptions options;
-        options.maximumSourceBytes = extent;
         options.maximumPixels = limits.maximumPixels;
         options.maximumDimension = limits.maximumDimension;
         options.allowPng16BitRenderingDerivative = true;
-        auto decoded = image::DecodeRasterImage(image::Format::png, payload.first(extent), options);
+        const auto rewritten = ReplaceCicp(payload.first(extent));
+        const Bytes png = rewritten ? Bytes(*rewritten) : payload.first(extent);
+        options.maximumSourceBytes = png.size();
+        auto decoded = image::DecodeRasterImage(image::Format::png, png, options);
         if (!decoded) { result.detail = image::ErrorMessage(decoded.issue.code); return PngError(decoded.issue.code); }
         out = std::move(decoded.image);
         result.ignoredPayloadBytes = payload.size() - extent;
+        result.cicpApplied = rewritten.has_value();
         return Error::none;
     }
     // Everything below has the small fixed size of its type (at most 128 x 128).
