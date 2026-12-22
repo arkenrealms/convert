@@ -118,7 +118,7 @@ void arken_fmt_xml_register(registry::Registry& target) {
     AddLayoutOptions(encoder.options);
     encoder.notes = "UTF-8, deterministic, the inverse of the reader's mapping. Numbers, booleans, null, timestamps, base64 of binary "
         "values, empty arrays and empty objects have no XML type: they are written as text or nothing, counted, and reported as "
-        "lossy_output=true. Characters XML 1.0 forbids are rejected.";
+        "lossy_output=true, as are arrays with a single item, which look like a plain element. Characters XML 1.0 forbids are rejected.";
     encoder.run = [](const registry::Model& model, const registry::Options& options, const registry::Limits& limits) {
         xml::WriteOptions write;
         Keys(options, write.attributePrefix, write.textKey);
@@ -138,9 +138,11 @@ void arken_fmt_xml_register(registry::Registry& target) {
         Count(result.report, "empty_arrays_dropped", s.emptyArrays);
         Count(result.report, "empty_objects_as_empty_elements", s.emptyObjects);
         Count(result.report, "arrays_as_items", s.unnamedArrays);
+        Count(result.report, "single_item_arrays", s.singleItemArrays);
         Count(result.report, "encoded_names", s.encodedNames);
         Count(result.report, "undeclared_prefixes_written", s.undeclaredPrefixes);
-        if (s.typedScalars || s.nulls || s.base64Values || s.emptyArrays || s.emptyObjects || s.unnamedArrays || s.encodedNames)
+        if (s.typedScalars || s.nulls || s.base64Values || s.emptyArrays || s.emptyObjects || s.unnamedArrays || s.singleItemArrays
+            || s.encodedNames)
             result.report.push_back({"lossy_output", "true"});
         result.bytes = std::move(encoded.bytes);
         return result;
