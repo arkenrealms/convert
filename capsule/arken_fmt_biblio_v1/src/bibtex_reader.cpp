@@ -41,8 +41,9 @@ public:
             const auto start = s_.find('@', at_);
             if (start == std::string_view::npos) break;
             at_ = start + 1;
-            const auto line = s_.rfind('\n', start) == std::string_view::npos ? 0 : s_.rfind('\n', start) + 1;
-            if (Trim(s_.substr(line, std::min<std::size_t>(start - line + 1, 64))).front() == '%') { // a commented-out entry
+            const auto near = s_.substr(start > 256 ? start - 256 : 0, std::min<std::size_t>(start, 256));
+            const auto before = Trim(near.substr(near.rfind('\n') == std::string_view::npos ? 0 : near.rfind('\n') + 1));
+            if (!before.empty() && before.front() == '%') { // a commented-out entry
                 context_.tally.add("commented_entries_skipped");
                 at_ = std::min(s_.find('\n', at_), s_.size());
                 continue;
@@ -385,8 +386,10 @@ std::string Language(std::string_view name) {
     static const std::unordered_map<std::string_view, std::string_view> tags{{"english", "en-US"}, {"american", "en-US"}, {"usenglish", "en-US"}, {"british", "en-GB"}, {"ukenglish", "en-GB"},
         {"german", "de-DE"}, {"ngerman", "de-DE"}, {"austrian", "de-AT"}, {"naustrian", "de-AT"}, {"french", "fr-FR"}, {"francais", "fr-FR"}, {"spanish", "es-ES"}, {"italian", "it-IT"},
         {"portuguese", "pt-PT"}, {"brazilian", "pt-BR"}, {"brazil", "pt-BR"}, {"dutch", "nl-NL"}, {"russian", "ru-RU"}, {"polish", "pl-PL"}, {"czech", "cs-CZ"}, {"danish", "da-DK"},
-        {"swedish", "sv-SE"}, {"norwegian", "nb-NO"}, {"finnish", "fi-FI"}, {"greek", "el-GR"}, {"turkish", "tr-TR"}, {"japanese", "ja-JP"}, {"chinese", "zh-CN"}, {"latin", "la"}};
-    const auto it = tags.find(Lower(name));
+        {"swedish", "sv-SE"}, {"norwegian", "nb-NO"}, {"finnish", "fi-FI"}, {"greek", "el-GR"}, {"turkish", "tr-TR"}, {"japanese", "ja-JP"}, {"chinese", "zh-CN"}, {"latin", "la"}, {"norsk", "nb-NO"}, {"nynorsk", "nn-NO"},
+        {"magyar", "hu-HU"}, {"hungarian", "hu-HU"}, {"slovak", "sk-SK"}, {"slovene", "sl-SI"}, {"slovenian", "sl-SI"}, {"croatian", "hr-HR"}, {"ukrainian", "uk-UA"}, {"romanian", "ro-RO"}, {"bulgarian", "bg-BG"},
+        {"catalan", "ca-AD"}, {"estonian", "et-EE"}, {"latvian", "lv-LV"}, {"lithuanian", "lt-LT"}, {"icelandic", "is-IS"}, {"hebrew", "he-IL"}, {"arabic", "ar"}, {"korean", "ko-KR"}};
+    const auto it = tags.find(Lower(name.starts_with("lang") ? name.substr(4) : name)); // also BibLaTeX's "langfrench"
     return std::string(it == tags.end() ? name : it->second);
 }
 
@@ -398,7 +401,10 @@ public:
         context_.text(entry.key.size());
         Put(context_, item, "id", Value::Text(entry.key));
         std::string type(BibtexToCslType(entry.type));
-        if (const auto* own = take("csl-type"); own && KnownType(Trim(*own))) type = Trim(*own);
+        if (const auto* own = take("csl-type")) {
+            if (KnownType(Trim(*own))) type = Trim(*own);
+            else used_.erase("csl-type"); // stays in custom
+        }
         if (type.empty()) {
             type = "document";
             context_.tally.add("unknown_entry_types");
@@ -410,7 +416,12 @@ public:
 
         title(item);
         names(item, "author", "author");
-        names(item, "editor", "editor");
+        std::string_view role = "editor"; // BibLaTeX editors in another role
+        if (const auto it = fields_.find("editortype"); it != fields_.end() && has("editor"))
+            for (const std::string_view known : {"director", "compiler", "organizer", "producer", "narrator", "performer"})
+                if (known == Lower(Trim(*it->second))) role = known;
+        if (role != "editor") (void)take("editortype");
+        names(item, "editor", role);
         names(item, "translator", "translator");
         names(item, "bookauthor", "container-author");
         names(item, "director", "director");
@@ -421,6 +432,9 @@ public:
         dates(item, "lastaccessed", "accessed");
         dates(item, "eventdate", "event-date");
         dates(item, "origdate", "original-date");
+        text(item, "origtitle", "original-title");
+        text(item, "origpublisher", "original-publisher");
+        text(item, "origlocation", "original-publisher-place");
         text(item, "volume", "volume");
         text(item, "volumes", "number-of-volumes");
         const std::string_view number = ArticleLike(type) ? "issue" : BookLike(type) ? "collection-number" : "number";
@@ -437,14 +451,15 @@ public:
         text(item, "location", "event-place");
         text(item, "eventtitle", "event-title");
         text(item, "type", "genre");
+        genre(item);
         if (type == "thesis" && !Find(item, "genre")) {
             if (entry.type == "phdthesis") PutText(context_, item, "genre", "PhD thesis");
             if (entry.type == "mastersthesis") PutText(context_, item, "genre", "Master's thesis");
         }
         text(item, "version", "version");
         text(item, "pubstate", "status");
-        if (const auto* raw = take("language")) PutText(context_, item, "language", Language(DecodeTex(context_, *raw)));
-        if (const auto* raw = Find(item, "language") ? nullptr : take("langid")) PutText(context_, item, "language", Language(DecodeTex(context_, *raw)));
+        if (const auto* raw = take("langid")) PutText(context_, item, "language", Language(DecodeTex(context_, *raw)));
+        if (const auto* raw = Find(item, "language") ? nullptr : take("language")) PutText(context_, item, "language", Language(DecodeTex(context_, *raw)));
         if (const auto* raw = take("doi")) PutText(context_, item, "DOI", PlainDoi(DecodeTexVerbatim(*raw)));
         if (const auto* raw = take("url")) PutText(context_, item, "URL", DecodeTexVerbatim(*raw));
         howpublished(item);
@@ -496,6 +511,10 @@ private:
         for (const auto one : SplitAtDepthZero(*raw, false)) {
             if (one.empty()) continue;
             auto name = names_.one(one);
+            if (one == "others") { // "and others": an incomplete list
+                name = {};
+                name.literal = one;
+            }
             if (prefixes_ && name.nonDropping.empty()) std::swap(name.dropping, name.nonDropping);
             context_.node();
             context_.text(sizeof(Name));
@@ -521,10 +540,20 @@ private:
         return out;
     }
     void title(Value& item) {
-        PutText(context_, item, "title", joined("title", "subtitle", "titleaddon"));
+        if (has("title") || !has("maintitle")) PutText(context_, item, "title", joined("title", "subtitle", "titleaddon"));
+        else PutText(context_, item, "title", joined("maintitle", "mainsubtitle", "maintitleaddon"));
         if (const auto* raw = take("shorttitle")) PutText(context_, item, "title-short", DecodeTex(context_, *raw, options_.keepCaseProtection));
     }
     void containers(Value& item) {
+        if (ArticleLike(type_) && (has("journaltitle") || has("journal"))) { // a booktitle beside it stays in custom
+            if (has("journaltitle")) PutText(context_, item, "container-title", joined("journaltitle", "journalsubtitle", ""));
+            else text(item, "journal", "container-title");
+        } else book(item);
+        text(item, "journal", "container-title-short"); // a journal beside journaltitle is its short form
+        text(item, "shortjournal", "container-title-short");
+        text(item, "series", "collection-title");
+    }
+    void book(Value& item) {
         auto book = joined("booktitle", "booksubtitle", "booktitleaddon");
         if (has("maintitle")) {
             auto main = joined("maintitle", "mainsubtitle", "maintitleaddon");
@@ -533,14 +562,12 @@ private:
         } else if (!book.empty()) PutText(context_, item, "container-title", std::move(book));
         else if (has("journaltitle")) PutText(context_, item, "container-title", joined("journaltitle", "journalsubtitle", ""));
         else text(item, "journal", "container-title");
-        text(item, "journal", "container-title-short"); // a journal beside journaltitle is its short form
-        text(item, "shortjournal", "container-title-short");
-        text(item, "series", "collection-title");
     }
     void issued(Value& item) {
         if (const auto* raw = has("date") ? take("date") : nullptr) {
             const auto plain = DecodeTex(context_, *raw);
-            auto date = ParseLooseDate(plain);
+            auto date = ParseIsoDate(DecodeTexVerbatim(*raw));
+            if (!date) date = ParseLooseDate(plain);
             if (date && !date->parts.front().hasYear) date.reset();
             if (!date) date = ParseYear(plain);
             if (!date) {
@@ -552,6 +579,7 @@ private:
                 } else context_.tally.add("unparsed_dates");
             }
             if (date) {
+                if (date->parts.size() == 1 && !date->parts[0].month && date->parts[0].year > 0 && has("month")) month(*date);
                 if (!date->empty()) Put(context_, item, "issued", DateValue(context_, *date));
                 (void)take("year");
                 if (!date->parts.empty() && date->parts[0].month) (void)take("month"); // another month stays in custom
@@ -609,7 +637,8 @@ private:
         if (!raw) return;
         const auto plain = DecodeTex(context_, *raw);
         if (plain.empty()) return;
-        auto date = ParseLooseDate(plain);
+        auto date = ParseIsoDate(DecodeTexVerbatim(*raw)); // "~" is EDTF's mark for an approximate date
+        if (!date) date = ParseLooseDate(plain);
         if (date && !date->parts.front().hasYear) date.reset();
         if (!date) date = ParseYear(plain);
         if (!date) {
@@ -649,6 +678,15 @@ private:
         plain = DecodeTex(context_, raw);
         if (LooksLikeUrl(plain)) return plain;
         return std::nullopt;
+    }
+    static void genre(Value& item) { // BibLaTeX localisation keys
+        static const std::unordered_map<std::string_view, std::string_view> keys{{"mathesis", "Master's thesis"}, {"phdthesis", "PhD thesis"}, {"candthesis", "Candidate thesis"}, {"bathesis", "Bachelor's thesis"},
+            {"techreport", "technical report"}, {"resreport", "research report"}, {"patent", "patent"}, {"patentde", "German patent"}, {"patenteu", "European patent"}, {"patentfr", "French patent"}, {"patentuk", "British patent"},
+            {"patentus", "U.S. patent"}, {"patreq", "patent request"}, {"patreqde", "German patent request"}, {"patreqeu", "European patent request"}, {"patreqfr", "French patent request"}, {"patrequk", "British patent request"},
+            {"patrequs", "U.S. patent request"}, {"software", "computer software"}, {"datacd", "data CD"}, {"audiocd", "audio CD"}};
+        for (auto& member : item.object)
+            if (member.name == "genre")
+                if (const auto it = keys.find(member.value.text); it != keys.end()) member.value.text = it->second;
     }
     void howpublished(Value& item) {
         if (!has("howpublished") || Find(item, "URL")) return;
