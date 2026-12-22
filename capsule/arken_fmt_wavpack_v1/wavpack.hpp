@@ -53,8 +53,8 @@ struct DecodeResult {
 struct EncodeResult {
     Error error = Error::none;
     std::vector<std::byte> bytes;
-    bool channelMaskDropped = false; // the mask names more speakers than there are channels, or is an
-                                     // explicit zero that multichannel WavPack reads back as "none"
+    bool channelMaskDropped = false; // the mask names more speakers than there are channels, or is the one WavPack
+                                     // implies (mono 4, stereo 3, multichannel 0) and so reads back as "none"
     explicit operator bool() const noexcept { return error == Error::none; }
 };
 [[nodiscard]] DecodeResult Decode(std::span<const std::byte>, const Limits& = {}) noexcept;

@@ -139,7 +139,7 @@ void RoundTrips() {
         const auto decoded = wavpack::Decode(encoded.bytes);
         Check(bool(decoded) && !encoded.channelMaskDropped && decoded.audio.channelMask == mask && decoded.audio.samples == audio.samples, "channel mask round trip");
     }
-    for (const auto [channels, mask] : {Case{1, 3}, Case{2, 7}, Case{3, 0}}) {
+    for (const auto [channels, mask] : {Case{1, 3}, Case{2, 7}, Case{3, 0}, Case{1, 4}, Case{2, 3}}) {
         auto audio = Make(16, channels, 200);
         audio.channelMask = mask;
         const auto encoded = wavpack::Encode(audio);
