@@ -57,7 +57,9 @@ void VerifyChecksums(Face& face, const ReadOptions& options, Statistics& statist
     for (auto& table : face.tables) {
         const auto actual = TableChecksum(table.tag, table.data);
         if (actual == table.checksum) continue;
-        if (!options.repair) throw Failure{Error::checksum_mismatch, table.tag};
+        // Many collections store the head sum with checkSumAdjustment included: the bytes are still proven intact.
+        const bool intact = table.tag == Tag("head") && Checksum(table.data) == table.checksum;
+        if (!intact && !options.repair) throw Failure{Error::checksum_mismatch, table.tag};
         table.checksum = actual;
         ++statistics.checksumsCorrected;
     }

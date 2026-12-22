@@ -487,6 +487,14 @@ void Rejections() {
         && repaired.fonts.faces[0].sfnt == woff::DecodeSfnt(ttf).fonts.faces[0].sfnt, "checksum repair");
     const auto direct = woff::EncodeSfnt(One(bad), woff::Flavour::truetype);
     Check(bool(direct) && direct.bytes == repaired.fonts.faces[0].sfnt && direct.statistics.checksumsCorrected == tables.size(), "model checksum repair");
+    // A head checksum that includes checkSumAdjustment proves the same bytes.
+    bad = ttf;
+    Set(bad, Record(bad, "head") + 4, [&] {
+        auto copy = tables;
+        return Sum(Find(copy, "head").data);
+    }());
+    const auto summed = woff::DecodeSfnt(bad);
+    Check(bool(summed) && summed.statistics.checksumsCorrected == 1, "head checksum with its adjustment");
     auto moved = Join(tables);
     {
         const auto record = Record(moved, "post");
