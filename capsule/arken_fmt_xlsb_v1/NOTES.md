@@ -37,7 +37,8 @@ One worksheet becomes one rectangular table. Cached values only: a formula is ne
 - **Size**: the table runs from A1 to the last cell with a value. `BrtWsDim` is not trusted or used.
   Merged ranges are reported, not expanded. Hidden rows and columns are included and counted.
 - **Structure**: every record is bounded by its part, every field by its record. A part must start and
-  end with its own begin and end records, so a part that merely stops is refused. Unknown
+  end with its own begin and end records, so a part that merely stops is refused, as is a worksheet
+  without its cell table (`BrtBeginSheetData`; an empty one is an empty sheet). Unknown
   records and future-record blocks (`BrtFRTBegin`) are skipped. The pre-release Excel 2007 sheet
   record (four extra bytes) is read.
 - Transitional and strict relationship types; part names are matched without case.
@@ -65,7 +66,7 @@ links are not carried and not counted one by one.
 | `ole_compound_file` | any other OLE2 file, such as `.xls` |
 | `xml_workbook`, `not_workbook` | an `.xlsx`/`.xlsm` file; another kind of package |
 | `sheet_not_found`, `sheet_unsupported` | no such sheet; a chart, dialog, macro or module sheet |
-| `package_invalid`, `missing_part` | broken, duplicate or external relationships; an absent part |
+| `package_invalid`, `missing_part` | broken, duplicate or external relationships, two shared-string or style parts; an absent part |
 | `malformed_record`, `malformed_workbook`, `malformed_strings`, `malformed_styles`, `malformed_worksheet` | by part |
 | `string_index`, `duplicate_cell`, `invalid_number`, `invalid_error_code` | by cell |
 | `zip_*`, `xml_*` | the kit's failures (ZIP64, name mismatches, checksums, DOCTYPE, ...) |
