@@ -39,6 +39,10 @@ either header version.
   and the pixels are counted (`white_matte_removed_pixels`). A first extra channel declared a spot colour
   (resource 1077/1007) is not alpha. Other extra channels are dropped and counted
   (`channels_dropped`, `spot_channels_dropped`).
+- An indexed document's transparency index gives way to an alpha channel or `ignore`, and is then reported
+  (`transparency_index_ignored`).
+- Dropped and counted: IPTC, Exif and XMP resources (`metadata_blocks_dropped`) and vector paths
+  (`paths_dropped`). Non-square pixels are not resampled (`pixel_aspect_ratio_ignored`).
 - Option `alpha`: `first` (default, above); `transparency` (only the composite's own transparency,
   so a saved selection does not cut the picture); `ignore` (opaque, stored colours).
 - Saved without a composite: resource 1057 says there is no merged image, the document has layers and

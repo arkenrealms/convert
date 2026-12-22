@@ -1,5 +1,6 @@
 #include "container.hpp"
 #include <algorithm>
+#include <bit>
 
 namespace arken::fmt::psd::detail {
 namespace {
@@ -69,7 +70,15 @@ Error ReadResources(Bytes section, Document& out) {
                     ReadChannelKinds(data.subspan(4), 13, out);
                 }
                 break;
-            default: break;
+            case 1028: case 1058: case 1059: case 1060:
+                if (!data.empty()) ++out.metadataBlocks;
+                break;
+            case 1064: // version, then the ratio as a double
+                if (data.size() >= 12) out.squarePixels = Be64(data, 4) == std::bit_cast<std::uint64_t>(1.0);
+                break;
+            default:
+                if ((id == 1025 || (id >= 2000 && id <= 2997)) && !data.empty()) ++out.paths;
+                break;
         }
     }
     return Error::none;

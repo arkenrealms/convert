@@ -35,6 +35,10 @@ registry::Decoded Run(registry::Bytes source, const registry::Options& options, 
     else report.push_back({"layers_not_carried", "unknown"});
     count("channels_dropped", info.droppedChannels);
     if (info.spotChannels) count("spot_channels_dropped", info.spotChannels);
+    if (info.transparentIndexIgnored) flag("transparency_index_ignored");
+    if (info.metadataBlocks) count("metadata_blocks_dropped", info.metadataBlocks);
+    if (info.paths) count("paths_dropped", info.paths);
+    if (info.pixelAspectIgnored) flag("pixel_aspect_ratio_ignored");
     if (info.profile != psd::ProfileUse::absent)
         report.push_back({"icc_profile", info.profile == psd::ProfileUse::applied ? "applied"
             : info.profile == psd::ProfileUse::unusable ? "unusable" : "not_applicable"});

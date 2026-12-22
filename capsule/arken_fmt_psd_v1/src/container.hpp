@@ -18,6 +18,9 @@ struct Document {
     Bytes profile;                          // resource 1039
     std::optional<std::uint32_t> transparentIndex; // resource 1047, indexed only
     bool compositeDeclared = true;          // resource 1057
+    std::uint32_t metadataBlocks = 0;       // resources 1028, 1058, 1059 and 1060
+    std::uint32_t paths = 0;                // resources 2000 to 2997 and 1025
+    bool squarePixels = true;               // resource 1064
     std::vector<bool> spot;                 // resources 1077/1007, one per extra channel described
     std::uint32_t layers = 0;
     bool layerCountKnown = true;

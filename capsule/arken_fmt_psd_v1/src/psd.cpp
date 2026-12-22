@@ -280,6 +280,9 @@ DecodeResult Run(Bytes source, AlphaPolicy policy, const Limits& limits) {
     info.layers = document.layers;
     info.layerCountKnown = document.layerCountKnown;
     info.compositeDeclared = document.compositeDeclared;
+    info.metadataBlocks = document.metadataBlocks;
+    info.paths = document.paths;
+    info.pixelAspectIgnored = !document.squarePixels;
 
     const auto colours = document.colourChannels, extra = document.channels - colours;
     const auto isSpot = [&](std::uint32_t index) { return index < document.spot.size() && document.spot[index]; };
@@ -292,9 +295,10 @@ DecodeResult Run(Bytes source, AlphaPolicy policy, const Limits& limits) {
     // The display records describe saved channels only, not the merged transparency.
     const std::uint32_t described = document.mergedTransparency ? extra - (extra ? 1 : 0) : extra;
     for (std::uint32_t i = 0; i < described; ++i) info.spotChannels += isSpot(i) ? 1 : 0;
-    if (document.mode == Mode::indexed && document.transparentIndex && *document.transparentIndex < 256 && !alphaChannel
-        && policy != AlphaPolicy::ignore)
-        info.alpha = AlphaSource::paletteIndex;
+    if (document.mode == Mode::indexed && document.transparentIndex && *document.transparentIndex < 256) {
+        if (alphaChannel || policy == AlphaPolicy::ignore) info.transparentIndexIgnored = true;
+        else info.alpha = AlphaSource::paletteIndex;
+    }
 
     std::vector<std::uint32_t> used;
     for (std::uint32_t c = 0; c < colours + (alphaChannel ? 1 : 0); ++c) used.push_back(c);
