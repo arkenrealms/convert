@@ -6,9 +6,10 @@
 
 // TIFF decode policy (see api.hpp): classic and BigTIFF, both byte orders,
 // any page of the IFD chain; strips or tiles, chunky or planar; uncompressed,
-// LZW, new-style JPEG, Deflate and PackBits; horizontal predictor; FillOrder 2
-// by bit reversal of the encoded chunk (not for JPEG); orientation 1-8; gray,
-// palette, RGB, CMYK, YCbCr; associated/unassociated alpha; ICC to sRGB.
+// LZW, new-style JPEG, Deflate, PackBits and CCITT Modified Huffman, Group 3 and
+// Group 4; old-style JPEG only as one interchange stream; horizontal predictor;
+// FillOrder 2 by bit reversal of the encoded chunk (not for JPEG); orientation
+// 1-8; gray, palette, RGB, CMYK, YCbCr; associated/unassociated alpha; ICC to sRGB.
 // Every other variant rejects with a typed error, never a partial image.
 namespace arken::image::v1::detail {
 namespace {
@@ -122,7 +123,38 @@ void read_icc(Bytes payload,Model model,Colour& colour){
         :space==skcms_Signature_RGB;
     TiffRequire(matches,DecodeError::unsupported_content);
 }
-struct Chunk {std::uint64_t offset,size;};
+// Old-style JPEG (compression 6) in its one well-defined layout: a complete JPEG
+// interchange stream at JPEGInterchangeFormat (513). JPEGInterchangeFormatLength
+// (514) is often missing or covers only the headers, with the strips holding the
+// rest, so the stream runs over the strips that lie in it or directly continue it
+// and ends at its own EOI. Loose tables (519-521), tiles and headerless strips
+// are other layouts and reject as unsupported_compression.
+Bytes old_jpeg_stream(const TiffDirectory& f,TiffJpegInfo& info){
+    const auto bytes=f.file.bytes;
+    for(std::uint16_t tag:{322,323,324,325})TiffRequire(!f.has(tag),DecodeError::unsupported_compression);
+    TiffRequire(f.has(513)&&f.scalar(512,1)==1,DecodeError::unsupported_compression);
+    const std::uint64_t begin=f.scalar(513,0),length=f.scalar(514,0);
+    TiffRequire(begin!=0,DecodeError::unsupported_compression);
+    TiffRequire(begin>=f.headerSize,DecodeError::invalid_layout);
+    TiffRequire(Range(bytes,begin,std::max<std::uint64_t>(length,2)),DecodeError::truncated);
+    std::uint64_t end=length?begin+length:bytes.size();
+    if(f.has(273)&&f.has(279)){
+        const auto offsets=f.values(273,maximum_chunks),sizes=f.values(279,maximum_chunks);
+        TiffRequire(offsets.size()==sizes.size(),DecodeError::invalid_layout);
+        for(std::size_t i=0;i<offsets.size();++i){
+            TiffRequire(Range(bytes,offsets[i],sizes[i]),DecodeError::truncated);
+            TiffRequire(offsets[i]>=begin&&offsets[i]<=end,DecodeError::unsupported_compression);
+            end=std::max(end,offsets[i]+sizes[i]);
+        }
+    }
+    const auto stream=bytes.subspan(std::size_t(begin),std::size_t(end-begin));
+    TiffRequire(U8(stream,0)==255&&U8(stream,1)==216,DecodeError::unsupported_compression);
+    const auto error=ScanTiffJpeg(stream,info);
+    TiffRequire(error==DecodeError::none,error);
+    TiffRequire(info.scans||!info.end,DecodeError::unsupported_compression); // tables only
+    TiffRequire(info.end!=0,DecodeError::truncated);
+    return stream.first(info.end);
+}
 
 DecodeResult decode(Bytes bytes,const DecodeOptions& options){
     if(options.directionIndex||options.mipIndex)return Failure(DecodeError::selection_out_of_range);
@@ -153,13 +185,24 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
     const auto width=f.scalar(256,0),height=f.scalar(257,0);
     TiffRequire(Dimensions(width,height,options),DecodeError::invalid_dimensions);
     const auto compression=f.scalar(259,1);
-    const bool deflate=compression==8||compression==32946,jpeg=compression==7;
-    // CCITT (2/3/4), old-style JPEG (6) and every other scheme reject explicitly.
-    TiffRequire(compression==1||compression==5||jpeg||deflate||compression==32773,DecodeError::unsupported_compression);
-    const auto photo=f.scalar(262,UINT32_MAX);
-    const auto spp=f.scalar(277,1);
+    const bool deflate=compression==8||compression==32946,old_jpeg=compression==6,jpeg=compression==7||old_jpeg;
+    const bool fax=compression>=2&&compression<=4;
+    TiffRequire(compression==1||fax||compression==5||jpeg||deflate||compression==32773,DecodeError::unsupported_compression);
+    // Fax writers omit PhotometricInterpretation; WhiteIsZero is what CCITT data means.
+    auto photo=f.scalar(262,fax?0:UINT32_MAX);
+    auto spp=f.scalar(277,1);
+    TiffJpegInfo old_info;Bytes old_stream;
+    if(old_jpeg){
+        // The stream's own frame decides the layout: files of this kind omit
+        // SamplesPerPixel or label a YCbCr stream as gray or RGB.
+        old_stream=old_jpeg_stream(f,old_info);
+        TiffRequire(old_info.components==1||old_info.components==3,DecodeError::unsupported_content);
+        TiffRequire(photo==1||photo==2||photo==6||photo==UINT32_MAX,DecodeError::unsupported_content);
+        TiffRequire(spp==old_info.components||(spp==1&&old_info.components==3),DecodeError::invalid_layout);
+        spp=old_info.components;photo=spp==3?6:1;
+    }
     TiffRequire(spp>=1&&spp<=8,DecodeError::unsupported_content);
-    std::uint32_t bits=1;
+    std::uint32_t bits=old_jpeg?8:1;
     if(f.has(258)){
         const auto v=f.values(258,8);
         TiffRequire(v.size()==1||v.size()==spp,DecodeError::invalid_layout);
@@ -206,9 +249,13 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
     }
     if(model==Model::cmyk)TiffRequire(!associated,DecodeError::unsupported_content);
     if(predictor==2)TiffRequire(bits==8||bits==16,DecodeError::unsupported_content);
+    if(fax)TiffRequire(bits==1&&(spp==1||planar==2)&&predictor==1,DecodeError::unsupported_content);
+    // T4Options bit 0: two-dimensional rows. Bits 1 (uncompressed mode allowed) and
+    // 2 (byte-aligned EOLs) need nothing here: the codes themselves are checked.
+    const bool fax_2d=compression==3&&(f.scalar(292,0)&1u);
     unsigned sub_h=1,sub_v=1;
     if(jpeg){
-        // New-style JPEG: gray (BlackIsZero), YCbCr, or RGB when the stream is
+        // JPEG: gray (BlackIsZero), YCbCr, or RGB when the stream is
         // RGB-coded; the decoder yields gray or RGB. CMYK/palette-in-JPEG,
         // predictors and extra samples reject.
         TiffRequire((model==Model::ycbcr||model==Model::rgb||(model==Model::gray&&photo==1))&&bits==8&&extras==0
@@ -255,10 +302,15 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
         tile_h=std::min(rows,height);down=(height+tile_h-1)/tile_h;
         TiffRequire(tile_h==height||tile_h%sub_v==0,DecodeError::invalid_layout);
     }
+    if(old_jpeg){tile_h=height;down=1;} // one stream covers the image whatever the strips say
     const auto per_plane=std::uint64_t(across)*down,total=per_plane*planes;
-    TiffRequire(f.has(offsets_tag)&&f.has(sizes_tag),DecodeError::invalid_layout);
-    TiffRequire(f.entry(offsets_tag).count==total&&f.entry(sizes_tag).count==total,DecodeError::invalid_layout);
-    const auto offsets=f.values(offsets_tag,total),sizes=f.values(sizes_tag,total);
+    std::vector<std::uint64_t> offsets,sizes;
+    if(old_jpeg){offsets={std::uint64_t(old_stream.data()-bytes.data())};sizes={old_stream.size()};}
+    else{
+        TiffRequire(f.has(offsets_tag)&&f.has(sizes_tag),DecodeError::invalid_layout);
+        TiffRequire(f.entry(offsets_tag).count==total&&f.entry(sizes_tag).count==total,DecodeError::invalid_layout);
+        offsets=f.values(offsets_tag,total);sizes=f.values(sizes_tag,total);
+    }
     // Chunks may not overlap the header, the directory, its out-of-line values
     // or each other. Metadata is merged into disjoint sorted spans first so the
     // check stays O(n log n) for large tile counts.
@@ -282,12 +334,13 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
     }
     std::sort(ranges.begin(),ranges.end(),[](auto a,auto b){return a.begin<b.begin;});
     for(std::size_t i=1;i<ranges.size();++i)TiffRequire(!TiffOverlap(ranges[i-1],ranges[i]),DecodeError::invalid_layout);
-    Bytes tables;
-    if(jpeg&&f.has(347)){
-        tables=f.raw(347,maximum_jpeg_tables);
-        TiffRequire(tables.size()>=4&&U8(tables,0)==255&&U8(tables,1)==216
-            &&U8(tables,tables.size()-2)==255&&U8(tables,tables.size()-1)==217,DecodeError::invalid_layout);
+    // Shared JPEG tables are reduced and placed once; each chunk is appended to them.
+    std::vector<std::byte> stream;
+    if(compression==7&&f.has(347)){
+        const auto error=CompactTiffJpegTables(f.raw(347,maximum_jpeg_tables),stream);
+        TiffRequire(error==DecodeError::none,error);
     }
+    const auto tables_size=stream.size();
 
     // Decoded sample store: JPEG/YCbCr arrive as RGB; everything else keeps spp.
     const unsigned stored=model==Model::ycbcr?3:spp;
@@ -295,7 +348,7 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
     TiffRequire(pixel_count*stored*(wide?2:1)<=maximum_sample_bytes,DecodeError::resource_limit);
     Samples samples;samples.wide=wide;samples.resize(std::size_t(pixel_count*stored));
     const auto clamp8=[](double v){return std::uint32_t(v<=0?0:v>=255?255:std::floor(v+0.5));};
-    std::vector<std::byte> encoded_copy,decoded;std::vector<std::uint8_t> jpeg_samples;std::vector<std::byte> stream;
+    std::vector<std::byte> encoded_copy,decoded;std::vector<std::uint8_t> jpeg_samples;
     for(std::uint64_t index=0;index<total;++index){
         const auto plane=unsigned(index/per_plane);const auto k=index%per_plane;
         const auto x0=std::uint32_t(k%across)*tile_w,y0=std::uint32_t(k/across)*tile_h;
@@ -303,12 +356,12 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
         const auto data_w=tile_w,data_h=tiled?tile_h:visible_h;
         Bytes encoded=bytes.subspan(std::size_t(offsets[index]),std::size_t(sizes[index]));
         if(jpeg){
-            if(!tables.empty()){
+            if(tables_size){
                 TiffRequire(encoded.size()>=2&&U8(encoded,0)==255&&U8(encoded,1)==216,DecodeError::invalid_layout);
-                stream.assign(tables.begin(),tables.end()-2);stream.insert(stream.end(),encoded.begin()+2,encoded.end());
+                stream.resize(tables_size);stream.insert(stream.end(),encoded.begin()+2,encoded.end());
                 encoded=stream;
             }
-            const auto error=DecodeTiffJpeg(encoded,data_w,data_h,colours,model==Model::rgb,jpeg_samples);
+            const auto error=DecodeTiffJpeg(encoded,data_w,data_h,colours,old_jpeg?old_info.rgb:model==Model::rgb,jpeg_samples);
             TiffRequire(error==DecodeError::none,error);
             for(std::uint32_t y=0;y<visible_h;++y)for(std::uint32_t x=0;x<visible_w;++x)for(unsigned c=0;c<colours;++c)
                 samples.set((std::size_t(y0+y)*width+x0+x)*stored+c,jpeg_samples[(std::size_t(y)*data_w+x)*colours+c]);
@@ -330,6 +383,7 @@ DecodeResult decode(Bytes bytes,const DecodeOptions& options){
         else{
             decoded.assign(std::size_t(extent),std::byte{0});
             if(deflate)TiffRequire(InflateTiffStrip(encoded,decoded),DecodeError::invalid_layout);
+            else if(fax)DecodeTiffFax(encoded,compression,fax_2d,data_w,std::uint32_t(row_count),decoded);
             else if(compression==5)unpack_lzw(encoded,decoded);
             else unpack_packbits(encoded,decoded,std::size_t(row_bytes));
             data=decoded;
