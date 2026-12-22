@@ -182,8 +182,9 @@ Decoded ReadArb(Bytes source, const Limits& limits) noexcept {
                 r.units.budget.text(key.size() + 128);
                 if (key.starts_with('@') && !key.starts_with("@@")) {
                     key.erase(0, 1);
-                    if (metadata.contains(key)) Fail("duplicate_key", "The ARB file describes one key twice.");
-                    auto& meta = metadata[key];
+                    // As in any JSON reader (Flutter's included), the last of two equal names wins.
+                    if (metadata.contains(key)) r.counts.add("duplicate_keys_replaced");
+                    auto& meta = metadata[key] = Meta{};
                     if (json.peek() != '{') {
                         r.counts.add("metadata_attributes_dropped");
                         json.skip();
@@ -207,6 +208,7 @@ Decoded ReadArb(Bytes source, const Limits& limits) noexcept {
                     continue;
                 }
                 if (json.peek() != '"') {
+                    if (rows.contains(key)) Fail("duplicate_key", "The ARB file holds one key both as a text and as another value.");
                     r.counts.add("non_string_entries_dropped");
                     json.skip();
                     continue;
@@ -217,7 +219,11 @@ Decoded ReadArb(Bytes source, const Limits& limits) noexcept {
                 if (key.empty()) Fail("arb_malformed", "The ARB file has an empty key.");
                 if (key == "@@locale")
                     if (const auto tag = LanguageTag(unit.target); !tag.empty()) r.report.emplace_back("language", tag);
-                if (!rows.emplace(std::move(key), units.size()).second) Fail("duplicate_key", "The ARB file holds one key twice.");
+                if (const auto [row, fresh] = rows.emplace(std::move(key), units.size()); !fresh) {
+                    r.counts.add("duplicate_keys_replaced");
+                    units[row->second].target = std::move(unit.target);
+                    continue;
+                }
                 r.units.budget.row();
                 units.push_back(std::move(unit));
             } while (json.take(','));

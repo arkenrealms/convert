@@ -257,6 +257,14 @@ XmlReader::Event XmlReader::next() {
         return startTag();
     }
 }
+XmlReader::Event XmlReader::child(Counts& counts) {
+    for (;;) {
+        const auto event = next();
+        if (event == Event::comment) counts.add("xml_comments_dropped");
+        else if (event != Event::text) return event;
+        else if (!Trim(text_).empty()) counts.add("stray_text_dropped");
+    }
+}
 void XmlReader::skip() {
     const auto level = depth();
     while (next() != Event::end || depth() >= level) {}
@@ -269,6 +277,7 @@ std::string XmlReader::content(std::uint64_t& elements) {
         if (event == Event::end && depth() < level) return out;
         if (event == Event::text) out += text_;
         if (event == Event::start) ++elements;
+        if (event == Event::comment) ++innerComments_;
     }
 }
 void WriteXml(Out& out, std::string_view text, bool attribute) {

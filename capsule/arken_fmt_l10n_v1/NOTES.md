@@ -23,7 +23,7 @@ Readers always return the header row `key, source, target, context, comment, plu
 Writers find columns by name (ASCII case-insensitive, any order). `key` is always required;
 `po`, `resx`, `strings`, `androidxml` and `arb` also require `target`, `xliff` requires `source`.
 A missing one is `missing_column` and names the column; a repeated one is `duplicate_column`;
-unknown columns and wholly empty rows are ignored and counted.
+unknown columns, cells beyond the header row and wholly empty rows are ignored and counted.
 
 - **po, mo**: `key` msgid, `source` msgid (msgid_plural for plural rows), `target` msgstr, `context`
   msgctxt. One row per plural form with `plural_index` 0, 1, ...; comment and flags stand on the
@@ -40,11 +40,11 @@ unknown columns and wholly empty rows are ignored and counted.
 - **androidxml**: `plural_index` is the quantity; array items are `name[0]`, `name[1]`, ... with flag
   `array`. Flags: `translate=no`, `formatted=false`, `product=...`, `reference` (`@string/x`).
 - **arb**: `comment` is the description, `context` the context of `@key`; `@@locale` and other string
-  globals are rows whose key starts with `@@`.
+  globals are rows whose key starts with `@@`. Of a repeated key the last value wins (`duplicate_keys_replaced`).
 
 ## Read profile
 
-- PO: multi-line strings, all C escapes (octal and hexadecimal bytes are in the file's encoding), CRLF,
+- PO: multi-line strings, all C escapes (octal and hexadecimal bytes are in the file's encoding), CRLF, CR,
   BOM, `#=` flags, several tokens per line. UTF-8, ASCII, ISO-8859-1, ISO-8859-15, Windows-1252 by
   the header's charset. Obsolete `#~` entries are dropped and counted. Duplicates are kept and counted.
 - MO: little- and big-endian, revisions 0/1 (minor 0/1; system-dependent strings are counted, not read).
@@ -58,7 +58,8 @@ unknown columns and wholly empty rows are ignored and counted.
 - Android: aapt2 white-space collapsing, double-quote preservation, `\n \t \' \" \@ \? \\ \uXXXX`, CDATA.
   Styling tags and `xliff:g` are reduced to text (counted); other resource kinds and attributes counted.
 - ARB: strict JSON; non-string values, `placeholders` and other metadata counted.
-- XML: UTF-8, UTF-16, ISO-8859-1/15, Windows-1252; namespace-aware.
+- XML: UTF-8, UTF-16, ISO-8859-1/15, Windows-1252; namespace-aware. Comments that no column holds and text
+  outside values are counted (`xml_comments_dropped`, `stray_text_dropped`).
 
 ## Rejections
 
@@ -66,7 +67,7 @@ unknown columns and wholly empty rows are ignored and counted.
 `mo_malformed`, `xml_malformed`, `xml_doctype`, `xml_entity`, `xml_limit`, `not_xliff`, `xliff_malformed`, `not_resx`,
 `resx_malformed`, `strings_malformed`, `unsupported_value` (nested .strings values), `unsupported_escape` (octal above
 ASCII), `not_android_resources`, `android_malformed`, `invalid_escape`, `not_arb`, `arb_malformed`, `json_malformed`,
-`json_limit`, `unsupported_variant` (gettext `domain`, unknown XLIFF/MO revision, binary, XML or braced property lists).
+`json_limit`, `duplicate_key` (an ARB key that is first a text, then another value), `unsupported_variant` (gettext `domain`, unknown XLIFF/MO revision, binary, XML or braced property lists).
 Writers: `missing_header`, `missing_column`, `duplicate_column`, `missing_key`, `duplicate_key`, `plural_invalid`,
 `array_invalid`, `invalid_key`, `invalid_text`, `unrepresentable_text` (control characters in XML), `invalid_options`.
 Everywhere: `source_limit`, `item_limit` (rows), `model_limit` (text plus 800 bytes a row), `output_limit`.
@@ -85,7 +86,8 @@ Deterministic, UTF-8 (UTF-16LE with BOM for `strings` with `utf16`). Zero counts
   A plain and a plural row with the same key (legal in Android) get the context `plural` or `single` (`contexts_added`). `state=needs-*` adds `fuzzy`.
 - RESX, .strings, ARB have no plural forms: they become `key[index]` (counted). A context becomes
   `context|key` (ARB: metadata, unless needed to tell two messages apart).
-- Android: a key that is not a resource name is rewritten and made unique (`names_rewritten`). Numbered plural
+- Android: a key that is not a resource name is rewritten and made unique (`names_rewritten`), never taking a
+  name that another key has as it is. Numbered plural
   forms are named by their count: 1 other; 2 one, other; 3 one, few, other; 4 one, two, few, other; 5 and 6 the
   CLDR order. This is right for most languages but not all (for example Latvian); check it.
 

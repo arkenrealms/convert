@@ -25,6 +25,10 @@ public:
     [[nodiscard]] const std::string* attributeIn(std::string_view name, std::string_view uri) const;
     [[nodiscard]] const std::string& text() const noexcept { return text_; } // text and comment
     [[nodiscard]] std::size_t depth() const noexcept { return stack_.size(); }
+    // Like next(), for places that hold only elements: comments and stray text are counted and passed over.
+    Event child(Counts&);
+    // Comments that content() passed over.
+    [[nodiscard]] std::uint64_t innerComments() const noexcept { return innerComments_; }
     [[nodiscard]] std::uint64_t instructions() const noexcept { return instructions_; }
     // After a start event: consume everything up to and including the matching end.
     void skip();
@@ -59,7 +63,7 @@ private:
     std::string text_;
     std::string_view name_;
     std::size_t space_ = 0;
-    std::uint64_t instructions_ = 0;
+    std::uint64_t instructions_ = 0, innerComments_ = 0;
     bool emptyElement_ = false, rootSeen_ = false;
 };
 void WriteXml(Out&, std::string_view text, bool attribute = false);
