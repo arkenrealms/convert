@@ -329,6 +329,43 @@ void LimitBoundaries() {
     Same(CalendarFailure("BEGIN:VCALENDAR\r\n" + repeat("BEGIN:X\r\n", 32)), "nesting_limit", "calendar nesting");
     Same(ContactFailure(Card("3.0", "ORG:" + repeat(";", 200'000) + "\r\n")), "value_limit", "value parts");
 }
+// Defects found by the independent review.
+void ReviewRegressions() {
+    // A soft break followed by a line that starts with a blank is not a fold: "=\r\n ad" is " ad", not byte AD.
+    Same(Show(Contacts(Card("2.1", "NOTE;ENCODING=QUOTED-PRINTABLE:Hello=\r\n ad=\r\n\tworld=21\r\nTEL:1\r\n")).rows), "[phone=1\nnote=Hello ad\tworld!\n]", "soft break before a blank");
+    Same(Show(Contacts(Card("2.1", "NOTE;\r\n ENCODING=QUOTED-PRINTABLE:a=\r\nb=\r\n c\r\n")).rows), "[note=ab c\n]", "soft breaks after a folded header");
+    Same(Show(Contacts(Card("3.0", "NOTE:a=\r\n b\r\n")).rows), "[note=a=b\n]", "a fold after an equals sign");
+    // Report names never carry raw source bytes.
+    Same(Reported(Calendar("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:\xFF\x01Q\r\nEND:\xFF\x01Q\r\n" + Event("DTSTART;\xFE=1:20260101\r\n").substr(17)).report, "dropped_component"), "??Q", "component name");
+    Same(Reported(Contacts(Card("3.0", "FN;\xFE=1:A\r\n")).report, "dropped_parameter"), "?", "parameter name");
+    // A list given as an array and again under an alias: the second one is counted, not lost.
+    auto row = Row({{"summary", "s"}, {"start", "2026-01-01"}});
+    auto list = Value::Array();
+    list.array.push_back(Value::Text("a"));
+    row.object.push_back({"categories", list});
+    row.object.push_back({"tags", list});
+    row.object.push_back({"Categories", Value::Text("b")});
+    const auto written = vcard::WriteCalendar(Rows({row}));
+    Check(bool(written) && written.text.find("CATEGORIES:a\r\n") != std::string::npos, "list array");
+    Same(Reported(written.report, "fields_ignored"), "2", "repeated list columns");
+    Same(Reported(Contacts(Card("3.0", "N:A;B;;;Jr.\\, M.D.\r\n")).report, "list_values_containing_commas"), "1", "comma inside a suffix");
+    Same(Written(Row({{"full_name", "A"}, {"geo", "91,10"}})), "FN:A\r\n", "latitude outside its domain");
+    Same(Written(Row({{"full_name", "A"}, {"geo", "-90,180"}})), "FN:A\r\nGEO:geo:-90,180\r\n", "extreme coordinates");
+    const auto repeat = [](std::string_view part, std::size_t count) {
+        std::string out;
+        for (std::size_t i = 0; i < count; ++i) out += part;
+        return out;
+    };
+    const auto many = repeat("a,", 60'000);
+    Same(ContactFailure(Card("3.0", "NICKNAME:" + many + "\r\nNICKNAME:" + many + "\r\n")), "value_limit", "list values of a contact");
+    Same(CalendarFailure(Event("CATEGORIES:" + many + "\r\nCATEGORIES:" + many + "\r\n")), "value_limit", "list values of an entry");
+    // Linear, not a copy of every long name per line (minutes before the fix).
+    std::string card, event;
+    for (int i = 0; i < 256; ++i) card += "ADR;TYPE=" + std::string(20'000, 'a') + std::to_string(i) + ":;;x\r\n";
+    Same(ContactFailure(Card("3.0", card + repeat("LABEL:x\r\n", 50'000))), "none", "labels against long address types");
+    for (int i = 0; i < 16; ++i) event += "EXDATE;TZID=" + std::string(300'000, 'a') + std::to_string(i) + ":20260101\r\n";
+    Same(CalendarFailure(Event(event + repeat("EXDATE;TZID=a:20260101\r\n", 50'000))), "none", "dates against long zone names");
+}
 // Every prefix and thousands of seeded mutations: a typed failure, or rows that can be
 // written (or refused with a type) and whose output reads back.
 void Robustness() {
@@ -422,6 +459,7 @@ int main(int argc, char** argv) {
         WritesCalendar();
         Rejections();
         LimitBoundaries();
+        ReviewRegressions();
         Robustness();
         RegistryRoutes();
     } catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
