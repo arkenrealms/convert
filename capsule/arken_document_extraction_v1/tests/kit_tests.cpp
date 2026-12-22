@@ -6,12 +6,23 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <new>
 #include <type_traits>
 
 namespace doc=arken::document::v1;
 namespace kit=arken::document::v1::kit;
 using doc::Error;
 using Buffer=std::vector<std::byte>;
+
+// Records the largest single request, to show that false size claims are not honoured.
+static std::size_t largestAllocation=0;
+void* operator new(std::size_t size) {
+    largestAllocation=std::max(largestAllocation,size);
+    if(void* p=std::malloc(size?size:1))return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept {std::free(p);}
+void operator delete(void* p,std::size_t) noexcept {std::free(p);}
 
 namespace {
 int failures=0;
@@ -354,6 +365,18 @@ void ReaderTests() {
     const auto damaged=reader.Read(reader.Members()[0]);
     ExpectError(damaged.error,Error::zip_crc_mismatch,"CRC-32 mismatch");
     Expect(damaged.bytes.empty(),"a failed read carries nothing");
+    // A declared size deflate cannot reach is refused before that size is allocated.
+    kit::ZipWriter zeros;
+    zeros.Add("z",std::string(3000000,'\0'));
+    auto claim=zeros.Finish().bytes;
+    ExpectError(reader.Open(claim),Error::none,"highly compressed member opens");
+    Expect(reader.Read(reader.Members()[0]).bytes.size()==3000000,"highly compressed member reads");
+    const auto claimCentral=std::size_t(Le(claim,claim.size()-6,4));
+    Poke(claim,22,0x7f000000,4);Poke(claim,claimCentral+24,0x7f000000,4);
+    ExpectError(reader.Open(claim,kit::ZipLimitsFor(1u<<30,0x7fffffff)),Error::none,"impossible claim opens");
+    largestAllocation=0;
+    ExpectError(reader.Read(reader.Members()[0]).error,Error::zip_corrupt_data,"impossible declared size");
+    Expect(largestAllocation<(1u<<20),"impossible declared size is not allocated");
     for(std::size_t cut=0;cut<good.size();++cut) {
         kit::ZipReader r;
         Expect(r.Open(kit::Bytes(good).first(cut))!=Error::none,"truncated archive");
