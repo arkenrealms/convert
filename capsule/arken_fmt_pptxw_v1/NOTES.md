@@ -79,6 +79,9 @@ cannot carry, written as U+FFFD), `titles_shortened`, `paragraphs_split`, `table
   18 rtf, 7 epub), 1214 slides, no differences, all schema-valid, 19 rendered with the expected page
   count. 5 more sources (2 rtf, 3 epub) were refused by their readers.
 
+The tests and the oracle also pass under AddressSanitizer and UBSan (with 400 random documents).
+The root server project was not built with this capsule here.
+
 ## Known gaps
 
 1. Not opened in Microsoft PowerPoint. Line breaks are estimates, so text in another font can run past
