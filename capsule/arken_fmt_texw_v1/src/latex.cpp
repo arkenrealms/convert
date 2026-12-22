@@ -71,6 +71,7 @@ protected:
         if (!out_.empty()) out_.put('\n');
     }
     void paragraph(const Inline& text) override {
+        settle(text);
         inlines(text, "\\\\\n");
         out_.put('\n');
     }
@@ -78,11 +79,27 @@ protected:
         static constexpr std::array<std::string_view, 6> names{"chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"};
         const auto index = options_.documentClass == "article" ? level : level - 1;
         if (index > 5) ++counts_.headingLevelsMerged;
+        runIn_ = index >= 4;
         out_.put('\\');
         out_.put(names[std::min<unsigned>(index, 5)]);
+        if (!text.links.empty()) {
+            // The contents entry and running head are written to files, where a link breaks.
+            auto plain = text;
+            for (auto& span : plain.spans) span.style.link = -1;
+            out_.put("[{");
+            inlines(plain, " ");
+            out_.put("}]");
+        }
         out_.put('{');
         inlines(text, " ");
         out_.put("}\n");
+    }
+    // paragraph and subparagraph run into the text after them, and their contents entry is written
+    // where that text starts. Inside \href, \% means a bare percent sign, which would break the
+    // entry, so a link must not be what starts the text.
+    void settle(const Inline& text) {
+        if (runIn_ && text.spans[0].style.link >= 0) out_.put("\\leavevmode{}");
+        runIn_ = false;
     }
     // LaTeX nests at most four lists of one kind and six in all.
     bool canOpen(std::size_t depth, bool ordered) const override {
@@ -93,6 +110,7 @@ protected:
     void closeList(bool ordered) override { out_.put(ordered ? "\\end{enumerate}\n" : "\\end{itemize}\n"); }
     void item(bool, std::uint64_t, const Inline& text) override {
         out_.put("\\item ");
+        settle(text);
         inlines(text, "\\\\\n");
         out_.put('\n');
     }
@@ -120,6 +138,7 @@ protected:
             return;
         }
         out_.put("\\begin{flushleft}\\ttfamily\n");
+        previous_ = 0;
         for (std::size_t at = 0; at < text.size();) {
             const auto c = Next(text, at);
             if (c == U'\n') {
@@ -196,6 +215,8 @@ protected:
         }
         const auto front = out_.take();
         out_ = Out(limits_.maximumOutputBytes);
+        // A hint that editors understand.
+        if (counts_.unicodeEngineCharacters) out_.put("% !TEX program = lualatex\n");
         out_.put("\\documentclass{");
         out_.put(options_.documentClass);
         out_.put("}\n\\usepackage{iftex}\n\\ifPDFTeX\n\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n\\usepackage{textcomp}\n");
@@ -310,6 +331,7 @@ private:
                     if (c == U'\n') {
                         self.out_.put(lineBreak);
                         self.start_ = true;
+                        self.previous_ = 0;
                     } else {
                         self.character(c);
                     }
@@ -328,6 +350,7 @@ private:
     std::set<const Symbol*, ByCharacter> declared_;
     std::size_t scanned_ = 0, line_ = 0;
     char32_t previous_ = 0; // the last character of the running text
+    bool runIn_ = false;
     bool start_ = true, links_ = false, longtable_ = false, amssymb_ = false, verbatim_ = false;
 };
 }

@@ -133,7 +133,7 @@ private:
             escape = true;
             break;
         case U'-': escape = !word || !AsciiLetter(next); break;             // dashes, minus, lists
-        case U'/': escape = !word || next == U'/' || next == U'*'; break;   // comments, links, terms
+        case U'/': escape = !word || next == 0 || next == U'/' || next == U'*'; break; // comments (a closing * may follow), links, terms
         case U'=': case U'+': escape = !word; break;                        // headings, enumerations
         case U'.': escape = previous == U'.' || next == U'.' || digits; break; // ellipsis, enumerations
         case 0xA0: out_.put('~'); return;

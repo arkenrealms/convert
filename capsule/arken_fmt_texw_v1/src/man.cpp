@@ -121,6 +121,8 @@ private:
         case 0x201C: out_.put("\\(lq"); return;
         case 0x201D: out_.put("\\(rq"); return;
         case 0x2022: out_.put("\\(bu"); return;
+        case 0x226A: out_.put("\\(<<"); return; // groff 1.23 swaps the two under their Unicode names
+        case 0x226B: out_.put("\\(>>"); return;
         default: break;
         }
         if (c < 0x80) {
@@ -146,7 +148,7 @@ private:
         for (; first <= i; ++first) shown += text.spans[first].text;
         if (shown == link || "mailto:" + shown == link) return;
         ++counts_.linksAsText;
-        out_.put(" (\\%");
+        out_.put(" \\%("); // never hyphenated
         plain(link);
         out_.put(')');
     }
