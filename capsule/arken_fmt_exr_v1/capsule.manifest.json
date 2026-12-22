@@ -11,7 +11,7 @@
       "recipe": "tinyexr-1.0.13-v1",
       "scope": "private",
       "components": ["decoder"],
-      "reason": "Pinned BSD-3-Clause tinyexr chunk codecs (RLE, PIZ Huffman table and wavelet, B44 blocks, half conversion); its file parser and API are never called."
+      "reason": "Pinned BSD-3-Clause tinyexr chunk codecs (RLE, PIZ wavelet, B44 blocks, half conversion); its file parser and API are never called."
     },
     {
       "recipe": "stb-image-2.30-v1",
