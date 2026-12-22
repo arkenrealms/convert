@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_json_v1",
+  "name": "Arken Format: JSON family (JSON, JSON5, JSONC, NDJSON)",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only strict RFC 8259 JSON, JSON5, JSONC and NDJSON readers and a deterministic JSON/NDJSON writer over the ordered data value model, plus a direct JSON pretty-print/minify/normalise route, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
