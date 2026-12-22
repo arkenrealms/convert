@@ -129,7 +129,8 @@ int32_t ALACDecoder::Init( void * inMagicCookie, uint32_t inMagicCookieSize )
         RequireAction( mConfig.compatibleVersion <= kALACVersion, return kALAC_ParamError; );
         RequireAction( mConfig.frameLength >= 1 && mConfig.frameLength <= (1u << 20), return kALAC_ParamError; );
         RequireAction( mConfig.bitDepth == 16 || mConfig.bitDepth == 20 || mConfig.bitDepth == 24 || mConfig.bitDepth == 32, return kALAC_ParamError; );
-        RequireAction( mConfig.kb >= 1 && mConfig.kb <= 16, return kALAC_ParamError; );
+        // FFmpeg writes 0 when no packet is compressed; dyn_decomp() refuses compressed packets then
+        RequireAction( mConfig.kb <= 16, return kALAC_ParamError; );
 
         // the predictor touches up to 31 samples of history even when the packet is shorter
         const size_t bufferItems = (size_t) mConfig.frameLength + 32;

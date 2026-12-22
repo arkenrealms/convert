@@ -21,7 +21,7 @@ enum class Error : std::uint32_t {
     sample_rate_limit,
     frame_size_limit,      // packets longer than maximumFrameLength
     corrupt_packet,        // damaged or incomplete packet (DecodeResult::packet)
-    sample_limit,          // frames * channels exceeds maximumTotalSamples
+    sample_limit,          // frames * channels exceeds maximumTotalSamples, or repeated packets without audio exceed the source size
     no_samples,            // nothing to decode or encode
     unsupported_edit_list, // playback rate other than 1, or repeats beyond the sample limit
     multiple_descriptions, // the track switches to a different configuration
