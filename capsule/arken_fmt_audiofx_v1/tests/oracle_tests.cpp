@@ -182,7 +182,7 @@ void Corpus(const Workspace& work, const files::path& directory) {
     }
     std::sort(paths.begin(), paths.end());
     unsigned compared = 0, skipped = 0;
-    std::vector<double> ratios;
+    std::vector<double> ratios, limited;
     for (const auto& path : paths) {
         const auto in = work.root / "in.au";
         if (!Ffmpeg(path, in, {"-vn", "-t", "20", "-c:a", "pcm_s24be"})) { ++skipped; continue; }
@@ -192,17 +192,28 @@ void Corpus(const Workspace& work, const files::path& directory) {
             if (to == audio.sampleRate || audio.frames * std::min(to, audio.sampleRate) / audio.sampleRate < 3000) continue;
             const double snr = CompareRate(work, in, audio, to);
             if (snr == -200) continue; // digital silence
-            std::printf(" %u: %.1f dB", to, snr);
             ratios.push_back(snr);
+            // Again with the content above 0.44 of the lower rate removed by a detour through a
+            // lower rate: no energy is left where the two transition bands differ.
+            const auto narrow = work.root / "narrow.au";
+            const auto detour = static_cast<std::uint32_t>(0.88 * std::min(to, audio.sampleRate));
+            const auto step = [&](std::uint32_t rate, double cutoff) { return "aresample=" + std::to_string(rate) + swr + ":cutoff=" + std::to_string(cutoff); };
+            Check(Ffmpeg(in, narrow, {"-af", "volume=0.5:precision=double," + step(detour, 0.95) + "," + step(audio.sampleRate, 0.95 * detour / audio.sampleRate),
+                "-c:a", "pcm_s32be"}), "ffmpeg band limiting failed");
+            const double inside = CompareRate(work, narrow, Read(narrow), to);
+            limited.push_back(inside);
+            std::printf(" %u: %.1f / %.1f dB", to, snr, inside);
         }
         std::printf("\n");
         ++compared;
     }
     std::sort(ratios.begin(), ratios.end());
     Check(!ratios.empty(), "empty corpus");
-    std::printf("corpus: %zu files, %u compared, %u unreadable by FFmpeg, %zu conversions, SNR min %.1f median %.1f dB\n",
-        paths.size(), compared, skipped, ratios.size(), ratios.front(), ratios[ratios.size() / 2]);
+    std::sort(limited.begin(), limited.end());
+    std::printf("corpus: %zu files, %u compared, %u unreadable by FFmpeg, %zu conversions, SNR min %.1f median %.1f dB, band-limited min %.1f median %.1f dB\n",
+        paths.size(), compared, skipped, ratios.size(), ratios.front(), ratios[ratios.size() / 2], limited.front(), limited[limited.size() / 2]);
     Check(ratios.front() >= 25, "a corpus file disagrees with swresample");
+    Check(limited.front() >= 80, "a band-limited corpus file disagrees with swresample");
 }
 }
 int main(int argc, char** argv) {
