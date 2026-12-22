@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include <algorithm>
 #include <map>
 
 namespace arken::fmt::msg::detail {
@@ -34,8 +35,9 @@ std::string Decompress(Bytes in, std::uint64_t maximumBytes) {
     if (raw > maximumBytes) throw Error{"model_limit", "The compressed RTF body expands beyond what this conversion admits."};
     std::string out;
     if (kind == 0x414c454d) { // MELA: stored
-        if (raw > body.size()) throw truncated;
-        out.assign(reinterpret_cast<const char*>(body.data()), raw);
+        // Some writers count the rest of the header in the raw size as they must in the stored size.
+        if (raw > body.size() && raw != stored) throw truncated;
+        out.assign(reinterpret_cast<const char*>(body.data()), std::min<std::size_t>(raw, body.size()));
         return out;
     }
     if (kind != 0x75465a4c) throw Error{"unsupported_rtf_compression", "The RTF body uses an unknown compression type."};
@@ -81,6 +83,7 @@ std::string Decompress(Bytes in, std::uint64_t maximumBytes) {
 namespace {
 std::uint32_t FontPage(std::int64_t charset, std::uint32_t fallback) {
     switch (charset) {
+    case 0: case 2: return 1252; // ANSI, and symbol fonts with no mapping of their own
     case 77: return 10000;
     case 128: return 932;
     case 129: return 949;
