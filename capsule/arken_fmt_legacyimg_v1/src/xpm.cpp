@@ -246,6 +246,7 @@ void ReadXpm(Reading& r) {
     const auto v = ReadValues(*head);
     r.admit(v.width, v.height);
     const std::size_t characters = static_cast<std::size_t>(v.characters), width = r.image.width, height = r.image.height;
+    if (v.colors > r.limits.maximumPaletteEntries) Throw(Error::limit_exceeded, "The XPM file declares more colours than this conversion admits.");
     // Everything declared must fit the bytes that are left: rows, and at least " c x" per colour.
     if (v.colors > strings.remaining() / (v.characters + 4)
         || v.width * v.characters * v.height > strings.remaining() - v.colors * (v.characters + 4))

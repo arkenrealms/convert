@@ -9,6 +9,7 @@ legacy::Limits Bounded(const registry::Limits& limits) {
     bounded.maximumSourceBytes = limits.maximumSourceBytes;
     bounded.maximumOutputBytes = limits.maximumOutputBytes;
     bounded.maximumPixels = std::min(bounded.maximumPixels, limits.maximumModelBytes / 4); // RGBA8
+    bounded.maximumPaletteEntries = limits.maximumItems;
     return bounded;
 }
 struct Entry {
