@@ -91,7 +91,7 @@ and limited to `http`, `https`, `mailto`. List items may deepen one level at a t
 | Intermediate HTML of a Markdown file | 256 MiB, or `maximumModelBytes` when lower | `model_limit` |
 | Open HTML elements / Markdown containers | 256 / 64 | `depth_limit` |
 | Markdown links and images | 100,000 | `link_limit` |
-| Comment scanning by the tree builder (see below) | 16 GiB of lookahead | `work_limit` |
+| Comment scanning by the tree builder (see below) | an estimated 8 s of lookahead (fixed formula) | `work_limit` |
 | HTML output | `maximumOutputBytes` | `output_limit` |
 
 `html_tree.cpp` looks for `--!>` from every comment to the end of the source, which is quadratic
@@ -102,8 +102,8 @@ hostile file uses it up, the remaining raw HTML stays literal text.
 ## Qualification
 
 `tests/docbridge_tests.cpp`: exact models for each construct above, exact HTML, limits at their
-boundaries, 27 pathological sources with a time bound, truncation at every byte and 20,000 seeded
-mutations for both HTML and Markdown (each result is written and read back), round trips,
+boundaries, 27 pathological sources with a time bound, truncation at every byte and 8,000 seeded
+mutations (2,000 under AddressSanitizer) for both HTML and Markdown (each result is written and read back), round trips,
 determinism, the registry route of every sample.
 
 `tests/html_oracle.py` (run by the test when `python3` exists) parses the written pages with
