@@ -139,6 +139,16 @@ void AviFiles() {
     Rejects(av::DecodeAvi, Avi({VideoStream(), wave}, gap), "corrupt_stream", "gap without index", "tolerate_damage");
     result = Run(av::DecodeAvi, Avi({VideoStream(), wave}, gap), true);
     Check(result && result.audio.frames == 5 && Field(result, "damaged_places") == "1" && Field(result, "skipped_container_bytes") == "10", "gap tolerated");
+    // A partial index must not hide chunks that only the scan finds beside the damage.
+    const Data beyond = Join({gap, Chunk("01wb", two)});
+    Rejects(av::DecodeAvi, Avi({VideoStream(), wave}, beyond, Chunk("idx1", index)), "corrupt_stream", "partial index with damage");
+    result = Run(av::DecodeAvi, Avi({VideoStream(), wave}, beyond, Chunk("idx1", index)), true);
+    Check(result && result.audio.frames == 8 && Field(result, "avi_index") == "incomplete" && Field(result, "damaged_places") == "1", "partial index with damage tolerated");
+    // Missing padding before a header whose size byte is itself a letter or digit.
+    for (const std::size_t size : {0x30u, 0x40u, 0x44u, 0x64u}) {
+        result = Run(av::DecodeAvi, Avi({VideoStream(), wave}, Join({Chunk("00dc", Ramp(5), false), Chunk("01wb", Ramp(size)), Chunk("01wb", one)})));
+        Check(result && result.audio.frames == size / 4 + 2, "missing padding before a chunk of " + std::to_string(size) + " bytes: " + result.message);
+    }
     // An index that names the same chunk twice, or points outside, is ignored.
     auto twice = index;
     std::copy_n(twice.begin(), 16, twice.begin() + 16);
@@ -165,6 +175,8 @@ void AviFiles() {
     Check(result && result.audio.bitsPerSample == 24 && result.audio.channelMask == 3u && result.audio.samples == std::vector<std::int32_t>{-8388607, 0}, "24 bits in 32");
     result = pcm(Wave(0xfffe, 2, 48000, 8, 32, Extensible(1, 24, 3)), {1, 1, 0, 0x80, 0, 0, 0, 0});
     Check(result && result.audio.bitsPerSample == 32, "used padding keeps the container depth");
+    result = pcm(Wave(0xfffe, 2, 48000, 4, 16, Extensible(1, 16, 0)), Ramp(8));
+    Check(result && result.audio.channelMask == 0u, "a declared zero mask is kept");
     result = pcm(Wave(6, 1, 8000, 1, 8), {0xd5, 0x55, 0xaa, 0x2a});
     Check(result && result.audio.samples == std::vector<std::int32_t>{8, -8, 32256, -32256}, "A-law");
     result = pcm(Wave(7, 1, 8000, 1, 8), {0xff, 0x7f, 0x80, 0x00});
@@ -261,6 +273,10 @@ void FlvFiles() {
     Check(result && result.audio.samples == std::vector<std::int32_t>{0x1234} && result.audio.sampleRate == 5512, "flv format 0");
     result = Run(av::DecodeFlv, Flv({Sound(0x3a, Ramp(4)), Join({Data(7, 0xee), Sound(0x3a, Ramp(4))})}), true);
     Check(result && result.audio.frames == 4 && Field(result, "damaged_places") == "1", "flv resynchronisation");
+    // Many gaps give one total, not one report entry each.
+    const auto gapped = Join({Data(7, 0xee), Sound(0x3a, Ramp(4))});
+    result = Run(av::DecodeFlv, Flv({Sound(0x3a, Ramp(4)), gapped, gapped, gapped}), true);
+    Check(result && Field(result, "skipped_container_bytes") == "21" && Field(result, "damaged_places") == "3", "flv gaps are totalled");
     for (const auto& [flags, text] : {std::pair<int, const char*>{0xaf, "AAC (sound format 10)"}, {0x6a, "Nellymoser (sound format 6)"}, {0x4a, "sound format 4"}, {0x5a, "sound format 5"}, {0xb2, "Speex"}, {0xc0, "sound format 12"}})
         Rejects(av::DecodeFlv, Flv({Sound(flags, Ramp(8))}), "unsupported_codec", text, text);
     Rejects(av::DecodeFlv, Flv({Sound(0x90, Text("Opus1234"))}), "unsupported_codec", "enhanced", "Opus");
@@ -353,6 +369,9 @@ void TransportStreams() {
                  "ts cut at " + std::to_string(cut) + " accepted");
             if (part) Check(part.audio.frames % (3 * 1152) == 0 && (part.audio.frames < 9 * 1152 || (suffix && cut + suffix >= file.size())), "ts packet-boundary cut gives partial PES audio");
         }
+        registry::Registry formats;
+        arken_fmt_avcontainers_register(formats);
+        Check(formats.format("mpegts")->sniff(std::as_bytes(std::span(file))), "sniff of " + std::to_string(size) + "-byte packets");
         // Start of a capture in the middle of a packet.
         const auto late = Run(av::DecodeMpegTs, Data(file.begin() + 100, file.end()), false, 2);
         Check(!late && late.code == "no_program_map", "ts without its only PAT: " + late.code);
@@ -443,6 +462,10 @@ void ProgramStreams() {
         Rejects(av::DecodeMpegPs, damaged, "corrupt_stream", "ps garbage");
         const auto kept = Run(av::DecodeMpegPs, damaged, true);
         Check(kept && kept.audio.frames == 2304, "ps garbage tolerated");
+    }
+    for (const std::size_t zeros : {1u, 2u, 3u, 9u}) {
+        const auto padded = Run(av::DecodeMpegPs, Join({Pack(true), PesPacket(0xc0, frames), Data(zeros, 0), Pack(true), PesPacket(0xc0, frames), endCode}));
+        Check(padded && padded.audio.frames == 4608, "ps with " + std::to_string(zeros) + " zero bytes between packets");
     }
     const auto lpcm = [](std::uint8_t format, const Data& samples) {
         return Join({Pack(true), PesPacket(0xbd, Join({{0xa0, 1, 0, 4, 0, format, 0x80}, samples})), endCode});

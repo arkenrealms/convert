@@ -156,7 +156,7 @@ void arken_fmt_avcontainers_register(registry::Registry& target) {
         Run<av::DecodeFlv>, "mulaw-mono", FlvSample());
     Add(target, {"mpegts", "MPEG transport stream (audio track)", "", {"ts", "m2ts", "mts"}, "video/mp2t", [](registry::Bytes bytes) {
             const auto v = Raw(bytes);
-            for (const std::size_t size : {std::size_t(188), std::size_t(192)}) {
+            for (const std::size_t size : {std::size_t(188), std::size_t(192), std::size_t(204)}) {
                 const std::size_t first = size == 192 ? 4 : 0;
                 if (v.has(first, 2 * size + 1) && v[first] == 0x47 && v[first + size] == 0x47 && v[first + 2 * size] == 0x47) return true;
             }

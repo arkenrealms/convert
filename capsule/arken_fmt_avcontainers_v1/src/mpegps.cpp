@@ -103,7 +103,7 @@ template <class Handle> void Walk(Context& ctx, bool report, Totals& totals, Han
         std::size_t next = p;
         while (next < v.size && !v[next]) ++next;
         if (next == v.size && (totals.ended || next - p <= sectorBytes)) break;
-        if (next < v.size && next - p > 3 && v[next] == 1 && v.has(next, 2) && v[next + 1] >= 0xb9) {
+        if (next < v.size && next - p > 2 && v[next] == 1 && v.has(next, 2) && v[next + 1] >= 0xb9) {
             p = next - 2;
             continue;
         }
