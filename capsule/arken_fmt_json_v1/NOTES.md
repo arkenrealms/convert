@@ -83,7 +83,7 @@ sample through every registry route. Also run with AddressSanitizer and UBSan.
 - The 35 `i_` files: accepted are the underflows (`double_huge_neg_exp`, `real_underflow`), the
   integers beyond 64 bits (`too_big_neg_int`, `too_big_pos_int`, `very_big_negative_int`),
   `UTF-16LE_with_BOM` and `UTF-8_BOM_empty_object`. `number_range`: 5 overflows. `lone_surrogate`:
-  11 (all accepted with `lone_surrogates=replace`). `invalid_utf8`: 9. `unsupported_encoding`: 2
+  10 (all accepted with `lone_surrogates=replace`). `invalid_utf8`: 10. `unsupported_encoding`: 2
   (UTF-16 without BOM). `depth_limit`: `500_nested_arrays`.
 - json5/json5-tests: 83 valid files accepted, 31 invalid files rejected (the two `todo` files
   with Unicode names included).
