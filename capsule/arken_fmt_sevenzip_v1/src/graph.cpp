@@ -15,6 +15,7 @@
 // (filter-first order, several filters, filters over stored data) and the encoded header.
 namespace arken::fmt::sevenzip::detail {
 namespace {
+constexpr std::uint64_t maximumTableBytes = 32ull * 1024 * 1024 * 1024; // two million folders with 7-Zip's lc = 3
 constexpr std::uint64_t lzmaMemory = 16ull * 1024 * 1024; // above LZMA's largest probability table (lc + lp = 12)
 
 GraphResult Fail(Error error, std::uint64_t method = 0) {
@@ -127,7 +128,7 @@ void RunFilter(const Coder& coder, std::vector<std::uint8_t>& data) {
 }
 }
 
-GraphResult CheckFolder(const Streams& streams, const Folder& folder, const Limits& limits) {
+GraphResult CheckFolder(const Streams& streams, const Folder& folder, const Limits& limits, Work& work) {
     std::uint64_t total = 0; // bytes that coders other than in-place filters allocate
     for (std::uint32_t i = 0; i < folder.coders; ++i)
         if (Classify(streams.coders[folder.firstCoder + i].method) == MethodClass::encrypted) return Fail(Error::encrypted);
@@ -144,22 +145,40 @@ GraphResult CheckFolder(const Streams& streams, const Folder& folder, const Limi
             if (total / 2 > limits.maximumModelBytes) return Fail(Error::model_limit);
         }
         if (kind == MethodClass::ppmd) {
-            if (coder.propsSize != 5) return Fail(Error::corrupt_data);
+            if (coder.propsSize < 5) return Fail(Error::corrupt_data); // py7zr appends two reserved bytes; 7-Zip ignores them
             const auto memory = Le32(coder.props + 1);
             if (coder.props[0] < PPMD7_MIN_ORDER || coder.props[0] > PPMD7_MAX_ORDER || memory < PPMD7_MIN_MEM_SIZE || memory > PPMD7_MAX_MEM_SIZE)
                 return Fail(Error::corrupt_data);
             if (std::uint64_t(memory) + 4096 > limits.maximumMethodMemoryBytes) return Fail(Error::method_memory_limit, coder.method);
+        } else if (kind == MethodClass::lzma) {
+            if (coder.propsSize < 5 || coder.props[0] >= 9 * 5 * 5) return Fail(Error::corrupt_data);
+            const unsigned contexts = coder.props[0] % 9u + coder.props[0] / 9u % 5u; // lc + lp
+            work.tables += 2 * (1984 + (std::uint64_t(768) << contexts));
+            if (work.tables > maximumTableBytes) return Fail(Error::method_memory_limit, coder.method);
         } else if (kind == MethodClass::filter) {
             const bool startOffset = coder.method >= 0x04 && coder.method <= 0x0b;
             const bool admissible = coder.method == 0x03 ? coder.propsSize == 1 : coder.propsSize == 0 || (startOffset && coder.propsSize == 4);
             if (!admissible) return Fail(Error::corrupt_data);
         }
     }
+    // A tiny stream can expand to a huge one that is itself slow to decode: what a nested coder
+    // reads is held to the bound of a source file.
+    for (std::uint32_t i = 0; i < folder.bonds; ++i) {
+        const auto& bond = streams.bonds[folder.firstBond + i];
+        std::uint32_t reader = 0;
+        for (auto input = bond.input; input >= streams.coders[folder.firstCoder + reader].inputs; ++reader) input -= streams.coders[folder.firstCoder + reader].inputs;
+        const auto kind = Classify(streams.coders[folder.firstCoder + reader].method);
+        if (kind != MethodClass::lzma && kind != MethodClass::lzma2 && kind != MethodClass::ppmd) continue;
+        const auto size = streams.unpackSizes[folder.firstCoder + bond.coder];
+        if (size > limits.maximumSourceBytes || work.nested > limits.maximumSourceBytes - size) return Fail(Error::model_limit);
+        work.nested += size;
+    }
     return {};
 }
 
 GraphResult RunFolder(const Streams& streams, const Folder& folder, std::span<const Bytes> packed, const Limits& limits) {
-    if (auto checked = CheckFolder(streams, folder, limits); checked.error != Error::none) return checked;
+    Work work;
+    if (auto checked = CheckFolder(streams, folder, limits, work); checked.error != Error::none) return checked;
     // Where each input of the folder comes from: a packed stream or another coder's output.
     constexpr std::uint32_t none = std::numeric_limits<std::uint32_t>::max();
     std::array<std::uint32_t, 32> packOf, coderOf, firstInput;
