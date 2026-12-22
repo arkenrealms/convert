@@ -22,7 +22,8 @@ categories (Python `unicodedata`; Unicode License v3, permissive).
   UTF-16/32 without one is `unsupported_encoding`; malformed text is `invalid_utf8`, also inside
   comments.
 - Numbers: integers that fit int64 or uint64 are exact. Any other number is the nearest double:
-  `large_integers_as_real`, `numbers_rounded_to_double` (more than 17 significant digits) and
+  `large_integers_as_real`, `numbers_rounded_to_double` (more than 17 significant digits, or fewer when the double does
+  not give the same digits back, as for `9007199254740993.0` or `3e-324`) and
   `numbers_underflowed_to_zero` are reported; overflow is `number_range`. `-0` is the double
   -0.0, so its sign survives. A literal with a fraction or an exponent is always a double.
 - Repeated member names are `duplicate_name` unless `duplicate_keys` picks one; the survivor
@@ -71,7 +72,7 @@ files up to 1 MiB that plain JSON (and, for json5, JSONC) does not accept.
 
 ## Proof
 
-`tests/json_tests.cpp` (CTest): 3,141 checks plus 160,000 seeded mutations, truncation of each
+`tests/json_tests.cpp` (CTest): 3,161 checks plus 160,000 seeded mutations, truncation of each
 dialect at every byte, every limit at its boundary, 20,000 random doubles bit for bit, and every
 sample through every registry route. Also run with AddressSanitizer and UBSan.
 
