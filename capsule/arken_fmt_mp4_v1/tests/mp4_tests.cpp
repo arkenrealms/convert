@@ -1,4 +1,5 @@
 #include "arken_fmt_mp4_v1/mp4.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -329,6 +330,9 @@ void Edits() {
     Fails(f.build(), Error::unsupported_edit_list, "double speed edit");
     f.edits = elst({0, 1, 5, 10, 0x10000});
     Fails(f.build(), Error::no_samples, "edit starts after the media");
+    f.movieScale = 0; f.edits = elst({0, 1, 3, 2, 0x10000});
+    Expect(f.build(), {2, 3, 4, 5, 6, 7, 8, 9}, 8, "edit without a movie timescale");
+    f.movieScale = 4000;
     f.edits = elst({0, 9, 5, 0, 0x10000});
     Fails(f.build(), Error::invalid_box, "edit count beyond box");
     B many; many.u32(0).u32(100);
@@ -359,6 +363,14 @@ void Fragments() {
     Expect(file, {1, 2, 3, 4, 5, 6}, 16, "fragment defaults");
     auto parsed = mp4::Parse(file);
     Check(parsed.movie.fragmented && parsed.movie.fragments == 1 && parsed.movie.tracks[0].runs.size() == 1 && !parsed.movie.tracks[0].runs[0].sync, "fragment run");
+    // A hole between fragments joins the audio and is reported, in frames.
+    const auto timed = [&](std::uint32_t time, std::uint32_t offset) {
+        return Box("moof", Join({Box("mfhd", List({0, 1})), Box("traf", Join({Box("tfhd", List({0x20000, 7})), Box("tfdt", List({0, time})), Box("trun", List({1, 3, offset}))}))}));
+    };
+    const auto size = static_cast<std::uint32_t>(timed(0, 0).size());
+    const auto holed = Decode(Join({init, timed(50, 2 * size + 8), timed(153, size + 8 + 6), Box("mdat", media)}));
+    Check(holed && holed.audio.samples == std::vector<std::int32_t>({1, 2, 3, 4, 5, 6}) && holed.report.timelineGapFrames == 100, "hole between fragments not reported");
+    Check(Decode(Join({init, timed(50, 2 * size + 8), timed(53, size + 8 + 6), Box("mdat", media)})).report.timelineGapFrames == 0, "adjacent fragments reported as a hole");
     // Explicit base, two runs that follow each other, per-sample sizes and flags.
     const auto base = init.size() + 200;
     B tail; tail.u64(base);
@@ -549,6 +561,11 @@ void Registry() {
     for (const auto& [name, id] : {std::pair{"a.M4A", "m4a"}, {"a.m4b", "m4a"}, {"a.mp4", "mp4"}, {"a.m4v", "mp4"}, {"a.mov", "mov"}, {"a.qt", "mov"}, {"a.3gp", "threegp"}, {"a.3g2", "threegp"}})
         Check(formats.formatForFileName(name) == formats.format(id), std::string("extension ") + name);
     Check(!formats.format("mp4")->sniff(Box("ftyp", List({Tag("heic"), 0}))) && !formats.format("mp4")->sniff(Box("ftyp", List({Tag("avif"), 0}))), "image brand taken for a movie");
+    Check(!formats.format("mp4")->sniff(Box("ftyp", List({Tag("avci"), 0}))) && !formats.format("mp4")->sniff(Box("ftyp", List({Tag("avcs"), 0}))), "AVC image brand taken for a movie");
+    auto tagged = Pcm(Sound(Tag("sowt"), 1, 8, 8000), Raw({1, 2, 3, 4}), 4, 1);
+    tagged.moovTail = Box("udta", Join({Box("titl", List({0, 0x15c74869, 0})), Box("chpl", List({0, 0})), Box("free", {})}));
+    const auto reported = formats.convert("mov", "raw", tagged.build());
+    Check(reported && std::any_of(reported.report.begin(), reported.report.end(), [](const auto& e) { return e.first == "tags_dropped" && e.second == "2"; }), "3GPP asset tags not reported");
     registry::Options options; options.set("audio_track", "2");
     Check(formats.convert("mov", "raw", formats.samples()[2].bytes, options).failure->code == "no_audio_track", "audio_track option");
     options.set("audio_track", "0");

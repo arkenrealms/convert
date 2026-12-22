@@ -183,7 +183,7 @@ struct Movie {
     bool fragmented = false;      // mvex present
     std::uint32_t fragments = 0;  // moof boxes
     std::uint32_t orphanFragments = 0; // traf boxes for unknown track ids, ignored
-    std::uint32_t tags = 0;       // ilst items plus classic QuickTime user data text, not carried by any model
+    std::uint32_t tags = 0;       // ilst items, classic QuickTime user data text, 3GPP asset boxes and Nero chapters, not carried by any model
     std::uint32_t pictures = 0;   // covr images among them
     std::optional<Gapless> gapless; // iTunSMPB
 };
@@ -227,6 +227,7 @@ struct PcmReport {
     std::uint64_t leadingFramesTrimmed = 0, trailingFramesTrimmed = 0; // single edit
     std::uint32_t editsApplied = 0;    // non-empty edits
     std::uint64_t emptyFrames = 0;     // empty edits: presentation delay, not written as silence
+    std::uint64_t timelineGapFrames = 0; // holes between fragments (tfdt jumps): the audio is joined, no silence is written
     bool channelsReordered = false;    // a declared layout was brought into WAVE order
     bool channelLayoutIgnored = false; // a declared layout has no WAVE equivalent
     bool companded = false;            // ulaw/alaw expanded to 16 bits

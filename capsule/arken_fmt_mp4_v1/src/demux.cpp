@@ -164,9 +164,16 @@ private:
             Box box;
             for (std::uint64_t at = udta.body; next(at, udta.end, box);) {
                 if (box.type == Tag("meta")) metadata(box);
-                else if ((box.type >> 24) == 0xa9) ++movie_.tags; // classic QuickTime international text
+                else if ((box.type >> 24) == 0xa9 || isAssetTag(box.type)) ++movie_.tags; // classic QuickTime international text, 3GPP assets
             }
         } catch (const Stop& stop) { if (stop.error == Error::box_limit) throw; }
+    }
+    // 3GPP TS 26.244 asset information and the Nero chapter list.
+    static bool isAssetTag(std::uint32_t type) {
+        for (const auto known : {Tag("titl"), Tag("dscp"), Tag("cprt"), Tag("perf"), Tag("auth"), Tag("gnre"), Tag("rtng"), Tag("clsf"),
+                 Tag("kywd"), Tag("loci"), Tag("albm"), Tag("yrrc"), Tag("coll"), Tag("thmb"), Tag("chpl")})
+            if (type == known) return true;
+        return false;
     }
     void metadata(const Box& meta) {
         try {
@@ -768,7 +775,8 @@ Trim AudioTrimming(const Movie& movie, const Track& track, std::uint32_t sampleR
     const auto wanted = Rescale(main->duration, track.timescale, movie.timescale);
     // Media ticks per movie tick, rounded up: a difference below it is only rounding.
     const auto tick = movie.timescale ? (std::uint64_t(track.timescale) + movie.timescale - 1) / movie.timescale : 1;
-    const bool toEnd = wanted >= available || available - wanted < tick;
+    // Without a movie timescale the edit length has no meaning; the media itself is still complete.
+    const bool toEnd = movie.timescale == 0 || wanted >= available || available - wanted < tick;
     trim.frames = Rescale(toEnd ? available : wanted, sampleRate, track.timescale);
     return trim;
 }
