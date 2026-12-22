@@ -19,11 +19,12 @@ The root build (`CMakeLists.txt`, `lib.manifest.json`) produces one executable,
 | --- | --- | --- | --- | --- | --- |
 | libheif | 1.23.7 | LGPL-3.0-or-later | `libheif-1.23.7-hevc-av1-v1` | yes (6 exact-file replacements; build files, one added `#include`, Wasm-only conditionals) | HEIC decode, still-AVIF decode and encode (`ARKEN_IMAGE_CODECS_V1_HEIF` ON), admitted by `convert_file` in the standalone server only |
 | libde265 | 1.1.3 | LGPL-3.0-or-later | `libde265-1.1.3-v2` | yes (2 exact-file replacements; build files only) | HEVC decoding for libheif |
-| LAME (libmp3lame) | 3.100 | LGPL-2.0-or-later | `lame-3.100-v1` | no source changes (selected files, explicit compile definitions) | MP3 encoding (`wav_to_mp3`, `flac_to_mp3`, `convert_audio` to `mp3`) |
+| LAME (libmp3lame) | 3.100 | LGPL-2.0-or-later | `lame-3.100-v1` | no source changes (selected files, explicit compile definitions) | MP3 encoding (`wav_to_mp3`, `flac_to_mp3`, `convert_audio` and `convert_file` to `mp3`) |
 
-Everything else in the binary (first-party code, stb, skcms, libwebp, libFLAC, libogg,
-libvorbis, Opus, minimp3, nlohmann/json, libaom) is under MIT, BSD, CC0 or the AOM terms
-and is, in the LGPL's vocabulary, part of the "Application" (LGPL-3.0) or the "work that
+Everything else in the binary (first-party code and the other libraries listed in
+`THIRD_PARTY_NOTICES.md`, including those that format capsules under `capsule/arken_fmt_*_v1`
+link) is under other licences, none of them GPL or LGPL; the licence audit at the top of that
+file names the ones with special conditions. All of it is, in the LGPL's vocabulary, part of the "Application" (LGPL-3.0) or the "work that
 uses the Library" (LGPL-2.0). The C library, C++ standard library and libm are linked
 dynamically from the operating system.
 
@@ -78,7 +79,8 @@ distributor does each of the following:
 ### 2.2 LAME: Library GPL 2.0 §6
 
 LAME's `COPYING` is the GNU Library General Public License version 2 (June 1991); the
-source headers allow "any later version". Under §6 the executable may be distributed under
+source headers allow "any later version". `libmp3lame/gain_analysis.c` and its header
+instead name version 2.1 "or (at your option) any later version"; the archive holds no copy of that text. Under §6 the executable may be distributed under
 terms of the distributor's choice provided "the terms permit modification of the work for
 the customer's own use and reverse engineering for debugging such modifications", and:
 
@@ -99,6 +101,12 @@ the customer's own use and reverse engineering for debugging such modifications"
   with the OS are excepted).
 - [ ] **No additional restrictions** (§10 of that licence): no further restrictions on
   the recipients' exercise of the rights granted.
+
+One compiled file needs a separate look: `libmp3lame/fft.c` carries the same LGPL terms, but one of
+its authors writes in it that the routine is "kind of a derivative of a routine I once authored
+and released under the GPL, so it may fall under the free software foundation's restrictions". The
+LAME project distributes the file under the LGPL. Whoever reviews this checklist should decide
+whether that remark matters.
 
 LAME's separate `LICENSE` file is an FAQ note, not licence terms. It recommends linking
 LAME "as separate library" and asks that modifications be released back to the project;
@@ -179,10 +187,10 @@ need for section 2 entirely (the remaining licences need only the notices).
   `lame-3.100-v1` recipe. Removing LAME is a code change (an option in the audio capsule
   that drops the recipe, the encoder in `src/mp3.cpp` and the MP3 output from the command
   schemas), not a configuration change.
-- Tools affected: `wav_to_mp3` and `flac_to_mp3` disappear, and `convert_audio` loses `mp3`
-  as an output format. MP3 *decoding* (`mp3_to_wav`, `convert_audio` from `mp3`) stays,
+- Tools affected: `wav_to_mp3` and `flac_to_mp3` disappear, and `convert_audio` and
+  `convert_file` lose `mp3` as an output format. MP3 *decoding* (`mp3_to_wav`, `convert_audio` from `mp3`) stays,
   because it uses minimp3 (CC0-1.0).
 
-With both groups removed, the binary contains only MIT, BSD, CC0 and Unlicense-alternative
-code, and `THIRD_PARTY_NOTICES.md` (minus the removed sections) is the remaining
-obligation.
+With both groups removed, no LGPL code remains in the binary. The remaining obligations are
+those in `THIRD_PARTY_NOTICES.md` (minus the removed sections), including the conditions in its
+licence audit.
