@@ -255,9 +255,17 @@ void Render(const Column& column, Bytes value, const Options& options, std::uint
                     return;
                 case Logical::time: {
                     const auto units = UnitsPerSecond(kind.fraction);
-                    if (stored < 0 || stored / units >= secondsPerDay) outside("time of day");
+                    const auto day = secondsPerDay * units;
+                    auto time = stored;
+                    // Moving a zoned time to UTC can cross midnight; some writers keep the offset.
+                    // 24:00:00 itself is a valid end of day.
+                    if (kind.utc && ((time < 0 && time >= -day) || (time > day && time < 2 * day))) {
+                        time += time < 0 ? day : -day;
+                        ++report.wrappedTimes;
+                    }
+                    if (time < 0 || time > day) outside("time of day");
                     cell.kind = CellKind::date;
-                    AppendTime(cell.value, stored / units, static_cast<std::uint64_t>(stored % units), kind.fraction);
+                    AppendTime(cell.value, time / units, static_cast<std::uint64_t>(time % units), kind.fraction);
                     return;
                 }
                 case Logical::timestamp: {

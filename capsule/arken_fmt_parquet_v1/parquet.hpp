@@ -58,6 +58,7 @@ struct ReadReport {
     std::uint64_t checkedPages = 0;          // pages whose CRC-32 was present and matched
     std::uint64_t nonFiniteNumbers = 0;      // NaN and infinities, written as text
     std::uint64_t wrappedIntegers = 0;       // stored value outside its declared 8/16-bit width, reduced to it
+    std::uint64_t wrappedTimes = 0;          // UTC times of day that crossed midnight, reduced to 0..24 h
     std::uint64_t ignoredAnnotations = 0;    // columns whose logical type is unknown or does not fit the stored type
     std::uint64_t hexColumns = 0, base64Columns = 0;
     std::uint64_t utcTimeColumns = 0;        // TIME columns flagged as adjusted to UTC (the flag is not in the text)

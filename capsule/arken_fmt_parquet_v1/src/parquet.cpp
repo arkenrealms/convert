@@ -340,10 +340,14 @@ private:
     Bytes levelsV2(const Column& column, const ColumnChunk& chunk, const PageHeader& header, Bytes stored, std::size_t expected,
                    std::vector<std::uint8_t>& buffer, std::size_t count) {
         if (header.rows != header.values) fail(Error::malformed_page, column, "has a page whose row count is wrong");
-        if (header.definitionBytes < 0 || header.repetitionBytes != 0) fail(Error::malformed_page, column, "has a page with invalid level sizes");
-        const auto bytes = static_cast<std::size_t>(header.definitionBytes);
+        if (header.definitionBytes < 0 || header.repetitionBytes < 0) fail(Error::malformed_page, column, "has a page with invalid level sizes");
+        // Some writers store repetition levels for flat columns too; they can only be zero.
+        const auto repetition = static_cast<std::size_t>(header.repetitionBytes);
+        const auto bytes = repetition + static_cast<std::size_t>(header.definitionBytes);
         if (bytes > stored.size() || bytes > expected) fail(Error::malformed_page, column, "has a page with invalid level sizes");
-        if (column.optional) levels(column, stored.first(bytes), count);
+        if (column.optional) levels(column, stored.subspan(repetition, bytes - repetition), count);
+        // A page of nulls needs nothing from its value section, so any codec will do.
+        if (column.optional && chunk.codec > 2 && std::find(levels_.begin(), levels_.end(), 1u) == levels_.end()) return {};
         const auto data = stored.subspan(bytes);
         if (!header.isCompressed) {
             if (data.size() != expected - bytes) fail(Error::malformed_page, column, "has a page whose sizes disagree");

@@ -100,7 +100,7 @@ int CompareDirectory(const fs::path& root, bool verbose, bool strict) {
         ++tally[status.substr(0, status.find_first_of(" :"))];
         const bool bad = status.starts_with("WRONG") || (strict && !status.starts_with("equal") && !status.starts_with("rejected as"));
         failures += bad;
-        if (verbose || bad) std::printf("%s: %s\n", fs::relative(path, root).c_str(), status.c_str());
+        if (verbose || bad) std::printf("%s: %s\n", path.lexically_relative(root).c_str(), status.c_str());
     }
     for (const auto& [name, count] : tally) std::printf("%s: %d\n", name.c_str(), count);
     if (files.empty()) return 1;

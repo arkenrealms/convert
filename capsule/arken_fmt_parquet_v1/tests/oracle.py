@@ -2,7 +2,7 @@
 """Independent oracle for arken_fmt_parquet_v1 (pyarrow and numpy; test tool only).
 
   oracle.py generate DIR        write fixtures with pyarrow, plus the values pyarrow reads back
-  oracle.py corpus SOURCE DIR   link every .parquet file below SOURCE into DIR with pyarrow's values
+  oracle.py corpus SOURCE DIR   link every Parquet file below SOURCE into DIR with pyarrow's values
 """
 import datetime, decimal, os, random, struct, sys, uuid
 import numpy as np
@@ -32,6 +32,8 @@ def fraction(value, digits):
 
 
 def time_text(value, digits):
+    if not 0 <= value <= DAY * 10 ** digits:
+        value %= DAY * 10 ** digits
     seconds, rest = divmod(value, 10 ** digits)
     return "%02d:%02d:%02d" % (seconds // 3600, seconds // 60 % 60, seconds % 60) + fraction(rest, digits)
 
@@ -105,7 +107,7 @@ def escape(text):
 def expect(path, out, **options):
     file = pq.ParquetFile(path, **options)
     columns = []
-    if any(file.schema.column(i).max_repetition_level or "." in file.schema.column(i).path for i in range(len(file.schema))):
+    if any(file.schema.column(i).max_repetition_level or file.schema.column(i).path != file.schema.column(i).name for i in range(len(file.schema))):
         raise ValueError("nested")
     table = file.read()
     for i in range(len(file.schema)):
@@ -243,7 +245,7 @@ def corpus(source, root):
     os.makedirs(root, exist_ok=True)
     for folder, _, names in os.walk(source):
         for name in sorted(names):
-            if ".parquet" not in name:
+            if ".parq" not in name:
                 continue
             path = os.path.join(folder, name)
             target = os.path.join(root, os.path.relpath(path, source).replace(os.sep, "__"))

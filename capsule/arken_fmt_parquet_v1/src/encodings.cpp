@@ -95,8 +95,8 @@ void DeltaStrings(Bytes data, std::size_t count, Values& out) {
 
 std::string EncodingName(std::int32_t encoding) {
     constexpr std::string_view names[] = {"PLAIN", "GROUP_VAR_INT", "PLAIN_DICTIONARY", "RLE", "BIT_PACKED", "DELTA_BINARY_PACKED",
-        "DELTA_LENGTH_BYTE_ARRAY", "DELTA_BYTE_ARRAY", "RLE_DICTIONARY", "BYTE_STREAM_SPLIT"};
-    if (encoding >= 0 && encoding < 10) return std::string(names[encoding]);
+        "DELTA_LENGTH_BYTE_ARRAY", "DELTA_BYTE_ARRAY", "RLE_DICTIONARY", "BYTE_STREAM_SPLIT", "ALP"};
+    if (encoding >= 0 && encoding < 11) return std::string(names[encoding]);
     return "number " + std::to_string(encoding);
 }
 std::string_view PhysicalName(Physical type) noexcept {

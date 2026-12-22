@@ -180,8 +180,13 @@ void Types() {
     Expect(Int32File({-128, 127}, 15), CellKind::number, {"-128", "127"}, "int8");
     Check(Read(Int32File({-1, 300}, 11)).report.wrappedIntegers == 2, "values outside uint8 are not reported");
     Expect(Int32File({0, 86399999, 3723000}, 7), CellKind::date, {"00:00:00", "23:59:59.999", "01:02:03"}, "time millis");
-    Fails(Int32File({86400000}, 7), Error::invalid_value, "24:00", "'c'");
-    Fails(Int32File({-1}, 7), Error::invalid_value, "negative time");
+    // The converted type is UTC-adjusted: a time that crossed midnight wraps, others are errors.
+    Expect(Int32File({86400000, -1, 86400001, -86400000}, 7), CellKind::date, {"24:00:00", "23:59:59.999", "00:00:00.001", "00:00:00"}, "UTC time across midnight");
+    Check(Read(Int32File({86400000, -1, 86400001}, 7)).report.wrappedTimes == 2, "wrapped times not reported");
+    Fails(Int32File({86400000 * 2}, 7), Error::invalid_value, "48:00", "'c'");
+    Fails(Int32File({-86400001}, 7), Error::invalid_value, "less than a day before midnight");
+    Fails(Int32File({86400001}, -1, Unit(7, false, 1)), Error::invalid_value, "local time after midnight");
+    Fails(Int32File({-1}, -1, Unit(7, false, 1)), Error::invalid_value, "negative local time");
     Expect(Int64File({-1, INT64_MIN, INT64_MAX}, -1), CellKind::number, {"-1", "-9223372036854775808", "9223372036854775807"}, "int64");
     Expect(Int64File({-1}, 14), CellKind::number, {"18446744073709551615"}, "uint64");
     Expect(Int64File({0, -1, 1709168523004}, 9), CellKind::date, {"1970-01-01T00:00:00Z", "1969-12-31T23:59:59.999Z", "2024-02-29T01:02:03.004Z"}, "timestamp millis");
@@ -278,6 +283,7 @@ void Encodings() {
     optional.pages = PageV2(5, 2, 5, 0, Bits("10110"), Ints({1, 3, 4}, 4));
     Expect(File({optional}, 5), CellKind::number, holes, "optional V2");
     Check(Read(File({optional}, 5)).report.nullCells == 2, "null count");
+    Expect(File({Make(1, PageV2(2, 0, 2, 0, "", std::string("\x04\0", 2) + Ints({1, 2}, 4), -1, -1, 2))}, 2), CellKind::number, {"1", "2"}, "V2 with zero repetition levels");
     optional.pages = Page(5, 0, Le(2, 4) + "\x0a" + '\0');
     Expect(File({optional}, 5), CellKind::number, {"", "", "", "", ""}, "all null");
     // Dictionaries: both encoding numbers, runs, zero width, several pages, plain fallback.
@@ -337,7 +343,7 @@ void Encodings() {
     packed.pages = PageV2(1, 0, 1, 0, "", Ints({4}, 4), -1, 0);
     Expect(File({packed}, 1), CellKind::number, {"4"}, "V2 without compression");
     optional.codec = 6;
-    optional.pages = PageV2(2, 2, 2, 0, std::string("\x04\0", 2), "junk", 2);
+    optional.pages = PageV2(2, 2, 2, 0, std::string("\x04\0", 2), "junk", 3);
     Expect(File({optional}, 2), CellKind::number, {"", ""}, "ZSTD column without values");
     // Checksums.
     const std::int64_t good = static_cast<std::int32_t>(0xed82cd11u), bad = good + 1;
@@ -440,7 +446,8 @@ void Rejections() {
     pages(Error::unsupported_encoding, "level encoding", Page(2, 0, Le(0, 4), -1, 5), 1, 1);
     pages(Error::malformed_page, "V2 null count", PageV2(2, 1, 2, 0, "", Ints({1, 2}, 4)));
     pages(Error::malformed_page, "V2 row count", PageV2(2, 0, 1, 0, "", Ints({1, 2}, 4)));
-    pages(Error::malformed_page, "V2 repetition levels", PageV2(2, 0, 2, 0, "", Ints({1, 2}, 4), -1, -1, 2));
+    pages(Error::malformed_page, "V2 negative repetition levels", PageV2(2, 0, 2, 0, "", Ints({1, 2}, 4), -1, -1, -1));
+    pages(Error::malformed_page, "V2 levels past the page", PageV2(2, 0, 2, 0, "", Ints({1, 2}, 4), -1, -1, 9));
     pages(Error::malformed_page, "no dictionary", Page(2, 8, std::string("\0\x04", 2)));
     const auto dictionary = Dictionary(1, Ints({5}, 4));
     pages(Error::malformed_page, "two dictionaries", dictionary + dictionary + Page(2, 8, std::string("\0\x04", 2)));
@@ -452,7 +459,8 @@ void Rejections() {
     pages(Error::corrupt_values, "short dictionary", Dictionary(2, Ints({5}, 4)) + Page(2, 8, std::string("\0\x04", 2)));
     pages(Error::unsupported_encoding, "stream split booleans", Page(2, 9, "ab"), 0);
     pages(Error::unsupported_encoding, "delta doubles", Page(2, 5, Delta({1, 2})), 5);
-    pages(Error::unsupported_encoding, "unknown encoding", Page(2, 10, "ab"), 5);
+    pages(Error::unsupported_encoding, "ALP", Page(2, 10, "ab"), 5);
+    pages(Error::unsupported_encoding, "unknown encoding", Page(2, 77, "ab"), 5);
     pages(Error::corrupt_values, "delta count", Page(2, 5, Delta({1, 2, 3})));
     pages(Error::corrupt_values, "delta block size", Page(2, 5, Varint(100) + Varint(4) + Varint(2) + Varint(0)));
     pages(Error::corrupt_values, "delta without miniblocks", Page(2, 5, Varint(128) + Varint(0) + Varint(2) + Varint(0)));
