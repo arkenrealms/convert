@@ -405,6 +405,10 @@ void Scenes() {
     r = Reads(many);
     Check(r.mesh.vertexCount() == 8 && Near(r.mesh.positions, {1, 0, 0, 0, 0, 0, 0, -1, 0, 1, -1, 0, 2, 0, 0, 3, 0, 0, 3, 1, 0, 2, 1, 0})
         && Value(r.report, "extensions_ignored") == "1" && Value(r.report, "mesh_instances") == "2", "instanced node");
+    auto tagged = many;
+    tagged.rest = Replace(many.rest, "\"TRANSLATION\"", "\"_FEATURE_ID_0\":0,\"TRANSLATION\"");
+    const auto tags = Reads(tagged);
+    Check(tags.mesh.positions == r.mesh.positions && Value(r.report, "attributes_ignored").empty() && Value(tags.report, "attributes_ignored") == "1", "instance attribute ignored without a report");
     many.rest = Replace(many.rest, "\"ROTATION\":" + std::to_string(q), "\"SCALE\":0");
     Fails(many, "invalid_accessor");
     r = Reads(with(R"("nodes":[{"mesh":0,"skin":0,"extensions":{"KHR_node_visibility":{"visible":false}}}])"));
@@ -448,7 +452,11 @@ void Rejections() {
     swap("\"scene\":0", "\"images\":[{\"uri\":\"a.png\"}]", "external_resource");
     swap("\"uri\"", "\"url\"", "missing_buffer");
     swap("\"scene\":0", "\"scene\":0,\"scene\":0", "invalid_json");
+    swap("\"scene\":0", "\"scene\":0,\"sc\\u0065ne\":0", "invalid_json"); // the same key, spelled differently
     Check(bool(gltf::ReadGltf(Raw(Replace(good, "data:application/octet", "DATA:application\\/octet")))), "escaped data URI");
+    // Keys may be spelled with escapes; both a required and an optional one must be recognised.
+    Check(bool(gltf::ReadGltf(Raw(Replace(good, "\"POSITION\"", "\"POSITI\\u004fN\"")))), "escaped attribute name");
+    FailsText(Replace(good, "\"scene\":0", "\"sc\\u0065ne\":1"), "index_range");
     for (const std::string_view name : {"KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_meshopt_compression", "ACME_new_geometry"}) {
         const auto r = gltf::ReadGltf(Raw(Replace(good, "\"scene\":0", "\"extensionsRequired\":[\"" + std::string(name) + "\"]")));
         Check(!r && r.failure->code == "unsupported_extension" && (r.failure->message.find(name) != std::string::npos) == !name.starts_with("ACME"), "required extension");

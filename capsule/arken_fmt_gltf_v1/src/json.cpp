@@ -124,6 +124,11 @@ Json::Ref Json::parse(std::uint32_t depth) {
                     space();
                 }
                 const auto child = parse(depth + 1);
+                if (const auto name = text_.substr(keyBegin, keySize); object && name.find('\\') != std::string_view::npos) {
+                    keyBegin = static_cast<std::uint32_t>(escapedKeys_.size());
+                    escapedKeys_.push_back(unescape(name));
+                    values_[child].keyEscaped = true;
+                }
                 values_[child].keyBegin = keyBegin;
                 values_[child].keySize = keySize;
                 if (last) values_[last].next = child;
@@ -214,7 +219,9 @@ std::uint64_t Json::integer(Ref object, std::string_view name, std::uint64_t abs
 }
 std::string Json::string(Ref v) const {
     if (type(v) != Type::string) WrongType();
-    const auto text = raw(v);
+    return unescape(raw(v));
+}
+std::string Json::unescape(std::string_view text) {
     std::string out;
     out.reserve(text.size());
     const auto unit = [&](std::size_t at) {
