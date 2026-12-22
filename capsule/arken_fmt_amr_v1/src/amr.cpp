@@ -15,7 +15,7 @@ constexpr std::array<std::uint8_t, 16> payloadNarrow{12, 13, 15, 17, 19, 20, 26,
     reserved, reserved, reserved, reserved, reserved, reserved, 0};
 constexpr std::array<std::uint8_t, 16> payloadWide{17, 23, 32, 36, 40, 46, 50, 58, 60, 5,
     reserved, reserved, reserved, reserved, 0, 0};
-constexpr std::uint32_t typeNoData = 15, typeLost = 14;
+constexpr std::uint32_t typeLost = 14;
 
 bool StartsWith(Bytes b, std::string_view text) {
     return b.size() >= text.size() && std::equal(text.begin(), text.end(), b.begin(),
