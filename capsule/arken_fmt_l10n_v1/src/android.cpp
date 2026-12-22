@@ -234,6 +234,7 @@ Encoded WriteAndroid(const Table& table, const WriteOptions&, const Limits& limi
         DropHeaders(w);
         std::vector<Resource> resources;
         std::map<std::string, std::size_t> groups; // kind, key, product -> resource
+        std::map<std::string, std::uint64_t> serials; // last suffix given to a rewritten name
         std::set<std::string> written;             // kind-class, name, product
         for (const auto& u : w.units) {
             Resource::Kind kind = u.plural.empty() ? Resource::string : Resource::plurals;
@@ -262,9 +263,10 @@ Encoded WriteAndroid(const Table& table, const WriteOptions&, const Limits& limi
             const auto scope = std::string(kind == Resource::string ? "s" : kind == Resource::array ? "a" : "p") + product + '\1';
             if (name != key) {
                 w.counts.add("names_rewritten");
-                for (std::size_t n = 2; written.contains(scope + name); ++n) {
-                    if (n > 10000) Fail("duplicate_key", "Too many keys become the same Android resource name.");
-                    name = wanted + "_" + std::to_string(n);
+                if (written.contains(scope + name)) {
+                    auto& n = serials.try_emplace(scope + wanted, 1).first->second; // never restarts, so this stays linear
+                    do name = wanted + "_" + std::to_string(++n);
+                    while (written.contains(scope + name));
                 }
             }
             if (!written.insert(scope + name).second) Fail("duplicate_key", "Two rows have the same resource name.");

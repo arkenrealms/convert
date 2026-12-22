@@ -307,13 +307,13 @@ bool LooksLikeArb(Bytes bytes) {
     if (!Trim(text).starts_with('{')) return false;
     if (text.find("\"@@locale\"") != std::string::npos) return true;
     // "id": "text", ... "@id": {
-    for (auto at = text.find("\"@"); at != std::string::npos; at = text.find("\"@", at + 2)) {
+    int tries = 32;
+    for (auto at = text.find("\"@"); at != std::string::npos && tries-- > 0; at = text.find("\"@", at + 2)) {
         const auto end = text.find('"', at + 2);
         if (end == std::string::npos) return false;
         const auto id = text.substr(at + 2, end - at - 2);
         const auto rest = Trim(std::string_view(text).substr(end + 1, 16));
         if (!id.empty() && id.size() < 256 && rest.starts_with(':') && Trim(rest.substr(1)).starts_with('{') && text.find("\"" + id + "\"") != std::string::npos) return true;
-        if (at > 32768) return false;
     }
     return false;
 }

@@ -237,6 +237,9 @@ void Xliff() {
         "<segment state=\"final\"><source>Two<ph id=\"2\" equiv=\"%d\"/></source><target>Zwei</target></segment></unit></group></file></xliff>",
         {{"u", "One b. Two%d", "Eins. Zwei", "", "", "", "state=final"}}, "XLIFF 2.0 segments");
     Check(Count(v2, "segments_joined") == "2", "segments not counted");
+    Reads(l10n::ReadXliff, "<xliff xmlns=\"urn:oasis:names:tc:xliff:document:2.0\" xmlns:p=\"urn:oasis:names:tc:xliff:pgs:1.0\" version=\"2.2\" srcLang=\"en\"><file id=\"f\"><unit id=\"u\" name=\"n\" p:switch=\"plural:c\">"
+        "<segment p:case=\"0\"><source>none</source></segment><segment p:case=\"other\"><source><ph id=\"1\" disp=\"c\"/> files</source><target>x</target></segment></unit></file></xliff>",
+        {{"n[0]", "none", "", "", "", "", ""}, {"n", "c files", "x", "", "", "other", ""}}, "XLIFF 2.2 plural cases");
     Reads(l10n::ReadXliff, "<xliff version=\"1.1\"><file original=\"a\"><body><trans-unit id=\"k\"><source>1</source></trans-unit></body></file><file original=\"b\"><body><trans-unit id=\"k\"><source>2</source></trans-unit></body></file></xliff>",
         {{"k", "1", "", "a", "", "", ""}, {"k", "2", "", "b", "", "", ""}}, "two files");
     const auto wrap = [](const std::string& body, const std::string& version = "1.2") { return "<xliff version=\"" + version + "\"><file original=\"a\"><body>" + body + "</body></file></xliff>"; };
