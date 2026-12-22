@@ -271,10 +271,11 @@ void Views(const Buffer& bytes) {
     Check(bool(dates) && Cell(dates, 1, 0) == "2025-03-01" && Cell(dates, 1, 1) == "1970", "date functions");
     const auto dup = read("dup");
     Check(bool(dup) && Cell(dup, 0, 0) == "a" && Cell(dup, 0, 1) != "a", "duplicate view columns");
+    Check(Cell(read("big"), 1, 0).size() == 200'000, "long view value");
     const auto endless = read("endless_rows", 5);
     Check(bool(endless) && endless.table.rows.size() == 6 && endless.summary.rowsOmittedUnknown, "row_limit on a view");
     const std::vector<std::pair<std::string, Error>> refused{{"endless", Error::step_limit}, {"costly", Error::step_limit}, {"alike", Error::step_limit},
-        {"cartesian", Error::step_limit}, {"huge", Error::cell_size_limit}, {"big", Error::cell_size_limit}, {"clock", Error::clock_refused},
+        {"cartesian", Error::step_limit}, {"huge", Error::cell_size_limit}, {"clock", Error::clock_refused},
         {"stamp", Error::function_refused}, {"localt", Error::unsupported_schema}, {"rnd", Error::function_refused}, {"rndb", Error::function_refused},
         {"each", Error::view_refused}, {"eachcount", Error::view_refused}, {"pragcount", Error::unsupported_schema}, {"prag", Error::unsupported_schema}, {"jobj", Error::function_refused}, {"jgroup", Error::function_refused},
         {"missing", Error::unsupported_schema}, {"nofunc", Error::unsupported_schema}, {"loop", Error::unsupported_schema}};

@@ -362,7 +362,16 @@ Result Read(std::span<const std::byte> source, const ReadOptions& options, const
         Session session(limits);
         Selection selection;
         auto error = Open(session, source, options, every, result.summary, selection);
-        if (error == Error::none) error = fill(session, selection, options, limits, result);
+        if (error == Error::none) {
+            const auto catalogue = result.summary;
+            error = fill(session, selection, options, limits, result);
+            if (error == Error::cell_size_limit && catalogue.selectedIsView) { // tiles in MBTiles files, for example
+                session.allowLongValues();
+                result = Result{};
+                result.summary = catalogue;
+                error = fill(session, selection, options, limits, result);
+            }
+        }
         if (error != Error::none) return failed(error);
         return result;
     } catch (const std::bad_alloc&) {
@@ -419,7 +428,7 @@ std::string_view ErrorMessage(Error error) noexcept {
     case Error::invalid_header: return "The SQLite database header is not valid.";
     case Error::corrupt_database: return "The database is corrupt: its schema or page structure failed verification.";
     case Error::unsupported_schema: return "The table or view needs a function, collation, module or syntax that is not available here.";
-    case Error::no_tables: return "The database holds no user table.";
+    case Error::no_tables: return "The database holds no user table (a database in WAL mode may keep its content in a separate -wal file).";
     case Error::table_not_found: return "The database has no table or view with the requested name.";
     case Error::virtual_table: return "The requested table is a virtual table (full-text, R-Tree or an extension); select one of its shadow tables instead.";
     case Error::table_limit: return "The database defines more than 4096 tables and views.";
