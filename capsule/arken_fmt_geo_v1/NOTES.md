@@ -28,7 +28,7 @@ Options: `flatten_points` (all readers), `pretty` (GeoJSON writer), `lines_as=tr
 ## KML
 
 - Each Placemark is a Feature; its XML id is the feature id. Point, LineString, LinearRing (a
-  LineString), Polygon with holes, Model (its Location), `gx:Track` and `gx:MultiTrack`. MultiGeometry
+  LineString), Polygon with holes, Model (its Location, none if absent), `gx:Track` and `gx:MultiTrack`. MultiGeometry
   becomes MultiPoint, MultiLineString or MultiPolygon when its parts share a type, otherwise a
   GeometryCollection; nested collections are flattened. A Placemark without geometry has `null`.
 - Properties: `name`, `description`, `address`, `phoneNumber`, `snippet`, `visibility`, `open`,
@@ -73,12 +73,15 @@ One row per position: `lat`, `lon`, `ele` (when any position has one, else `null
 properties. When the file holds anything but Points, `feature` and `part` (both from 0) follow, so that lines can be
 told apart. Nested values become JSON text. A property that would collide is prefixed `property_`, a
 per-position one `point_`. Closing positions of rings are listed. No position at all is `no_points`.
+Collection members (`name`, `metadata`, `bbox`, ...), feature ids and foreign members have no place in the rows and
+are counted.
 
 ## XML reader
 
 XML 1.0 with namespaces; UTF-8, UTF-16 (with a byte-order mark), US-ASCII, ISO-8859-1 and
 Windows-1252. Any DOCTYPE is `doctype_forbidden`; only the five predefined entities and character
-references exist. Undeclared prefixes are tolerated and counted. Neither parsing nor walking recurses.
+references exist. Undeclared prefixes are tolerated and counted. A GPX root with an
+undeclared prefix is read when its children use the same prefix. Neither parsing nor walking recurses.
 
 ## Limits
 
@@ -91,7 +94,7 @@ foreign `crs` (`unsupported_crs`).
 
 ## Evidence
 
-- `tests/geo_tests.cpp`: 129,274 checks: exact mappings, round trips, every rejection, truncation at every
+- `tests/geo_tests.cpp`: 129,288 checks: exact mappings, round trips, every rejection, truncation at every
   byte, 3,000 seeded mutations of each of 7 sources to all three outputs (every output is read
   back), budget boundaries by bisection, determinism, the registry route of each sample. Clean under
   AddressSanitizer and UndefinedBehaviorSanitizer with libstdc++ assertions.
