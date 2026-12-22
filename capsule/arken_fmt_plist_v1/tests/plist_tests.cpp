@@ -489,6 +489,11 @@ void Writing() {
     Check(dump == "D2026-01-31T12:00:00.75Z\n" && stamp.datesRounded == 0, "binary date fraction");
     std::tie(dump, stamp) = stamped("2026-01-31T12:00:00.123456789Z", Flavour::binary);
     Check(stamp.datesRounded == 1, "binary date rounding not counted");
+    // Finer than a nanosecond: one date is one count, in the counter of its flavour.
+    std::tie(dump, stamp) = stamped("2026-01-31T12:00:00.1234567891Z", Flavour::binary);
+    Check(stamp.datesRounded == 1 && stamp.dateFractions == 0, "binary date rounding counted twice");
+    std::tie(dump, stamp) = stamped("2026-01-31T12:00:00.0000000001Z", Flavour::xml);
+    Check(dump == "D2026-01-31T12:00:00Z\n" && stamp.dateFractions == 1 && stamp.datesRounded == 0, "XML date fraction below a nanosecond");
     std::tie(dump, stamp) = stamped("2026-01-31", Flavour::xml);
     Check(dump == "D2026-01-31T00:00:00Z\n" && stamp.datesAssumedUtc == 1, "bare date");
     std::tie(dump, stamp) = stamped("2026-01-31t12:00:00-02:30", Flavour::xml);
