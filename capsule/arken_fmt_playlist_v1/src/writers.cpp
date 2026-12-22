@@ -38,6 +38,7 @@ Problem ReadRows(Format format, const Table& table, const Limits& limits, Source
     out.rows.reserve(table.rows.size() - 1);
     // width x rows is the size of the table itself, so visiting every unknown cell is linear.
     std::vector<bool> known(width, false);
+    std::uint64_t withoutLocation = 0;
     for (const auto index : at)
         if (index < width) known[index] = true;
     for (std::size_t r = 1; r < table.rows.size(); ++r) {
@@ -63,6 +64,7 @@ Problem ReadRows(Format format, const Table& table, const Limits& limits, Source
         if (format == Format::cue && row.cell[location].empty()) row.cell[location] = row.cell[file];
         if (row.cell[location].empty() && format != Format::xspf) {
             out.tally.add("rows_without_location_dropped");
+            ++withoutLocation;
             continue;
         }
         if (HasControl(row.cell[location]))
@@ -80,6 +82,8 @@ Problem ReadRows(Format format, const Table& table, const Limits& limits, Source
         }
         out.rows.push_back(std::move(row));
     }
+    if (out.rows.empty() && withoutLocation > 0 && format != Format::cue)
+        return Fail("no_entries", "No row of the table holds a location, so the playlist would be empty.");
     return std::nullopt;
 }
 // Free text for a line format: a control character becomes a space.
@@ -231,6 +235,8 @@ Problem Writer::cue(const Row& row) {
         frames = (micro * 75 + 500'000) / 1'000'000;
         if (frames * 1'000'000 != micro * 75) source_.tally.add("index_times_rounded");
     }
+    // Readers take at most six digits of minutes.
+    if (frames >= 1'000'000ull * 60 * 75) return Fail("invalid_index_time", "An index_time is longer than a cue sheet can state.");
     if (known) {
         // Not written, but a reader derives it from the next index time of the same file.
         if (!row.seconds.empty()) source_.tally.add("durations_implied_by_index_time");

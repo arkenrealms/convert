@@ -320,14 +320,19 @@ void Collector::duration(Entry& entry, const Duration& value) {
     if (value.shortened) tally.add("durations_shortened");
     entry.duration = value.value;
 }
+Problem Collector::charge(std::uint64_t bytes) {
+    bytes_ += bytes;
+    if (bytes_ > limits_.maximumModelBytes) return Fail("model_limit", "The playlist needs more memory than this conversion admits.");
+    return std::nullopt;
+}
 Problem Collector::add(Entry&& entry) {
     if (entries.size() >= limits_.maximumEntries) return Fail("entry_limit", "The playlist holds more entries than this conversion admits.");
     using arken::document::v1::tabular::TableCell;
     const std::uint64_t columns = cue_ ? 8 : 5;
-    bytes_ += sizeof(Entry) + columns * sizeof(TableCell) + sizeof(std::vector<TableCell>);
+    std::uint64_t bytes = sizeof(Entry) + columns * sizeof(TableCell) + sizeof(std::vector<TableCell>);
     for (const auto* text : {&entry.location, &entry.title, &entry.artist, &entry.album, &entry.duration, &entry.track, &entry.index, &entry.file})
-        bytes_ += text->size();
-    if (bytes_ > limits_.maximumModelBytes) return Fail("model_limit", "The playlist needs more memory than this conversion admits.");
+        bytes += text->size();
+    if (auto problem = charge(bytes)) return problem;
     if (entry.location.empty()) tally.add("entries_without_location");
     entries.push_back(std::move(entry));
     return std::nullopt;

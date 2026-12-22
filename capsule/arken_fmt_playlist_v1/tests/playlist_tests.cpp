@@ -111,6 +111,8 @@ void M3u() {
     Reads(F, "#EXTALB:Alb\n1\n#EXTALB:Bla\n2\n3\n", {{"1", "", "", "Alb", ""}, {"2", "", "", "Bla", ""}, {"3", "", "", "", ""}});
     Reads(F, "#EXTM3U\n#EXTINF:1,A\n#EXTINF:2,B\nx\n#EXTINF:3,C\n", {{"x", "B", "", "", "2"}}, {{"entry_information_without_location", "2"}});
     Reads(F, "#EXTM3U\n", {}, {{"entries", "0"}});
+    Rejects(F, "#EXTM3U\n#EXTINF:12,A - B\n", "truncated");
+    Rejects(F, "#EXTM3U\n#EXTALB:L\n", "truncated");
     playlist::DecodeOptions whole;
     whole.splitArtist = false;
     Reads(F, "#EXTINF:1,A - B\nx", {{"x", "A - B", "", "", "1"}}, {}, whole);
@@ -159,6 +161,10 @@ void Pls() {
     Reads(F, "audio/x-scpls pls\n[playlist]\nPlaylistName=Mix\nFile1=a\n", {{"a", "", "", "", ""}}, {{"unknown_lines_dropped", "1"}, {"playlist_title", "Mix"}});
     Rejects(F, "File1=a\n", "wrong_format");
     Rejects(F, "[other]\n", "wrong_format");
+    // No entry is a result only when the source says that it is empty.
+    Rejects(F, "[playlist]\n", "malformed_playlist");
+    Rejects(F, "[playlist]\nNumberOfEntries=4\n", "malformed_playlist");
+    Rejects(F, "[playlist]\nNumberOfEntries=0\nTitle1=a\n", "malformed_playlist");
     Check(Writes(F, {header, {"a", "T", "A", "L", "1.4"}, {"b", "X - Y", "", "", ""}}, {{"album_dropped", "1"}, {"ambiguous_artist_titles", "1"}, {"durations_rounded", "1"}})
         == "[playlist]\nFile1=a\nTitle1=A - T\nLength1=1\nFile2=b\nTitle2=X - Y\nLength2=-1\nNumberOfEntries=2\nVersion=2\n", "PLS text");
 }
@@ -232,6 +238,8 @@ void Asx() {
         {{"playlist_title", "caf\xC3\xA9"}, {"references_outside_entries", "1"}, {"repeats_flattened", "1"}, {"repeated_fields_dropped", "1"}, {"encoding", "windows-1252"}});
     Reads(F, "[Reference]\r\nRef1=http://h/a?MSWMExt=.asf\r\nRef2=http://h/b\r\n", {{"http://h/a?MSWMExt=.asf", "", "", "", ""}, {"http://h/b", "", "", "", ""}}, {{"variant", "reference"}});
     Reads(F, "<asx/>", {});
+    Reads(F, "<asx><ref href=\"a\"/></asx>\n<asx><ref href=\"b\"/></asx>", {{"a", "", "", "", ""}}, {{"content_after_end_dropped", "1"}});
+    Reads(F, "<asx><ref href=\"a\"/></asx>\r\n", {{"a", "", "", "", ""}}, {{"content_after_end_dropped", ""}});
     Rejects(F, "<asx><entry><ref href=\"a\"/></entry>", "truncated");
     Rejects(F, "<asx><entry><ref href=\"a", "truncated");
     Rejects(F, "<html><body>404</body></html>", "wrong_format");
@@ -258,6 +266,9 @@ void Cue() {
     Reads(F, "PERFORMER A\nTITLE X\nFILE 1.wav WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nFILE 2.wav WAVE\nPERFORMER B\nTITLE Y\nTITLE Z\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nFILE 3.wav WAVE\nTRACK 02 AUDIO\nINDEX 01 00:00:00\n",
         {{"1.wav", "", "A", "X", "", "1", "00:00:00", "1.wav"}, {"2.wav", "", "B", "Y", "", "1", "00:00:00", "2.wav"}, {"3.wav", "", "B", "Y", "", "2", "00:00:00", "3.wav"}},
         {{"repeated_fields_dropped", "1"}});
+    // Words after the closing quote are counted; a FILE line without a type keeps its whole name.
+    Reads(F, "FILE my song.wav\nTRACK 01 AUDIO\nTITLE \"abc\" lost words\nINDEX 01 00:00:00\n", {{"my song.wav", "abc", "", "", "", "1", "00:00:00", "my song.wav"}},
+        {{"text_after_quotes_dropped", "1"}, {"file_types_other_than_wave", ""}});
     const std::string track = "FILE a WAVE\nTRACK 01 AUDIO\n";
     for (const char* time : {"00:60:00", "00:00:75", "00:00", "0:0:0:0", "a:00:00", "", "-1:00:00"}) Rejects(F, track + "INDEX 01 " + time + "\n", "malformed_cue");
     Rejects(F, track + "INDEX 01 00:00:00\nINDEX 01 00:00:01\n", "malformed_cue");
@@ -274,6 +285,8 @@ void Cue() {
     Refuses(F, {header}, "no_tracks");
     Refuses(F, {header, {"a\"b", "", "", "", ""}}, "unrepresentable_location");
     Refuses(F, {cueHeader, {"a", "", "", "", "", "", "soon", ""}}, "invalid_index_time");
+    Refuses(F, {cueHeader, {"a", "", "", "", "", "", "60000000", ""}}, "invalid_index_time");
+    Check(Data(playlist::Decode(F, Bytes(Writes(F, {cueHeader, {"a", "", "", "", "", "", "59999999", ""}}))))[0][6] == "999999:59:00", "longest index time");
     Rows many{header};
     for (int i = 0; i < 99; ++i) many.push_back({"f" + std::to_string(i), "", "", "", ""});
     Check(Data(playlist::Decode(F, Bytes(Writes(F, many)))).size() == 99, "99 tracks");
@@ -289,6 +302,7 @@ void Writers() {
         const auto decoded = playlist::Decode(format, Bytes(text));
         Check(bool(decoded) && Data(decoded)[0][0] == "a.mp3" && Data(decoded)[0][1] == "T", name + ": reordered columns");
         Refuses(format, {}, "missing_location_column");
+        if (format != Format::xspf) Refuses(format, {header, {"", "lost", "", "", ""}}, format == Format::cue ? "no_tracks" : "no_entries");
         Refuses(format, {{"url", "title"}, {"a", "b"}}, "missing_location_column");
         Refuses(format, {header, {"a", "\xFF", "", "", ""}}, "invalid_text");
         Refuses(format, {header, {"a", "", "", "", ""}}, "invalid_options", {"two\nlines", true});
@@ -402,6 +416,10 @@ void Boundaries() {
     playlist::Limits limits;
     limits.maximumModelBytes = 1'500'000;
     Rejects(Format::m3u, wide, "model_limit", {}, limits);
+    // About 15 GiB of copies: refused before any is made.
+    wide = "#EXTM3U\n#EXTALB:" + std::string(64 * 1024, 'x') + "\n";
+    for (int i = 0; i < 240'000; ++i) wide += "a\n";
+    Rejects(Format::m3u, wide, "model_limit");
 }
 void Mutations() {
     const auto r = Formats();
@@ -442,7 +460,7 @@ void Mutations() {
                 const auto encoded = playlist::Encode(target, table);
                 if (!encoded) {
                     const auto& code = encoded.failure->code;
-                    Check(code == "unrepresentable_location" || (target == Format::cue && code == "no_tracks"), std::string(name) + " writer refused a read table: " + code);
+                    Check(code == "unrepresentable_location" || code == "no_entries" || (target == Format::cue && code == "no_tracks"), std::string(name) + " writer refused a read table: " + code);
                     continue;
                 }
                 const auto back = playlist::Decode(target, encoded.bytes);

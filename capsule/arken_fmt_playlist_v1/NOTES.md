@@ -28,7 +28,8 @@ are counted in `index_time_dropped`.
 Writers find columns by name, ASCII case-insensitively and in any order, and require only
 `location` (`missing_location_column` otherwise). Cells of other columns are counted
 (`other_cells_dropped`); rows without any content are skipped (`empty_rows_skipped`); rows with
-content but no location are dropped and counted, except in XSPF, where a location is optional.
+content but no location are dropped and counted, except in XSPF, where a location is optional. When
+that leaves no row at all the conversion fails (`no_entries`, `no_tracks` for CUE).
 
 Locations are data. They are never opened, resolved, decoded or normalised: percent-escapes,
 backslashes and relative paths stay as written (outer white space is trimmed). A base (`BASE` in
@@ -49,12 +50,13 @@ result; the `encoding` option forces it for M3U, PLS and CUE.
 (option `split_artist`), `#EXTART`, `#EXTALB`, `#PLAYLIST` (report `playlist_title`), `#EXTENC`.
 `#EXTART` wins over the split. A single `#EXTALB` or `#EXTART` ahead of the first entry describes
 the whole list. Attributes, other directives (`#EXTVLCOPT`, `#KODIPROP`, `#EXTGRP`, ...) and
-comments are counted. Any HLS tag of RFC 8216 makes the source an HLS manifest: `hls_manifest`,
+comments are counted. A list that describes a track but holds no location is `truncated`. Any HLS tag of RFC 8216 makes the source an HLS manifest: `hls_manifest`,
 naming media or master. Markup and PLS under an M3U name are `wrong_format`.
 
 **PLS.** `[playlist]` with `FileN`, `TitleN`, `LengthN` in any order and case, ordered by N; gaps,
 a wrong or missing `NumberOfEntries` and lines ahead of the section are tolerated and counted. The
-first value of a repeated key stands.
+first value of a repeated key stands. Without any `FileN` only a declared `NumberOfEntries=0` is an empty
+list; anything else is `malformed_playlist`.
 
 **XSPF.** Versions 0 and 1, any namespace prefix, also without the namespace (counted). Strict
 XML. First `location` of a track; alternates, annotations, `trackNum`, other fields and extensions
@@ -68,13 +70,14 @@ playlist without media entries is `unsupported_variant`; with entries, its rules
 `WM/AlbumTitle`. Case-insensitive, unquoted attributes, bare `&`, unclosed elements, `REF` outside
 an entry. The first `REF` is the location, alternates are counted. `ENTRYREF` becomes a row, never
 followed. Also the `[Reference] Ref1=` form that Windows Media servers send. A metafile without a
-closing `</ASX>` is `truncated`.
+closing `</ASX>` is `truncated`; anything after it is counted (`content_after_end_dropped`).
 
 **CUE.** One row per TRACK. `TITLE` and `PERFORMER` of the track, else the disc's performer; the disc
 title is the album; both may be set again after a later FILE line. INDEX 01 decides which file a
 track belongs to, so sheets whose FILE line stands between INDEX 00 and INDEX 01 read correctly.
 `duration_seconds` is derived (to the millisecond) from the next INDEX 01 of the same file; the
-last track of a file has none. Quoted text runs to the last quote of the line. REM, CATALOG, ISRC,
+last track of a file has none. Quoted text runs to the last quote of the line; words after it are
+counted (`text_after_quotes_dropped`). An unquoted FILE name may lack the type. REM, CATALOG, ISRC,
 FLAGS, SONGWRITER, PREGAP, POSTGAP, CDTEXTFILE, other indexes, unknown lines, non-WAVE file types and
 non-AUDIO tracks are each counted.
 
@@ -133,6 +136,10 @@ back by the reference parsers. No file read differently.
 
 The same tests and the corpus run are clean under AddressSanitizer and UBSan, and 60 MB hostile inputs for
 each reader finish within about two seconds.
+
+An independent review compared 503 M3U files (77,784 entries, mostly iprd) and 150 cue sheets with a second
+parser and with `cueprint`, and 6,000 damaged XSPF files with expat. The differences: the syntax inside the XML
+declaration and undeclared prefixes of skipped elements are not checked, and `cueprint` names the file of INDEX 00.
 
 The corpus led to these changes: performer and title set again per FILE in multi-file cue sheets,
 lines ahead of `[playlist]`, `PlaylistName` in PLS, and counting attributes of the ASX root.

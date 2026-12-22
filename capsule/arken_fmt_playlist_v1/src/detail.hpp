@@ -76,6 +76,7 @@ class Collector {
 public:
     Collector(const Limits& limits, bool cue) : limits_(limits), cue_(cue) {}
     [[nodiscard]] Problem add(Entry&&);
+    [[nodiscard]] Problem charge(std::uint64_t bytes); // counts memory against the model limit before it is used
     [[nodiscard]] Problem field(std::string& target, std::string_view value) const; // trimmed and bounded
     void duration(Entry&, const Duration&);
     [[nodiscard]] Decoded finish(const SourceText&);
