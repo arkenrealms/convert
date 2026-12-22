@@ -332,7 +332,20 @@ std::string_view ReadIndex(Bytes shp, Bytes shx, const Budget& budget, std::vect
         if (used > shp.size()) return "overlapping_records";
         records.push_back({offset + 8, length});
     }
+    if (records.empty() && shp.size() >= headerBytes + 12) return "lists_no_records";
     return {};
+}
+// Whole records of the file's type directly after the length its header declares.
+std::uint64_t RecordsAfter(Bytes shp, std::uint64_t at, std::uint32_t fileType) {
+    std::uint64_t count = 0;
+    for (; shp.size() - at >= 12; ++count) {
+        const std::uint64_t length = std::uint64_t(Be32(shp, at + 4)) * 2;
+        const auto type = Le32(shp, at + 8);
+        if (length < 4 || length > shp.size() - at - 8 || (type != fileType && type != 0)) break;
+        if (type == 0 && Be32(shp, at) == 0) break; // zero padding
+        at += 8 + length;
+    }
+    return count;
 }
 } // namespace
 
@@ -374,7 +387,12 @@ MainFile OpenMainFile(Bytes shp, std::optional<Bytes> shx, const Budget& budget,
             file.usedIndex = true;
             // The index is authoritative; say when the main file holds more than it lists.
             std::uint64_t used = headerBytes;
-            for (const auto& record : file.records) used += record.length ? record.length + 8 : 0;
+            std::uint64_t last = declared; // the index may list records past the declared length
+            for (const auto& record : file.records) {
+                used += record.length ? record.length + 8 : 0;
+                last = std::max(last, record.offset + record.length);
+            }
+            stats.trailingBytes = shp.size() - last;
             if (used < declared) stats.gapBytes = declared - used;
             std::uint64_t scanned = 0, listed = 0;
             for (std::uint64_t at = headerBytes; declared - at >= 12; ++scanned) {
@@ -390,6 +408,10 @@ MainFile OpenMainFile(Bytes shp, std::optional<Bytes> shx, const Budget& budget,
         file.records.clear();
     }
     file.records = Scan(shp, declared, file.shapeType, budget, stats);
+    // Writers set the length last: one that stopped early leaves records behind an "empty" file.
+    stats.recordsAfterEnd = RecordsAfter(shp, declared, file.shapeType);
+    if (file.records.empty() && stats.recordsAfterEnd)
+        Fail("invalid_header", "The shapefile header declares an empty file, but records follow it.");
     return file;
 }
 
@@ -481,6 +503,8 @@ Value ReadGeometry(Bytes shp, const RecordSpan& record, std::uint32_t fileType, 
         stats.positions += count;
         return TypeAndCoordinates("MultiPoint", points.line(0, count, budget));
     }
+    // Every point is written at least once, as three values or more: refuse before the ring lists.
+    if (count > budget.remainingNodes() / 3) Fail("item_limit", "The shapefile holds more values than this conversion admits.");
     // Parts: ascending start indices; the first is 0.
     std::vector<Ring> lines;
     std::uint64_t start = 0;

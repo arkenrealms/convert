@@ -68,6 +68,7 @@ struct GeometryStats {
     std::uint64_t ringsReversed = 0;                           // by Winding::rfc7946
     std::uint64_t paddedRecords = 0, otherTypes = 0;           // records with unused bytes, records not of the file's type
     std::uint64_t trailingBytes = 0;                           // after the last record of the main file
+    std::uint64_t recordsAfterEnd = 0;                         // whole records past the declared length, not read
     std::uint64_t gapBytes = 0, misnumbered = 0;               // stale bytes between records; records numbered out of order
     std::uint64_t strayPoints = 0;                             // points of a line or polygon that belong to no part, dropped
     bool hasZ = false;
@@ -126,7 +127,7 @@ struct DbfField {
 };
 class Dbf {
 public:
-    Dbf(Bytes bytes, const std::optional<CodePage>& cpg, Encoding chosen);
+    Dbf(Bytes bytes, const std::optional<CodePage>& cpg, Encoding chosen, const Budget&);
     [[nodiscard]] std::uint64_t rows() const noexcept { return rows_; }
     [[nodiscard]] const std::vector<DbfField>& fields() const noexcept { return fields_; }
     [[nodiscard]] Value row(std::uint64_t index, Budget&, DbfStats&) const; // null for a deleted record
@@ -134,6 +135,7 @@ public:
     [[nodiscard]] std::string_view encodingSource() const noexcept { return encodingSource_; }
     [[nodiscard]] std::uint64_t renamedFields() const noexcept { return renamed_; }
     [[nodiscard]] std::uint64_t paddingPerRecord() const noexcept { return padding_; }
+    [[nodiscard]] std::uint64_t bytesAfterRows() const noexcept { return bytesAfterRows_; }
 
 private:
     void chooseEncoding(const std::optional<CodePage>& cpg, Encoding chosen, std::uint8_t driver);
@@ -147,7 +149,7 @@ private:
     Encoding encoding_ = Encoding::utf8;
     std::string encodingName_;
     std::string_view encodingSource_;
-    std::uint64_t renamed_ = 0, padding_ = 0;
+    std::uint64_t renamed_ = 0, padding_ = 0, bytesAfterRows_ = 0;
 };
 
 // ---- zip.cpp / inflate.cpp
