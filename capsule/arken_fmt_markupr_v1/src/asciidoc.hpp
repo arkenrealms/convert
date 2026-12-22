@@ -1,6 +1,7 @@
 #pragma once
 #include "detail.hpp"
 #include <array>
+#include <deque>
 
 namespace arken::fmt::markupr::detail {
 class Asciidoc {
@@ -32,5 +33,6 @@ private:
 
     Builder& b;
     std::map<std::string, std::string, std::less<>> values_;
+    std::deque<std::string> joined_; // attribute entries written over several lines
 };
 } // namespace arken::fmt::markupr::detail

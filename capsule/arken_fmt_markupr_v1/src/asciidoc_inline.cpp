@@ -79,7 +79,7 @@ std::size_t macroAt(sv s, std::size_t at) {
 bool Asciidoc::macro(Runs& out, sv s, std::size_t& at, const Style& style, unsigned depth, std::size_t& noBracket) {
     const auto length = macroAt(s, at);
     const auto name = s.substr(at, length);
-    if (!length || (wordBefore(s, at) && !begins(name, "footnote"))) return false;
+    if (!length || (wordBefore(s, at) && !begins(name, "footnote") && name != "link:")) return false;
     const auto put = [&](sv text, const Style& how) {
         if (depth < maximumDepth) inlineInto(out, text, how, depth + 1);
         else b.put(out, text, how);
@@ -440,11 +440,12 @@ void Asciidoc::inlineInto(Runs& out, sv s, const Style& style, unsigned depth) {
             auto plainEnd = i;
             while (plainEnd < end && alnum(s[plainEnd])) ++plainEnd;
             b.work(end - i);
-            // A footnote follows its word directly.
+            // Footnotes and "link:" may follow a word directly.
             const auto run = s.substr(i, plainEnd - i);
-            if (run.size() > 8 && run.ends_with("footnote") && begins(s.substr(plainEnd), ":")) {
-                plain += run.substr(0, run.size() - 8);
-                i = plainEnd - 8;
+            const std::size_t tail = !begins(s.substr(plainEnd), ":") ? 0 : run.ends_with("footnote") ? 8 : run.ends_with("link") ? 4 : 0;
+            if (tail && run.size() > tail) {
+                plain += run.substr(0, run.size() - tail);
+                i = plainEnd - tail;
                 flush();
                 if (macro(out, s, i, style, depth, noBracket)) continue;
             }
