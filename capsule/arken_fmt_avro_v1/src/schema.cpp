@@ -245,8 +245,11 @@ private:
         if (name->find('.') != std::string::npos) full = *name;
         else {
             if (const auto* declared = json.string("namespace")) space = *declared;
+            // Checked before joining: every nested definition repeats an inherited namespace.
+            if (space.size() + name->size() >= maximumNameBytes) Fail(Error::schema_limit, "a type name is too long");
             full = space.empty() ? *name : space + "." + *name;
         }
+        if (full.size() > maximumNameBytes) Fail(Error::schema_limit, "a type name is too long");
         if (Primitive(*name)) Fail(Error::invalid_schema, "a named type uses the primitive name '" + *name + "'");
         checkName(full, true);
         const auto dot = full.rfind('.');
@@ -260,7 +263,8 @@ private:
         // identical repetition is unambiguous; anything else is a conflict.
         const auto& before = schema_.types[it->second];
         const auto& after = schema_.types[index];
-        if (after.kind != Kind::record && before.kind == after.kind && before.size == after.size && before.symbols == after.symbols) {
+        if (after.kind != Kind::record && before.kind == after.kind && before.size == after.size && before.symbols == after.symbols
+            && before.logical == after.logical && before.precision == after.precision && before.scale == after.scale) {
             it->second = index;
             return;
         }
