@@ -1,5 +1,6 @@
 #include "xml.hpp"
 #include <algorithm>
+#include <iterator>
 #include <new>
 
 namespace arken::fmt::fb2 {
