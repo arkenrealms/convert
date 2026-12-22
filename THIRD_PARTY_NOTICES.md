@@ -54,6 +54,7 @@ extended or if the archives themselves are redistributed, for example as LGPL so
 | libde265 1.1.3 | LGPL-3.0-or-later | in the binary, static (through libheif) | As libheif. |
 | LAME 3.100 | LGPL-2.0-or-later; `gain_analysis.*` LGPL-2.1-or-later | in the binary, static (`arken_audio_codecs_v1`) | Relinkable materials, source, licence text and a prominent notice with every copy; no build switch removes it. |
 | libaom 3.15.3 | BSD-2-Clause and AOM Patent License 1.0 | in the binary (through libheif) | Reproduce both texts. The patent licence ends for anyone who starts patent litigation over AV1 implementations. |
+| OpenJPEG 2.5.4 | BSD-2-Clause with an explicit "no patent rights" statement | in the binary | Reproduce the notice. |
 | DejaVu fonts 2.37 | Bitstream Vera and Arev font terms | three faces in the binary, subsets in written PDF files | Reproduce both notices; do not sell a font by itself; rename modified fonts. |
 | libwebp 1.6.0 | BSD-3-Clause and a separate patent grant (`PATENTS`) | in the binary | Reproduce the notice. The patent grant ends for anyone who starts patent litigation over it. |
 | Opus 1.5.2 | BSD-3-Clause; `COPYING` points to separate patent licences | in the binary | Reproduce the notice; read the patent references in `COPYING`. |
@@ -106,6 +107,7 @@ licences do not apply to the binary.
 | WavPack (libwavpack) | 5.9.0 | BSD-3-Clause | wavpack | yes |
 | tinyexr | 1.0.13 | BSD-3-Clause | exr | yes |
 | Fraunhofer FDK AAC | 2.0.3 | FDK-AAC (not OSI-approved) | aac | yes |
+| OpenJPEG | 2.5.4 | BSD-2-Clause | jp2 | yes |
 | libarchive (reader) | 3.8.8 | BSD-2-Clause, with CC0 and public-domain files | libarchive | yes |
 | DejaVu fonts | 2.37 | Bitstream-Vera, with Arev terms | pdfw | yes |
 | WOFF2 | 1.0.2 | MIT | woff2 | yes |
@@ -189,7 +191,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   `file:<path>:<size>:<sha256>` digest) `42452e2c4f83ccad5e50c99eef00ec5f3a08e847dd373c34c7cbb59ae87896b5`,
   recomputed and matching.
 - Licence: BSD-3-Clause.
-- Used by: ICC profile parsing and conversion to sRGB. All capsules that name the recipe: `arken_fmt_psd_v1`, `arken_image_codecs_v1`.
+- Used by: ICC profile parsing and conversion to sRGB. All capsules that name the recipe: `arken_fmt_jp2_v1`, `arken_fmt_psd_v1`, `arken_image_codecs_v1`.
 - Modified: no recorded patches. The vendored tree is a subset of upstream files
   (`skcms.cc`, `src/skcms_public.h`, `src/skcms_internals.h`, `src/skcms_Transform.h`,
   `src/Transform_inl.h`, `src/skcms_TransformBaseline.cc`, `LICENSE`).
@@ -2166,6 +2168,63 @@ Am Wolfsmantel 33
 
 www.iis.fraunhofer.de/amm
 amm-info@iis.fraunhofer.de
+~~~~
+
+
+## OpenJPEG
+
+- Upstream: https://github.com/uclouvain/openjpeg
+- Version: 2.5.4 (commit `6c4a29b00211eb0430fa0e5e890f1ce5c80f409f`).
+- Pinned source: vendored in `sdk/arken_sdk_dev/third_party/openjpeg` (recipe `openjpeg-2.5.4-v1`, tracked source).
+  Source-tree identity `d33dfb611cf66ff3289bbeafc28ccef5d231f86e00e1f6c58f7da12ae9ce59c6`.
+- Licence: BSD-2-Clause (recipe: `BSD-2-Clause`).
+- Note: The licence text says that the software "may be subject to other third party and contributor rights, including patent rights, and no such rights are granted under this license". Individual files name further copyright holders (among them Jerome Fimes, IntoPIX SA, Even Rouault), all under the same terms.
+- Used by: `arken_fmt_jp2_v1` (JPEG 2000 codestreams).
+- Compiled: 22 units of `src/lib/openjp2`; no applications, threads or SIMD.
+- Modified: no; two configuration headers that CMake would generate are supplied.
+
+`LICENSE` (sha256 `a6af136f3e15038a666b61f376612a07d9a4e48cb7c01adbf3e33b3f14ab49b6`):
+
+~~~~text
+/*
+ * The copyright in this software is being made available under the 2-clauses 
+ * BSD License, included below. This software may be subject to other third 
+ * party and contributor rights, including patent rights, and no such rights
+ * are granted under this license.
+ *
+ * Copyright (c) 2002-2014, Universite catholique de Louvain (UCL), Belgium
+ * Copyright (c) 2002-2014, Professor Benoit Macq
+ * Copyright (c) 2003-2014, Antonin Descampe
+ * Copyright (c) 2003-2009, Francois-Olivier Devaux
+ * Copyright (c) 2005, Herve Drolon, FreeImage Team
+ * Copyright (c) 2002-2003, Yannick Verschueren
+ * Copyright (c) 2001-2003, David Janssens
+ * Copyright (c) 2011-2012, Centre National d'Etudes Spatiales (CNES), France 
+ * Copyright (c) 2012, CS Systemes d'Information, France
+ *
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS `AS IS'
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ * POSSIBILITY OF SUCH DAMAGE.
+ */
 ~~~~
 
 
