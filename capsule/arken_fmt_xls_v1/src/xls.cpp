@@ -499,7 +499,8 @@ private:
         }
         std::unordered_map<std::uint32_t, DateClass> custom;
         for (const auto& record : formats) {
-            custom[U16(record.data, 0)] = ClassifyFormat(formatCode(record));
+            // Format 0 is always General, also when a writer stores its localized name ("Standard" would read as a date).
+            if (const auto format = U16(record.data, 0)) custom[format] = ClassifyFormat(formatCode(record));
         }
         for (const auto format : formatOfXf) {
             const auto found = custom.find(format);
@@ -554,6 +555,12 @@ private:
         const auto first = records.next();
         if (first.id != id::bof) CorruptRecord();
         first.need(4);
+        // The offset is untrusted: it may point at the workbook globals or a chart, which hold no cells
+        // of this sheet and would read as an empty table.
+        const auto type = U16(first.data, 2);
+        if (type == 0x0020 || type == 0x0040 || type == 0x0006 || type == 0x0100)
+            Fail("sheet_unsupported", "The selected sheet is a chart, macro or module sheet, not a worksheet.");
+        if (type != 0x0010) CorruptRecord();
         Grid grid(limits_, out_.details);
         auto& details = out_.details;
         auto& report = out_.report;
