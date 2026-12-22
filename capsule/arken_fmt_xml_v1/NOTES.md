@@ -66,7 +66,8 @@ code. Contract: `capsule/arken_file_conversion_v1/FORMAT_CAPSULES.md`.
   names a wrapper. `root` always wraps when given.
 - Items of arrays with no name of their own become `item_name` elements (default `item`).
 - No XML type exists for numbers, booleans, timestamps, null, binary (base64), empty arrays and
-  empty objects: they become text or nothing, are counted, and set `lossy_output=true`. NaN and
+  empty objects: they become text or nothing, are counted, and set `lossy_output=true`. So is an
+  array with one item (`single_item_arrays`): it reads back as an array only with `always_array`. NaN and
   infinities use the XML Schema forms `NaN`, `INF`, `-INF`.
 - Names XML cannot hold are `unrepresentable_name`; `names=encode` writes `_xHHHH_` as .NET's
   `XmlConvert.EncodeName` does. The reader does not decode them.

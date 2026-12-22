@@ -335,6 +335,8 @@ void Writing() {
     Check(Write(Object({{"a", Object({{"@b", T("<&>\"'\t\r\n")}})}})) == "<a b=\"&lt;&amp;&gt;&quot;'&#9;&#13;&#10;\"/>", "attribute escaping");
     Check(Write(Object({{"a", Object({{"c", T("1")}, {"@b", T("2")}, {"d", Array({T("3"), T("4")})}})}})) == "<a b=\"2\"><c>1</c><d>3</d><d>4</d></a>", "object layout");
     Check(Write(Object({{"a", Object({{"#mixed", Array({T(" "), Object({{"b", T("")}}), T("\t")})}})}})) == "<a>&#32;<b/>&#9;</a>", "blank mixed text");
+    // An item that writes nothing must not stop the blank text beside it from being marked as content.
+    Check(Write(Object({{"a", Object({{"#mixed", Array({Value::Null(), T(" "), Object({{"b", T("")}}), Value::Bytes({})})}})}})) == "<a>&#32;<b/></a>", "blank mixed text beside null");
     const auto big = Value::Unsigned(std::numeric_limits<std::uint64_t>::max());
     const auto typed = Object({{"r", Object({{"n", Value::Null()}, {"t", Value::Boolean(true)}, {"i", Value::Integer(std::numeric_limits<std::int64_t>::min())}, {"u", big},
         {"d", Value::Real(0.1)}, {"nan", Value::Real(std::nan(""))}, {"inf", Value::Real(-INFINITY)}, {"when", Value::Timestamp("2026-01-31T12:00:00Z")},
@@ -478,6 +480,9 @@ void Registry() {
     Check(dumped == R"({"catalog":{"@xmlns:m":"urn:meta","book":[{"@id":"b1","title":["XML & you"],"m:pages":"120"},{"@id":"b2","title":["a < b"],"m:pages":"80","note":[""]}]}})", dumped);
     const auto encoded = formats.encoders().front().run(registry::MakeModel(registry::kind::data, Object({{"a", Value::Integer(1)}})), {}, {});
     Check(encoded.report == registry::Report{{"typed_values_as_text", "1"}, {"lossy_output", "true"}}, "typed values not reported");
+    // <a><b>1</b></a> no longer says that b was an array.
+    const auto single = formats.encoders().front().run(registry::MakeModel(registry::kind::data, Object({{"a", Object({{"b", Array({T("1")})}, {"c", Array({T("1"), T("2")})}})}})), {}, {});
+    Check(single.report == registry::Report{{"single_item_arrays", "1"}, {"lossy_output", "true"}}, "single-item array not reported");
     registry::Limits limits;
     limits.maximumItems = 3;
     Check(formats.convert("xml", "xml", formats.samples().front().bytes, {}, limits).failure->code == "item_limit", "registry limits ignored");
