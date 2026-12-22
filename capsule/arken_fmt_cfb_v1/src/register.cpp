@@ -29,6 +29,7 @@ registry::Decoded Decode(registry::Bytes source, const registry::Options&, const
     add("class_ids_dropped", converted.classIdsDropped);
     add("state_bits_dropped", converted.stateBitsDropped);
     add("timestamps_dropped", converted.timestampsDropped);
+    add("timestamps_rounded", converted.timestampsRounded);
     add("orphan_entries_skipped", opened.file.orphanEntries());
     add("header_anomalies", opened.file.anomalies());
     result.model = registry::MakeModel(registry::kind::archive, std::move(converted.archive));
