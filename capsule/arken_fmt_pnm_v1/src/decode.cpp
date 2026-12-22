@@ -371,7 +371,9 @@ Error CountFrames(Bytes source, std::size_t at, const Limits& limits, Details& d
         if (left < 3 || c(0) != 'P' || c(1) < '4' || c(1) > '7' || (!Space(c(2)) && c(2) != '#')) break;
         Header next;
         const auto error = Reader(source, at, limits).header(next, false);
-        if (error == Error::truncated) return error;
+        // A picture beyond the limits is still a picture: never pass it off as stray trailing bytes.
+        if (error == Error::truncated || error == Error::header_limit || error == Error::dimension_limit || error == Error::pixel_limit)
+            return error;
         if (error != Error::none) break;
         const auto need = RasterBytes(next);
         if (need > source.size() - next.raster) return Error::truncated;
