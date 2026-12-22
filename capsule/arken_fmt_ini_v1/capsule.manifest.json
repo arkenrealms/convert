@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_ini_v1",
+  "name": "Arken Format: configuration text (INI, properties, dotenv)",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only readers and writers for INI, Java properties and dotenv files over the ordered data model, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
