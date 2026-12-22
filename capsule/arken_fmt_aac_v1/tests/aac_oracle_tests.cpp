@@ -159,7 +159,7 @@ Coded Fdk(const Audio& audio, AUDIO_OBJECT_TYPE type, std::uint32_t bitrate, TRA
     struct Closer { void operator()(AACENCODER* h) const { aacEncClose(&h); } };
     const std::unique_ptr<AACENCODER, Closer> handle(raw);
     for (const auto& [name, value] : {std::pair<AACENC_PARAM, UINT>{AACENC_AOT, UINT(type)}, {AACENC_SAMPLERATE, audio.sampleRate}, {AACENC_CHANNELMODE, audio.channels},
-             {AACENC_CHANNELORDER, 1}, {AACENC_BITRATE, bitrate}, {AACENC_TRANSMUX, UINT(transport)}, {AACENC_SIGNALING_MODE, signaling}})
+             {AACENC_CHANNELORDER, 1}, {AACENC_BITRATE, bitrate}, {AACENC_TRANSMUX, UINT(transport)}, {AACENC_SIGNALING_MODE, signaling}, {AACENC_SBR_MODE, 0}}) // SBR_MODE concerns ELD only
         Check(aacEncoder_SetParam(handle.get(), name, value) == AACENC_OK, "parameter");
     Check(aacEncEncode(handle.get(), nullptr, nullptr, nullptr, nullptr) == AACENC_OK, "configure");
     AACENC_InfoStruct info = {};
@@ -192,10 +192,11 @@ void OtherObjectTypes() {
     struct Case { const char* name; AUDIO_OBJECT_TYPE type; std::uint32_t channels, bitrate; const char* profile; std::uint32_t outputDelay; double snr; };
     // ffmpeg's native SBR decoder keeps its 962 frames of filter bank delay; ours is removed.
     const Case cases[] = {{"HE-AAC mono", AOT_SBR, 1, 32000, "HE-AAC", 962, 25}, {"HE-AAC stereo", AOT_SBR, 2, 64000, "HE-AAC", 962, 25},
-        {"HE-AAC v2", AOT_PS, 2, 32000, "HE-AAC v2", 962, 25}, {"AAC-LD", AOT_ER_AAC_LD, 2, 128000, "AAC-LD", 0, 50}};
+        {"HE-AAC v2", AOT_PS, 2, 32000, "HE-AAC v2", 962, 25}, {"AAC-LD", AOT_ER_AAC_LD, 2, 128000, "AAC-LD", 0, 50},
+        {"AAC-ELD", AOT_ER_AAC_ELD, 2, 192000, "AAC-ELD", 0, 50}};
     for (const auto& c : cases)
         for (const bool adts : {true, false}) {
-            if (adts && c.type == AOT_ER_AAC_LD) continue;
+            if (adts && c.type != AOT_SBR && c.type != AOT_PS) continue; // ADTS cannot carry the low delay types
             const auto what = std::string(c.name) + (adts ? " ADTS" : " M4A");
             const auto source = Music(44100, c.channels, 50000);
             const auto coded = Fdk(source, c.type, c.bitrate, adts ? TT_MP4_ADTS : TT_MP4_RAW, adts ? 0 : 2);
