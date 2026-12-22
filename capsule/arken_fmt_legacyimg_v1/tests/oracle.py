@@ -2,7 +2,7 @@
 """Compares the capsule with Pillow, FFmpeg and small reference writers, pixel for pixel.
 
 usage: oracle.py TEST_EXECUTABLE WORK_DIRECTORY [CORPUS_DIRECTORY]
-Development tool only: needs Pillow, numpy and ffmpeg. A corpus file is compared with every
+Development tool only: needs Pillow, numpy, ffmpeg and ImageMagick 6. A corpus file is compared with every
 independent reader that accepts it (and with a sibling NAME.reference.png when present).
 """
 import os, re, struct, subprocess, sys
@@ -58,6 +58,8 @@ def pillow(name):
                 return 255 - np.asarray(im.convert("RGB")), im.format
             if im.format == "SUN" and open(name, "rb").read(16)[15] == 32:
                 return None, "32-bit"  # Pillow takes the pad byte last; the format and FFmpeg put it first
+            if im.format == "XPM" and len(re.findall(rb"c\s+None", open(name, "rb").read())) > 1:
+                return None, "None"  # Pillow keeps one transparent key
             if im.format == "SGI" and open(name, "rb").read(4)[3] == 2:
                 return None, "16-bit"  # Pillow keeps the high byte instead of rounding
             if im.format == "XPM" and re.search(rb"c\s+#([0-9a-fA-F]{3}|[0-9a-fA-F]{12})[\s\"]", open(name, "rb").read()):
@@ -76,7 +78,7 @@ def ffmpeg(name, codec=None):
     if len(probe) != 3 or not probe[0].isdigit() or probe[0] == "0":
         return None
     w, h, fmt = int(probe[0]), int(probe[1]), probe[2]
-    if "48" in fmt or "64" in fmt or "gray16" in fmt:
+    if "48" in fmt or "64" in fmt or "gray16" in fmt or "ya16" in fmt:
         out, dtype, div = {"gray16be": "gray16be", "gray16le": "gray16be"}.get(fmt, "rgba64be"), ">u2", 257
     elif fmt in ("gray", "monow", "monob"):
         out, dtype, div = "gray", "u1", 1
@@ -93,6 +95,23 @@ def ffmpeg(name, codec=None):
         a = (a * 255 + 32767) // 65535
     a = a.astype(np.uint8)
     return np.concatenate([a.repeat(3, 2), np.full((h, w, 1), 255, np.uint8)], 2) if channels == 1 else a
+
+
+def magick(name, kind):
+    """RGBA at 16 bits, rounded to nearest."""
+    head = open(name, "rb").read(12)
+    if kind == "sgi" and head[10:12] == b"\0\2":
+        return None  # ImageMagick 6 treats the alpha channel of two-channel files as colour
+    done = subprocess.run(["convert", f"{kind}:{name}[0]", "-depth", "16", "-alpha", "on", "-endian", "MSB", path("im.rgba")],
+                          capture_output=True)
+    size = subprocess.run(["identify", "-format", "%w %h", f"{kind}:{name}[0]"], capture_output=True, text=True).stdout.split()
+    if done.returncode or len(size) != 2:
+        return None
+    a = np.fromfile(path("im.rgba"), ">u2").reshape(int(size[1]), int(size[0]), 4).astype(np.uint32)
+    a = ((a * 255 + 32767) // 65535).astype(np.uint8)
+    if kind == "xbm":
+        a[..., 3] = 255  # ImageMagick 6 leaves the opacity of XBM pixels uninitialised
+    return a
 
 
 def same(a, b, what, tolerance=0):
@@ -230,6 +249,9 @@ def corpus(directory):
             a = ffmpeg(full, {"xbm": "xbm", "xpm": "xpm", "sgi": "sgi", "ras": "sunrast"}.get(kind)) if kind != "wbmp" else None
             if a is not None:
                 others["FFmpeg"] = a
+            a = magick(full, {"sgi": "sgi", "ras": "sun"}.get(kind, kind))
+            if a is not None:
+                others["ImageMagick"] = a
         if got is None:
             row["refused"] += 1
             print("refused", name, "|", text, "| read by", list(others) or "nobody")
