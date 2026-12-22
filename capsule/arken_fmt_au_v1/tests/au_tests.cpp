@@ -1,6 +1,10 @@
 #include "arken_fmt_au_v1/au.hpp"
+#include <bit>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -46,8 +50,12 @@ void Rejections() {
     auto bytes = au::Encode(Make(16, 2, 16)).bytes;
     auto bad = bytes; bad[0] = std::byte{'R'};
     Check(au::Decode(bad).error == au::Error::wrong_magic, "wrong magic accepted");
-    bad = bytes; bad[15] = std::byte{1}; // mu-law
-    Check(au::Decode(bad).error == au::Error::unsupported_encoding, "mu-law not rejected");
+    bad = bytes; bad[15] = std::byte{23}; // G.721 ADPCM
+    Check(au::Decode(bad).error == au::Error::unsupported_encoding, "G.721 not rejected");
+    for (const unsigned encoding : {0u, 8u, 9u, 24u, 25u, 26u, 28u, 255u}) {
+        bad[15] = std::byte(encoding);
+        Check(au::Decode(bad).error == au::Error::unsupported_encoding, "unsupported encoding accepted");
+    }
     bad = bytes; bad[23] = std::byte{0};
     Check(au::Decode(bad).error == au::Error::channel_limit, "zero channels accepted");
     bad = bytes; bad[7] = std::byte{8};
@@ -64,6 +72,62 @@ void Rejections() {
     bad = bytes; bad[8] = bad[9] = bad[10] = bad[11] = std::byte{0xff};
     Check(bool(au::Decode(bad)), "unknown data size rejected");
 }
+std::vector<std::byte> File(std::uint32_t encoding, std::uint32_t channels, const std::vector<std::uint8_t>& data) {
+    std::vector<std::byte> file;
+    for (const std::uint32_t word : {0x2e736e64u, 28u, std::uint32_t(data.size()), encoding, 8000u, channels, 0u})
+        for (int shift = 24; shift >= 0; shift -= 8) file.push_back(std::byte((word >> shift) & 0xff));
+    for (const auto b : data) file.push_back(std::byte{b});
+    return file;
+}
+void Companded() {
+    // ITU-T G.711 anchors: code -> 16-bit value.
+    const auto mulaw = au::Decode(File(1, 1, {0x00, 0x80, 0xff, 0x7f, 0xef, 0x0f}));
+    Check(bool(mulaw) && mulaw.audio.samples == std::vector<std::int32_t>{-32124, 32124, 0, 0, 132, -16764} && mulaw.audio.bitsPerSample == 16
+        && mulaw.encoding == 1 && mulaw.annotationBytes == 4, "mu-law values");
+    const auto alaw = au::Decode(File(27, 2, {0xd5, 0x55, 0xaa, 0x2a}));
+    Check(bool(alaw) && alaw.audio.samples == std::vector<std::int32_t>{8, -8, 32256, -32256} && alaw.audio.frames == 2, "A-law values");
+    Check(au::Decode(File(27, 2, {1, 2, 3})).error == au::Error::invalid_header, "partial A-law frame accepted");
+}
+void Floats() {
+    const double values[] = {0.0, 1.0, -1.0, 0.5, 2.0, -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), -0.25};
+    for (const std::uint32_t encoding : {6u, 7u}) {
+        std::vector<std::uint8_t> data;
+        for (const double value : values) {
+            const std::uint64_t raw = encoding == 6 ? std::bit_cast<std::uint32_t>(static_cast<float>(value)) : std::bit_cast<std::uint64_t>(value);
+            for (int shift = encoding == 6 ? 24 : 56; shift >= 0; shift -= 8) data.push_back(static_cast<std::uint8_t>(raw >> shift));
+        }
+        const auto file = File(encoding, 2, data);
+        for (const std::uint32_t bits : {16u, 24u, 32u}) {
+            au::Limits limits; limits.floatBitDepth = bits;
+            const auto decoded = au::Decode(file, limits);
+            const std::int64_t scale = std::int64_t(1) << (bits - 1);
+            const std::int64_t expected[] = {0, scale - 1, -scale, scale / 2, scale - 1, -scale, 0, -scale / 4};
+            Check(bool(decoded) && decoded.audio.bitsPerSample == bits && decoded.audio.frames == 4 && decoded.floatSource
+                && decoded.clippedSamples == 2 && decoded.nanSamples == 1, "float decode");
+            for (std::size_t i = 0; i < 8; ++i) Check(decoded.audio.samples[i] == expected[i], "float value");
+            Check(bool(au::Encode(decoded.audio)), "float result is not encodable");
+        }
+        for (std::size_t cut = 0; cut < file.size(); ++cut) Check(!au::Decode(std::span(file).first(cut)), "truncated float input accepted");
+    }
+    au::Limits limits; limits.floatBitDepth = 20;
+    Check(au::Decode(File(6, 1, {0, 0, 0, 0}), limits).error == au::Error::invalid_option, "20-bit float depth accepted");
+}
+void Mutations() {
+    au::Limits limits; limits.maximumTotalSamples = 4096;
+    std::uint32_t seed = 2463534242u;
+    const auto next = [&] { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed; };
+    for (const std::uint32_t encoding : {1u, 3u, 6u, 7u, 27u}) {
+        const auto file = File(encoding, 2, std::vector<std::uint8_t>(96, 0x35));
+        Check(bool(au::Decode(file, limits)), "mutation seed is invalid");
+        for (int round = 0; round < 5000; ++round) {
+            auto mutated = file;
+            for (std::uint32_t edits = 1 + next() % 4; edits > 0; --edits) mutated[next() % ((round & 1) ? 28 : mutated.size())] = std::byte(next() & 0xff);
+            const auto decoded = au::Decode(mutated, limits);
+            Check(decoded ? decoded.audio.samples.size() == decoded.audio.frames * decoded.audio.channels && bool(au::Encode(decoded.audio))
+                          : decoded.audio.samples.empty(), "inconsistent mutated model");
+        }
+    }
+}
 void Registry() {
     registry::Registry formats;
     arken_fmt_au_register(formats);
@@ -78,12 +142,35 @@ void Registry() {
     Check(formats.convert("au", "au", formats.samples().front().bytes, options).failure->code == "invalid_options", "unknown option accepted");
     registry::Limits limits; limits.maximumSourceBytes = 8;
     Check(formats.convert("au", "au", formats.samples().front().bytes, {}, limits).failure->code == "source_limit", "registry source limit ignored");
+    const auto real = File(6, 1, {0x3f, 0x00, 0x00, 0x00});
+    options = {}; options.set("float_bit_depth", "16");
+    const auto converted = formats.convert("au", "au", real, options);
+    Check(bool(converted) && converted.bytes.size() == 26 && converted.bytes[24] == std::byte{0x40}, "float_bit_depth ignored");
+    bool reported = false;
+    for (const auto& [name, value] : converted.report) reported = reported || (name == "float_source" && value == "true");
+    Check(reported, "float source not reported");
+    options.set("float_bit_depth", "12");
+    Check(formats.convert("au", "au", real, options).failure->code == "invalid_options", "bad float_bit_depth accepted");
+}
+// Oracle hook used by ffmpeg_oracle.py: --decode INPUT OUTPUT FLOAT_BITS writes the samples as little-endian int32.
+int DecodeFile(char** argv) {
+    std::ifstream input(argv[2], std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    au::Limits limits; limits.floatBitDepth = std::string(argv[4]) == "16" ? 16 : std::string(argv[4]) == "32" ? 32 : 24;
+    const auto decoded = au::Decode(std::as_bytes(std::span(text)), limits);
+    std::printf("%s %u\n", std::string(au::ErrorCode(decoded.error)).c_str(), decoded.audio.bitsPerSample);
+    std::string out;
+    for (const auto sample : decoded.audio.samples)
+        for (int shift = 0; shift < 32; shift += 8) out.push_back(static_cast<char>((static_cast<std::uint32_t>(sample) >> shift) & 0xff));
+    std::ofstream(argv[3], std::ios::binary).write(out.data(), static_cast<std::streamsize>(out.size()));
+    return decoded ? 0 : 3;
 }
 }
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(au::revision).c_str()); return 0; }
-    try { RoundTrips(); Rejections(); Registry(); }
+    if (argc == 5 && !std::strcmp(argv[1], "--decode")) return DecodeFile(argv);
+    try { RoundTrips(); Rejections(); Companded(); Floats(); Mutations(); Registry(); }
     catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("AU format checks passed: %u\n", checks);
     return 0;
