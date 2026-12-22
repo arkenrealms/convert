@@ -28,11 +28,11 @@ def resize(rgba, size, name, box=None, lean=1.0):
     planes = [linear(rgba[..., c]) * alpha for c in range(3)] + [alpha]
     planes = [np.asarray(Image.fromarray(p.astype(np.float32), "F").resize(size, FILTERS[name], box=box)).astype(np.float64)
               for p in planes]
-    a = np.clip(planes[3], 0, 255)
+    a = planes[3].copy()  # not clamped for the division: colour overshoots together with alpha
     if (rgba[..., 3] == 255).all():
         a = np.full_like(a, 255)
     # Alpha halves round up; the slack covers the 24-bit precision of the F mode.
-    code = np.floor(a + 0.5 + 1e-4).astype(np.uint8)
+    code = np.floor(np.clip(a, 0, 255) + 0.5 + 1e-4).astype(np.uint8)
     out = np.zeros((size[1], size[0], 4), np.uint8)
     for c in range(3):
         out[..., c] = np.where(code > 0, encoded(lean * planes[c] / np.where(a > 0, a, 1)), 0)
