@@ -458,7 +458,7 @@ Error Session::count(const Name& name, std::uint64_t& rows) {
 Error Session::select(const Name& name, std::uint64_t rows, Statement& statement) {
     const bool view = name.kind == Name::Kind::view;
     // A small table with generated columns may hold longer values: the step allowance shrinks to match.
-    const bool small = !view && rows * (name.columns + 4) <= limits_.maximumViewSteps / 256;
+    const bool small = view ? longValues_ : rows * (name.columns + 4) <= limits_.maximumViewSteps / 256;
     restrict(view || name.computed, small ? 32 * expressionBytes : expressionBytes);
     return prepare("SELECT * FROM main." + Quote(name.raw) + name.scan, statement);
 }
