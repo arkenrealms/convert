@@ -10,9 +10,9 @@ itself belongs to the converter and is not registered here. No third-party code 
   IBM437, IBM850, US-ASCII.
 - Shift_JIS and Windows-31J (cp932), EUC-JP (with JIS X 0212), ISO-2022-JP, GB2312, GBK, GB18030
   (all four-byte codes), Big5 and Windows-950, EUC-KR and Windows-949.
-- By name only, never detected: IBM720/737/775/855-858/860-865/869/1125, the other Mac code pages,
+- By name only, never detected: IBM720/737/775/856-858/860-865/869/1125, the other Mac code pages,
   KOI8-T, KZ-1048, PTCP154, TIS-620, HP Roman-8, EBCDIC 037/273/424/500/875/1026/1140.
-  IBM852, IBM866 and Mac Cyrillic are detected as well.
+  IBM852, IBM855, IBM866 and Mac Cyrillic are detected as well.
 
 Names are matched without case and punctuation; IANA names, `cpNNN` and Python's aliases work.
 
@@ -22,7 +22,7 @@ Names are matched without case and punctuation; IANA names, `cpNNN` and Python's
 | --- | --- | --- |
 | `source_encoding` | `auto` or a name; `utf-16`/`utf-32` take the byte order from the mark or the content | `auto` |
 | `target_encoding` | a name; `utf-16`/`utf-32` mean little-endian with a mark | `utf-8` |
-| `bom` | `true`, `false`; Unicode encodings and GB18030 only | `false` (`true` for `utf-16`, `utf-32`) |
+| `bom` | `true`, `false`; Unicode encodings and GB18030 only | `false` (`true` for `utf-16`, `utf-32`, `utf-8-sig`) |
 | `newline` | `keep`, `lf`, `crlf` (rewrites CRLF, CR and LF) | `keep` |
 | `lossy` | `true`, `false` | `false` |
 
@@ -53,14 +53,17 @@ ISO-2022-JP escapes; ASCII; UTF-8 validity; then statistics over the lines that 
 44 languages, or character-frequency models of Japanese, Simplified and Traditional Chinese and Korean. If text
 that differs is within 7 bits of the best, the result is `ambiguous_encoding` and the message lists the candidates.
 If nothing fits it is `unrecognized_encoding`; NULs or many control characters that are not UTF-16/32 are
-`binary_data`. UTF-16 without a mark and without any ASCII or control byte cannot be told from 8-bit text.
+`binary_data`. 8-bit text with a NUL (NUL-terminated or NUL-separated strings) is `binary_data` as well, not UTF-16;
+8-bit text with a stray control character is scored as usual. Damaged UTF-8 and ISO-2022-JP are named, and then
+refused with the position. UTF-16 without a mark and without any ASCII or control byte cannot be told from 8-bit text.
 Windows-31J, Windows-950, Windows-949 and GB18030 are reported under the narrower name (Shift_JIS, Big5, EUC-KR,
 GB2312, GBK) when that reads the same text.
 
 ## Rejected
 
-UTF-7, HZ, Johab, Big5-HKSCS, Shift_JIS-2004 and EUC-JIS-2004 (unknown name); ISO-2022-KR and ISO-2022-CN
-(`unsupported_encoding`). UTF-7 and HZ files are plain ASCII bytes, so detection calls them `us-ascii` and copies them.
+UTF-7, HZ, Johab, Big5-HKSCS, Shift_JIS-2004 and EUC-JIS-2004 (unknown name); ISO-2022-KR, ISO-2022-CN,
+ISO-2022-JP-2 and ISO-2022-JP-3 (`unsupported_encoding`). EUC-TW and VISCII are not known either, and detection can
+mistake them for GB18030 and Windows-1258. UTF-7 and HZ files are plain ASCII bytes, so detection calls them `us-ascii` and copies them.
 
 ## Generated files
 
@@ -87,10 +90,13 @@ Source, decoded text and output are bounded by the registry limits, checked whil
   (Welsh), 140 of 146 single paragraphs correct and six undecided, none wrong. Romanian ISO-8859-16 is excluded there
   (see gaps). These texts are also training text, so the corpus below is the meaningful measure.
 - **Files from public repositories** (`tools/oracle.py files`; chardet/test-data and Ousret/char-dataset, not used for
-  training; never committed): 1,750 files. Same text as under the label 1,670 (95.4 %), refused as ambiguous 62 (3.5 %),
+  training; never committed; measured before IBM855 was made detectable and the UTF-16 guards were added): 1,750 files. Same text as under the label 1,670 (95.4 %), refused as ambiguous 62 (3.5 %),
   different text 18 (1.0 %). Costs and thresholds were adjusted while looking at these files, so expect somewhat less
   on others. Shift_JIS, Big5, GB2312, EUC-KR and TIS-620 labels also count as right when read as their Windows or
   GB18030 superset.
+- **Second set of public files**, looked at in review only (runk/node-chardet generated corpus, uchardet's tests; 231
+  files, 227 with a CPython codec): same text 197, refused 23, different text 7 (short texts of about 200 bytes in Mac Roman, IBM850,
+  ISO-8859-14/15/16 and a list of lone Windows-1252 symbols).
 - Truncation sweep, 150 seeded mutations and 50 random inputs for each encoding, limits at their boundary, determinism.
 - The suite passes under AddressSanitizer and UndefinedBehaviorSanitizer (GCC 13).
 
