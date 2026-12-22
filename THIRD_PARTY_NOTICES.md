@@ -66,6 +66,7 @@ extended or if the archives themselves are redistributed, for example as LGPL so
 | opencore-amr 0.1.6 | Apache-2.0 with a `NOTICE` file and third-party statements | in the binary | Ship the `NOTICE` text (Apache-2.0 section 4(d)) and mark changed files. The notice itself warns that the codecs may be covered by patents. |
 | Unicode data in generated tables | Unicode License | in the binary, as derived tables | Reproduce the Unicode copyright and permission notice (under "Embedded data and test fixtures"; check the copy against the original). |
 | X11 `rgb.txt` colour names | MIT-style X11 terms | in the binary, as a table | Reproduce the notice; no use of the holder's name in advertising without permission. |
+| BLAKE2 and PPMd files in libarchive 3.8.8 | CC0-1.0 (or OpenSSL, Apache-2.0); public domain | in the binary (`arken_fmt_libarchive_v1`) | None. Do not enable parts of libarchive that are not compiled without checking their terms. |
 
 No component with a CDDL, MPL or AGPL licence, and no licence with an advertising clause
 (four-clause BSD), was found. "No use of the name in advertising" terms (X11, Unicode, BSD-3-Clause
@@ -103,6 +104,7 @@ licences do not apply to the binary.
 | WavPack (libwavpack) | 5.9.0 | BSD-3-Clause | wavpack | yes |
 | tinyexr | 1.0.13 | BSD-3-Clause | exr | yes |
 | Fraunhofer FDK AAC | 2.0.3 | FDK-AAC (not OSI-approved) | aac | yes |
+| libarchive (reader) | 3.8.8 | BSD-2-Clause, with CC0 and public-domain files | libarchive | yes |
 | WOFF2 | 1.0.2 | MIT | woff2 | yes |
 | Generated data tables | see section | Unicode, X11, PSF-2.0 sources | several capsules | yes |
 | nlohmann/json | 3.12.0 (commit `f8eee1bb`) | MIT | MCP protocol, schema runtime | yes |
@@ -2161,6 +2163,99 @@ Am Wolfsmantel 33
 
 www.iis.fraunhofer.de/amm
 amm-info@iis.fraunhofer.de
+~~~~
+
+
+## libarchive (reader)
+
+- Upstream: https://github.com/libarchive/libarchive
+- Version: 3.8.8.
+- Pinned archive: `https://github.com/libarchive/libarchive/releases/download/v3.8.8/libarchive-3.8.8.tar.gz`,
+  sha256 `038918ea315cdd446cc63acfe880d6011832bbe1711c887de5de5441b306c190`
+  (recipe `libarchive-3.8.8-v1`, cmake-source adapter).
+- Licence: BSD-2-Clause, with CC0 and public-domain files (recipe: `BSD-2-Clause`).
+- Note: The recipe says `BSD-2-Clause`. Compiled files under other terms: `archive_blake2*` ("Copyright 2012, Samuel Neves", CC0-1.0 or OpenSSL or Apache-2.0 at the user's option; used here under CC0-1.0, whose text is under [minimp3](#minimp3)) and `archive_ppmd7*` ("Igor Pavlov : Public domain", based on PPMd var.H by Dmitry Shkarin, public domain). RAR support is libarchive's own BSD-licensed code; no unRAR source is included.
+- Used by: `arken_fmt_libarchive_v1` (RAR, CAB, LHA, cpio, ar and ISO 9660 archives).
+- Compiled: 24 units: the core and the readers; no filters, writers, disk access or optional libraries.
+- Modified: yes, eight exact-file replacements, every change marked `ARKEN`; see `capsule/arken_fmt_libarchive_v1/NOTES.md`.
+- Replacement files:
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libarchive-3.8.8/CMakeLists.txt` (sha256 `61cc9865248d43a0971350b992ac8a2ad306ea225433775860e49fb9f6a03a9d`) replaces `CMakeLists.txt`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libarchive-3.8.8/build/cmake/config.h.in` (sha256 `29bc1759c0fd7f8ef8489d6b6245e95f3c7aee14c50a83b6a078bfee3fe8f0c5`) replaces `build/cmake/config.h.in`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_cpio.c` (sha256 `9721dc8a232d4b2a600676b1be125fd314ac4d7617a92aec0413c70b6aab97f7`) replaces `libarchive/archive_read_support_format_cpio.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_iso9660.c` (sha256 `5d3ed73406cff91fe3497e31b107d5bcd935ef5f92fb76fe7ac836dd421cbb6e`) replaces `libarchive/archive_read_support_format_iso9660.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_lha.c` (sha256 `e941ed9cdd04722824ce992e9c1c19654b16773110ad1bb99f2cf4de86c8aa08`) replaces `libarchive/archive_read_support_format_lha.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_rar.c` (sha256 `3fa106190f7078f54908710fb6f3d9465ad3b9bcb3f3e0c5de64db7140a05ffd`) replaces `libarchive/archive_read_support_format_rar.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libarchive-3.8.8/libarchive/archive_read_support_format_rar5.c` (sha256 `df160c3ad26f9536a454d1856519cb5bca109ad8330c4563470361a3feaea148`) replaces `libarchive/archive_read_support_format_rar5.c`.
+  - `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/libarchive-3.8.8/libarchive/archive_string.c` (sha256 `c50fdbaa38972c607182c792774ca99b35b96297254018b3e6a233cadb431035`) replaces `libarchive/archive_string.c`.
+
+`COPYING` (sha256 `30e556b3959e3985d66efefec5eaac51d4995053caa1d3cffe6eb916f146f229`):
+
+~~~~text
+The libarchive distribution as a whole is Copyright by Tim Kientzle
+and is subject to the copyright notice reproduced at the bottom of
+this file.
+
+Each individual file in this distribution should have a clear
+copyright/licensing statement at the beginning of the file.  If any do
+not, please let me know and I will rectify it.  The following is
+intended to summarize the copyright status of the individual files;
+the actual statements in the files are controlling.
+
+* Except as listed below, all C sources (including .c and .h files)
+  and documentation files are subject to the copyright notice reproduced
+  at the bottom of this file.
+
+* The following source files are also subject in whole or in part to
+  a 3-clause UC Regents copyright; please read the individual source
+  files for details:
+   libarchive/archive_read_support_filter_compress.c
+   libarchive/archive_write_add_filter_compress.c
+   libarchive/mtree.5
+
+* The following source files are in the public domain:
+   libarchive/archive_parse_date.c
+
+* The following source files are triple-licensed with the ability to choose
+  from CC0 1.0 Universal, OpenSSL or Apache 2.0 licenses:
+   libarchive/archive_blake2.h
+   libarchive/archive_blake2_impl.h
+   libarchive/archive_blake2s_ref.c
+   libarchive/archive_blake2sp_ref.c
+
+* The build files---including Makefiles, configure scripts,
+  and auxiliary scripts used as part of the compile process---have
+  widely varying licensing terms.  Please check individual files before
+  distributing them to see if those restrictions apply to you.
+
+I intend for all new source code to use the license below and hope over
+time to replace code with other licenses with new implementations that
+do use the license below.  The varying licensing of the build scripts
+seems to be an unavoidable mess.
+
+
+Copyright (c) 2003-2018 <author(s)>
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer
+   in this position and unchanged.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR(S) ``AS IS'' AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE AUTHOR(S) BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
 

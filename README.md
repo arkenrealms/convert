@@ -107,7 +107,7 @@ extension.
 
 | Family | Maximum source | Read and write | Read only | Write only |
 | --- | --- | --- | --- | --- |
-| archive | 256 MiB | `brotli`, `bzip2`, `gzip`, `lz4`, `lzma`, `sevenzip`, `tar`, `xz`, `zip`, `zstd` | `cfb` | – |
+| archive | 256 MiB | `brotli`, `bzip2`, `gzip`, `lz4`, `lzma`, `sevenzip`, `tar`, `xz`, `zip`, `zstd` | `ar`, `cab`, `cfb`, `cpio`, `iso`, `lha`, `rar` | – |
 | audio | 64 MiB | `aac`, `aiff`, `alac`, `amr`, `au`, `caf`, `flac`, `m4a`, `mp3`, `opus`, `raw`, `rf64`, `vorbis`, `w64`, `wav`, `wavpack` | `awb`, `mp1`, `mp2` | – |
 | bibliography | 64 MiB | `bibtex`, `csljson`, `ris` | `endnotexml`, `medline` | – |
 | calendar | 64 MiB | `ical` | – | – |
@@ -159,7 +159,8 @@ and can be lower. For images the family also bounds the decoded pixels; see
 - **AAC outside `.aac` and MP4-family files**: AAC in AVI, FLV, MPEG-TS and Matroska is rejected by name, as are
   LATM, ADIF and xHE-AAC. HE-AAC and multichannel AAC are read, not written. The AAC codec's licence grants no
   patent licence; see the audit in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- **RAR, CAB, LHA, cpio and ISO** archives.
+- **Some RAR, CAB, LHA and ISO files**: solid RAR 4 archives, RAR 1.5 and 2.x compression, Quantum cabinets,
+  LHA methods lh1 to lh4 and UDF-only images. None of these formats can be written.
 
 Each capsule's `NOTES.md` ends with its own list of known gaps.
 
