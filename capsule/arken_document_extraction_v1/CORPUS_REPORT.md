@@ -148,7 +148,7 @@ The table excludes the 192 httpd type-map ".html" files from the first run: all
   - **2 (b), real LibreOffice output.** `cachedValue.ods` (LO 4.1) has
     `office:boolean-value="8"`. `tdf137621_autofillMergedBool.ods` (LO 7.1) has
     `"-1"`. Both fail with "The ODS table has an invalid repeat count or typed
-    value." This is remaining defect 1. The fix budget was spent.
+    value." This was remaining defect 1, since fixed.
 - **RTF, 10 (a).**
   - 7 "The RTF document is malformed.", all with unbalanced braces: content or an
     extra `}` after the root group closes (`hyperlink.rtf`, `fdo49655.rtf`,
@@ -251,10 +251,10 @@ passes 24/24.
 
 ## Remaining defects and product decisions, ranked
 
-1. **(b) ODS numeric booleans.** LibreOffice 4.1 and 7.1 wrote
-   `office:boolean-value="8"` and `"-1"`. A local fix: a boolean value that
-   parses as a number is TRUE when non-zero. It was left only because of the
-   five-fix cap.
+1. **(b) ODS numeric booleans: fixed.** An `office:boolean-value` that parses
+   completely as a finite decimal number (LibreOffice 4.1 and 7.1 wrote `"8"` and
+   `"-1"`) is now TRUE when non-zero and FALSE when zero, and anything else but
+   `true`/`false` still fails.
 2. **Product decision: bytes after the ZIP end record.** 3 of 95 real PPTX files
    in poi end with one `\n` after the EOCD, typical of web-served or text-mode
    copies. The rule that the end record must close the file exactly is a
