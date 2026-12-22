@@ -798,7 +798,7 @@ private:
     doc::Block table_;
 };
 
-Definitions Collect(std::string_view text) {
+Definitions Collect(std::string_view text, Budget& budget) {
     Definitions out;
     char fence = 0;
     std::size_t length = 0;
@@ -809,14 +809,17 @@ Definitions Collect(std::string_view text) {
         if (fence) { if (Closes(line.rest, fence, length)) fence = 0; continue; }
         if (const auto n = FenceLength(line.rest)) { fence = line.rest[0]; length = n; continue; }
         std::string label, url;
-        if (line.indent < 4 && Definition(line.rest, label, url)) out.emplace(std::move(label), std::move(url));
+        if (line.indent < 4 && Definition(line.rest, label, url) && !out.contains(label)) {
+            budget.bytes(sizeof(Definitions::value_type) + 64 + label.size() + url.size()); // 64: tree node and allocator
+            out.emplace(std::move(label), std::move(url));
+        }
     }
     return out;
 }
 } // namespace
 
 void ParseMarkdown(std::string_view source, std::vector<doc::Block>& out, Budget& budget, Counts& counts) {
-    const auto definitions = Collect(source);
+    const auto definitions = Collect(source, budget);
     Blocks(out, budget, counts, definitions, 0).parse(source);
 }
 } // namespace arken::fmt::ipynb::detail

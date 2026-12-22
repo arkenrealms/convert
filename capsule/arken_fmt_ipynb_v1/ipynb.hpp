@@ -41,7 +41,7 @@ struct Counts {
     std::uint64_t closedFences = 0;          // Markdown: fence left open by a cell, closed after it
     std::uint64_t magicLines = 0;            // Python: IPython-only lines written as comments
     std::uint64_t foreignCodeCells = 0;      // Python: cells in another language, commented out
-    std::uint64_t cellMarkers = 0;           // Python: source lines that read as cell markers
+    std::uint64_t cellMarkers = 0;           // Python: lines that read as cell markers in the result
     std::uint64_t inlineImages = 0;          // document: Markdown images reduced to their alt text
     std::uint64_t htmlBlocks = 0, htmlTags = 0; // document: HTML kept as literal text
     std::uint64_t linkDefinitions = 0;       // document: reference definitions folded into links
