@@ -454,6 +454,7 @@ bool ValueReader::function(Value& out, std::uint32_t depth) {
             Value format;
             if (!expression(format, inner) || format.type != Type::text || !(Begins(format.text, "yyyy-mm-dd") || format.text.rfind("%Y-%m-%d", 0) == 0)) return false;
         }
+        if (name == "date") out.text.resize(std::min<std::size_t>(out.text.size(), 10)); // DATE(...) drops the time of day
         out.type = Type::moment;
         wrapped_ = true;
         return c_.acceptPunct(')');

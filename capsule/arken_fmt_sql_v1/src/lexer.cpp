@@ -30,7 +30,8 @@ Rules DetectDialect(std::string_view source) {
     Dialect strong = Dialect::automatic, weak = Dialect::automatic;
     const auto note = [](Dialect& slot, Dialect value) { if (slot == Dialect::automatic) slot = value; };
     // Coarse scan that knows strings and comments, so that text inside them is no marker.
-    enum class In : std::uint8_t { code, string, comment } in = In::code;
+    enum class In : std::uint8_t { code, string, name, comment } in = In::code;
+    char closing = 0; // of a quoted name, or of a MySQL "string"
     const auto advance = [&](std::string_view line) {
         const bool escapes = strong == Dialect::mysql || (strong == Dialect::automatic && weak == Dialect::mysql);
         for (std::size_t p = 0; p < line.size(); ++p) {
@@ -38,9 +39,13 @@ Rules DetectDialect(std::string_view source) {
             if (in == In::string) {
                 if (c == '\\' && escapes) ++p;
                 else if (c == '\'') in = In::code;
+            } else if (in == In::name) {
+                if (c == '\\' && escapes && closing == '"') ++p;
+                else if (c == closing) in = In::code;
             } else if (in == In::comment) {
                 if (c == '*' && next == '/') { in = In::code; ++p; }
             } else if (c == '\'') in = In::string;
+            else if (c == '"' || c == '`') { in = In::name; closing = c; }
             else if (c == '-' && next == '-') return;
             else if (c == '/' && next == '*') { in = In::comment; ++p; }
         }
@@ -54,14 +59,17 @@ Rules DetectDialect(std::string_view source) {
         const bool code = in == In::code;
         // Markers sit at the start of a line; the length bound keeps data lines cheap.
         const auto line = Trimmed(source.substr(at, std::min<std::size_t>(end - at, 200)));
+        const bool hash = code && !line.empty() && line.front() == '#'; // MySQL comment; an apostrophe in it opens nothing
         const bool whole = end - at <= 200;
         at = end + 1;
         struct Tail { // whatever the line holds, the scan state moves past it
             const decltype(advance)& run;
             std::string_view text;
             ~Tail() { run(text); }
-        } tail{advance, full};
+        } tail{advance, hash ? std::string_view() : full};
         if (line.empty() || !code) continue;
+        if (Begins(line, "# phpmyadmin") || Begins(line, "# mysql dump")) note(strong, Dialect::mysql);
+        if (hash) continue;
         if (whole && Same(line, "go")) {
             rules.batches = true;
             note(strong, Dialect::mssql);
@@ -74,7 +82,7 @@ Rules DetectDialect(std::string_view source) {
         const bool plain = line.find('\'') == std::string_view::npos && line.substr(0, 2) != "--" && line.substr(0, 2) != "/*" && c != '*';
         if (Begins(line, "-- mysql dump") || Begins(line, "-- mariadb dump") || Begins(line, "-- phpmyadmin") || Begins(line, "delimiter ")
             || Begins(line, "lock tables `") || (Begins(line, "/*!") && line.size() > 3 && Digit(line[3])) || Begins(line, "/*m!")
-            || (plain && (HasWord(line, "auto_increment") || Contains(line, "engine=innodb") || Contains(line, "engine=myisam"))))
+            || (plain && (HasWord(line, "auto_increment") || Contains(line, "engine=innodb") || Contains(line, "engine=myisam") || Contains(line, "type=myisam"))))
             note(strong, Dialect::mysql);
         else if (Begins(line, "-- postgresql database") || Begins(line, "set standard_conforming_strings") || Begins(line, "set client_encoding")
             || Begins(line, "select pg_catalog.") || (Begins(line, "copy ") && Contains(line, "from stdin")))
@@ -123,6 +131,8 @@ void Lexer::skipSpace() {
         } else if ((c == '-' && at(at_ + 1) == '-' && (!mysql || at_ + 2 >= source_.size() || static_cast<unsigned char>(at(at_ + 2)) <= ' '))
             || (mysql && c == '#')) {
             at_ = lineEnd(at_);
+        } else if (rules_.dialect == Dialect::ansi && c == '-' && (at(at_ + 1) == '\n' || (at(at_ + 1) == '\r' && at(at_ + 2) == '\n'))) {
+            ++at_; // SQL*Plus: a hyphen that ends a line continues it
         } else if (mysql && version_ && c == '*' && at(at_ + 1) == '/') {
             --version_;
             at_ += 2;

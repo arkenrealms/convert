@@ -283,13 +283,16 @@ std::string Literal(std::string_view text, Dialect dialect) {
     case Dialect::mssql: {
         // Split where T-SQL or sqlcmd would read something else: NUL, backslash + line break, $(.
         out = "N'";
+        bool split = false;
         for (std::size_t i = 0; i < text.size(); ++i) {
             const char c = text[i], next = i + 1 < text.size() ? text[i + 1] : ' ';
-            if (c == '\0') { out += "' + NCHAR(0) + N'"; continue; }
+            if (c == '\0') { out += "' + NCHAR(0) + N'"; split = true; continue; }
             out.push_back(c);
             if (c == '\'') out.push_back(c);
-            if ((c == '\\' && (next == '\n' || next == '\r')) || (c == '$' && next == '(')) out += "' + N'";
+            if ((c == '\\' && (next == '\n' || next == '\r')) || (c == '$' && next == '(')) { out += "' + N'"; split = true; }
         }
+        // A concatenation of short literals is cut at 4000 characters unless its first operand is MAX.
+        if (split && text.size() > 4000) out.insert(0, "CAST(N'' AS NVARCHAR(MAX)) + ");
         break;
     }
     default: {
