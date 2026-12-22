@@ -56,6 +56,7 @@ permissive implementation exists, and say so at the top of NOTES.md. Never GPL.
 - a `FormatInfo` (id, display name, family, extensions, media type, `sniff`);
 - a `Decoder` and/or `Encoder` bound to a **model kind**, or a `Transcoder` for a direct
   format-to-format conversion that has no meaningful model;
+- a `Filter` for a same-model processing step that options select (resampling, resizing);
 - every option as an `OptionSpec` (unknown options are rejected by the registry);
 - `notes` stating the profile, `lossy` where the output cannot reproduce the model;
 - `Report` entries for what was selected, dropped, rounded or approximated;
@@ -73,6 +74,12 @@ Model kinds and their C++ types:
 | `archive` | `models::Archive` | `arken_file_conversion_v1/models/archive.hpp` |
 | `font` | `models::FontCollection` | `arken_file_conversion_v1/models/font.hpp` |
 | `subtitle` | `models::SubtitleTrack` | `arken_file_conversion_v1/models/subtitle.hpp` |
+
+A format id is registered with `addFormat` exactly once. A capsule that adds a capability to a
+format another owner already registers (a second decoder for a variant, or an encoder for a
+read-only format) registers only the `Decoder`/`Encoder`. When a format has several decoders or
+encoders the registry tries the routes in registration order and returns the first success, so a
+decoder must fail fast with a typed failure on variants it does not handle.
 
 Using a model type needs only its header (the capsule root is on the include path). Link another
 capsule's library only when you call its functions, and then name it in `private_dependencies`.
