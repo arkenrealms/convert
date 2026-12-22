@@ -85,7 +85,7 @@ nothing is allocated for a sheet that is refused. Shared strings are converted w
 ## Verification
 
 `tests/xlsb_tests.cpp` (no arguments, about 3 s) writes its own workbooks and checks every cell
-record, number text, 31 date formats in both date systems, 90 built-in format ids, sheet kinds and
+record, number text, 33 date format cases in both date systems, 90 built-in format ids, sheet kinds and
 selection, every rejection, each read record cut at every byte, every limit at its boundary, truncation of
 the package and of each part at every byte, 40,000 seeded mutations, determinism and the registry
 route of the sample (through a stand-in encoder over `WriteTable`). It also passes under
@@ -97,8 +97,9 @@ every second `.xlsb` of SheetJS/SheetJS.github.io `test_files` (222), and those 
 Sylvan.Data.Excel, calamine, pandas, apache/poi, apache/tika and polars.
 
 - 899 worksheets and 2,092,431 cells read, 1,553,860 of them formulas, with 1936 merged ranges.
-- 2,092,411 cells equal pyxlsb. The other 20 are record kinds it does not read
-  (short cells, `BrtCellRString`), text starting with U+FEFF or U+FFFE, and a part name in another case.
+- 2,092,411 cells equal pyxlsb. 18 differ: record kinds it does not read (short cells,
+  `BrtCellRString`), text starting with U+FEFF or U+FFFE, and a part name in another case. The
+  last 2 are in pre-release workbooks, which it cannot open.
 - 1,520,021 dates and 569,992 other cells equal calamine. Differences: 1168 error cells, which its
   Python binding returns as empty; 1233 serials without a calendar date (negative, or day 0), which it
   shows as clock times; serial 60 twice (it says 1900-02-28); serials 0 and 0.5 of a 1904 workbook
