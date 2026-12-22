@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -26,7 +27,7 @@ bool ReadNumber(std::string_view& text, double& value) {
     if (i < s.size() && s[i] == '-') ++i;
     if (i >= s.size() || !(IsDigit(s[i]) || s[i] == '.')) return false;
     double parsed = 0;
-    const auto result = std::from_chars(s.data(), s.data() + s.size(), parsed);
+    const auto result = arken::number_text::FromChars(s.data(), s.data() + s.size(), parsed);
     if (result.ec != std::errc{} || !std::isfinite(parsed)) return false;
     value = parsed;
     text = std::string_view(result.ptr, std::size_t(s.data() + s.size() - result.ptr));
