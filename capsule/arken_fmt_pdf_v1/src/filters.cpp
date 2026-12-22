@@ -1,5 +1,6 @@
 #include "filters.hpp"
 #include <algorithm>
+#include <cstdlib>
 
 namespace arken::fmt::pdf::detail {
 namespace {
