@@ -40,6 +40,8 @@ private:
     [[nodiscard]] std::uint32_t map(const Object& reference); // 0: the reference becomes null
     [[nodiscard]] std::uint32_t classify(const Object& reference);
     [[nodiscard]] bool isSignature(const Object&);
+    [[nodiscard]] bool removesMetadata(const Object& value);
+    void checkAttachments(const Object& files);
     [[nodiscard]] Destination destination(const Object&);
     void loadNames();
     template <class F> void eachName(const Object& root, F&& visit);
