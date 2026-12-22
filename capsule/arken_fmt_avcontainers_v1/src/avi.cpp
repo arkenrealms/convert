@@ -125,8 +125,13 @@ Scan ScanMovi(const Context& ctx, const Movi& movi, std::size_t track, std::size
         const std::uint64_t size = v.le32(p + 4);
         if (!Plausible(v, p)) {
             // Chunks are padded to even offsets; some writers forget the padding.
-            if (p > movi.body.begin && ResyncPoint(v, p - 1, end, streams) && !((p - movi.body.begin) & 1)) {
+            if (p > movi.body.begin && ResyncPoint(v, p - 1, end, streams)) {
                 --p;
+                continue;
+            }
+            // The padding byte of a 'rec ' group, whose end is not tracked.
+            if (!v[p] && Plausible(v, p + 1)) {
+                ++p;
                 continue;
             }
             defect("corrupt_stream", "The AVI movie data is damaged between two chunks.");
