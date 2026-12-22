@@ -7,6 +7,7 @@ xlsxw_oracle.py TEST_EXECUTABLE DIRECTORY  every .xlsx below DIRECTORY: rewritte
 import datetime as dt
 import math
 import pathlib
+import resource
 import subprocess
 import sys
 import tempfile
@@ -63,7 +64,8 @@ def own(executable, folder):
 def values(path):
     book = openpyxl.load_workbook(path, data_only=True)
     sheets = [s for s in book.worksheets if s.sheet_state == "visible"] or book.worksheets
-    return {(c.row, c.column): c.value for row in sheets[0].iter_rows() for c in row if c.value not in (None, "")}
+    # The stored cells: iter_rows would create every blank up to a far corner such as XFD1048576.
+    return {at: c.value for at, c in sheets[0]._cells.items() if c.value not in (None, "")}
 
 
 def same(a, b):
@@ -75,6 +77,7 @@ def same(a, b):
 
 
 def corpus(executable, folder, directory):
+    resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
     tally, cells = {}, 0
     for path in sorted(pathlib.Path(directory).rglob("*.xlsx")):
         out = folder / "out.xlsx"
@@ -86,8 +89,8 @@ def corpus(executable, folder, directory):
             after = values(out)
             try:
                 before = values(path)
-            except Exception as error:
-                verdict += f", openpyxl cannot read the original"
+            except Exception:
+                verdict += ", openpyxl cannot read the original"
             else:
                 wrong = [(k, before.get(k), after.get(k)) for k in sorted(before.keys() | after.keys()) if not same(before.get(k), after.get(k))]
                 cells += len(before)

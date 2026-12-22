@@ -149,7 +149,9 @@ void Dates() {
         && moreRead.rows[8][0].value == "10:00:00.123", "clock variants");
     Check(more.counts.fractionsRounded == 3 && more.counts.elapsedTimes == 3 && more.counts.dates == 9, "clock counts");
     // A 1900-system source serial survives; one of another day (1904 system) or garbage does not.
-    const auto kept = Reread(xlsxw::Write(Column({D("2023-01-01T00:00:00", "44927.000000001"), D("2023-01-01", "43465"), D("2023-01-01", "1/1/23"), D("2023-01-01", "44927.0")})));
+    const auto serial = xlsxw::Write(Column({D("2023-01-01T00:00:00", "44927.000000001"), D("2023-01-01", "43465"), D("2023-01-01", "1/1/23"), D("2023-01-01", "44927.0")}));
+    const auto kept = Reread(serial);
+    Check(serial.counts.displayTextsDropped == 1, "only a display text is dropped");
     Check(kept.rows[0][0].formatted == "44927.000000001" && kept.rows[1][0].formatted == "44927" && kept.rows[2][0].formatted == "44927" && kept.rows[3][0].formatted == "44927.0", "source serial");
 }
 void Texts() {
