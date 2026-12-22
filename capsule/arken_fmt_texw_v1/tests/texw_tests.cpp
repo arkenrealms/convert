@@ -127,7 +127,7 @@ void Escaping() {
     Equal(Man(u), ".PP\ncaf\\[u00E9] \\(en \\(lqx\\(rq \\(cq \\[u00A9] stra\\[u00DF]e \\[u20AC]5\\ k \\[u03B1]\\[u0391] \\[u2264] \\[u211D] \\[u4E2D]\n", "man Unicode");
     const auto written = texw::Write(Format::latex, u);
     Check(written.counts.unicodeEngineCharacters == 1, "one character needs a Unicode engine"); // U+0391 is declared
-    Equal(written.text, "\\documentclass{article}\n\\usepackage{iftex}\n\\ifPDFTeX\n\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n\\usepackage{textcomp}\n"
+    Equal(written.text, "% !TEX program = lualatex\n\\documentclass{article}\n\\usepackage{iftex}\n\\ifPDFTeX\n\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n\\usepackage{textcomp}\n"
         "\\DeclareUnicodeCharacter{0391}{\\ensuremath{\\mathrm{A}}}\n\\else\n\\usepackage{fontspec}\n\\fi\n\\IfFileExists{lmodern.sty}{\\usepackage{lmodern}}{}\n"
         "\\usepackage{amssymb}\n\\setcounter{secnumdepth}{-\\maxdimen}\n\\begin{document}\n" + Latex(u) + "\n\\end{document}\n", "LaTeX preamble");
     for (const auto& symbol : symbols) {
@@ -135,6 +135,8 @@ void Escaping() {
         Equal(text, (symbol.use == Use::declare ? Utf8(symbol.character) : std::string(symbol.latex)) + "x\n", "symbol table");
     }
     Equal(Latex(D({P("\u2013\u2014- ?` ,\u201e")})), "--\\/---\\/- ?\\/\\textasciigrave{} ,\u201e\n", "LaTeX ligatures");
+    Equal(Latex(D({P("a-\n-b")})), "a-\\\\\n-b\n", "no \\/ after a line break");
+    Check(Latex(D({P("a-"), Code("-\\end{verbatim}")})).find("\\ttfamily\n-\\textbackslash{}") != std::string::npos, "no \\/ at the start of code");
     // Whatever would start a construct at the start of a line or argument.
     const std::pair<const char*, const char*> typst[] = {{"= a", "\\= a"}, {"- a", "\\- a"}, {"+ a", "\\+ a"}, {"/ a: b", "\\/ a: b"}, {"12. a", "12\\. a"}, {"a 1. b", "a 1. b"},
         {"a\n- b\n3. c", "a \\\n\\- b \\\n3\\. c"}};
@@ -150,13 +152,16 @@ void Inlines() {
     Equal(Docbook(d), "<para>a<emphasis role=\"strong\">b</emphasis>c <emphasis role=\"strong\">d <emphasis>e</emphasis></emphasis> <emphasis>(f)</emphasis>(g)</para>\n", "DocBook emphasis");
     Equal(Man(d), ".PP\na\\fBb\\fPc \\fBd \\fP\\f(BIe\\fP \\fI(f)\\fP(g)\n", "man emphasis");
     Equal(Text(Format::typst, D({B(Kind::paragraph, {R("x"), R("y", true), R("(z)")})})), "x#strong[y];(z)\n", "Typst call boundary");
+    Equal(Text(Format::typst, D({B(Kind::paragraph, {R("a/", true), R(" b")})})), "*a\\/* b\n", "Typst comment at a closing mark");
+    Equal(Latex(D({B(Kind::heading, {R("a]"), R("b", true, false, "https://e.x/%20")}, 1)})), "\\section[{a]\\textbf{b}}]{a]\\href{https://e.x/\\%20}{\\textbf{b}}}\n", "LaTeX link in a heading");
+    Equal(Latex(D({B(Kind::heading, {R("5%")}, 5), B(Kind::paragraph, {R("b", false, false, "https://e.x/")})})), "\\subparagraph{5\\%}\n\n\\leavevmode{}\\href{https://e.x/}{b}\n", "LaTeX link after a run-in heading");
     // Links: scheme policy, encoding, empty labels, runs sharing a target.
     const auto l = D({B(Kind::paragraph, {R("a", false, false, "HTTP://e.x/%41%zz\"{}\\ \u00e9"), R("b", true, false, "HTTP://e.x/%41%zz\"{}\\ \u00e9"), R(" "),
         R("c", false, false, "javascript:alert(1)"), R(" "), R("", false, false, "mailto:a_b@c.d"), R(" "), R("d", false, false, "#x")})});
     Equal(Latex(l), "\\href{HTTP://e.x/\\%41\\%25zz\\%22\\%7B\\%7D\\%5C\\%20\\%C3\\%A9}{a\\textbf{b}} c \\href{mailto:a_b@c.d}{a\\_b@c.d} d\n", "LaTeX links");
     Equal(Text(Format::typst, l), "#link(\"HTTP://e.x/%41%25zz%22%7B%7D%5C%20%C3%A9\")[a#strong[b]] c #link(\"mailto:a_b@c.d\")[a\\_b\\@c.d] d\n", "Typst links");
     Equal(Docbook(l), "<para><link xlink:href=\"HTTP://e.x/%41%25zz%22%7B%7D%5C%20%C3%A9\">a<emphasis role=\"strong\">b</emphasis></link> c <link xlink:href=\"mailto:a_b@c.d\">a_b@c.d</link> d</para>\n", "DocBook links");
-    Equal(Man(l), ".PP\na\\fBb\\fP (\\%HTTP://e.x/%41%25zz%22%7B%7D%5C%20%C3%A9) c a_b@c.d d\n", "man links");
+    Equal(Man(l), ".PP\na\\fBb\\fP \\%(HTTP://e.x/%41%25zz%22%7B%7D%5C%20%C3%A9) c a_b@c.d d\n", "man links");
     for (const auto format : formats) Check(texw::Write(format, l).counts.linksDropped == 2, "dropped links are counted");
     // Whitespace, controls and malformed UTF-8.
     const auto w = D({P(std::string("  a\t b\r\nc\r\rd\x01\x7f") + "\xff\xc3 \xed\xa0\x80\xc0\x80 \ufeff\u0085 ")});
@@ -255,8 +260,211 @@ void OptionsAndTitles() {
     rejected([](auto& o) { o.name = " "; }, texw::Error::invalid_name);
     for (const char* section : {"", "x", "1 2", "1\"", "123456789"}) rejected([&](auto& o) { o.section = section; }, texw::Error::invalid_section);
 }
-//TOUR
-void Whole() { Wrapped({}); }
+// The reviewed output of the tour, byte for byte.
+void Whole() {
+    const auto tour = Tour();
+    Equal(Text(Format::latex, tour), Wrapped(R"EXPECTED(\section{Report on \textit{Things} \& More}
+
+Plain \textbf{bold} and \textit{italic}, \textbf{bold \textit{both}}. See the \href{https://example.org/a?b=1\&c=\%20\#top}{\textbf{site}} (or \href{mailto:a@b.example}{mail}).
+
+\subsection{Lists}
+
+\begin{itemize}
+\item One
+\begin{enumerate}
+\item first
+\item second\\
+line
+\end{enumerate}
+\item {[}Two]
+\end{itemize}
+\begin{enumerate}
+\item 1. three
+\end{enumerate}
+
+\subsubsection{Data}
+
+\begin{center}
+\begin{tabular}{ll}
+\hline
+Name & Value \\
+\hline
+a\textbar{}b & \textbf{x} [y] \\
+.TE &  \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{quote}
+To be,\\
+or not.
+
+Second.
+\end{quote}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\begin{verbatim}
+int main() {
+        return 0; // `x` \n
+}
+
+.dot 'q' <a&b>
+\end{verbatim}
+)EXPECTED", "\\IfFileExists{upquote.sty}{\\usepackage{upquote}}{}\n\\usepackage[hidelinks]{hyperref}\n"), "LaTeX tour");
+    Equal(Text(Format::typst, tour), R"EXPECTED(= Report on _Things_ & More
+
+Plain *bold* and _italic_, *bold _both_*. See the #link("https://example.org/a?b=1&c=%20#top")[*site*] (or #link("mailto:a@b.example")[mail]).
+
+== Lists
+
+- One
+  + first
+  + second \
+    line
+- \[Two\]
++ 1\. three
+
+=== Data
+
+#table(
+  columns: 2,
+  table.header([Name], [Value]),
+  [a|b], [*x* \[y\]],
+  [.TE], [],
+)
+
+#quote(block: true)[
+To be, \
+or not.
+
+Second.
+]
+
+#line(length: 100%)
+
+```cpp
+int main() {
+	return 0; // `x` \n
+}
+
+.dot 'q' <a&b>
+```
+)EXPECTED", "typst tour");
+    Equal(Text(Format::docbook, tour), R"EXPECTED(<?xml version="1.0" encoding="UTF-8"?>
+<article xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" version="5.0">
+<info>
+<title>Report on <emphasis>Things</emphasis> &amp; More</title>
+</info>
+<para>Plain <emphasis role="strong">bold</emphasis> and <emphasis>italic</emphasis>, <emphasis role="strong">bold <emphasis>both</emphasis></emphasis>. See the <link xlink:href="https://example.org/a?b=1&amp;c=%20#top"><emphasis role="strong">site</emphasis></link> (or <link xlink:href="mailto:a@b.example">mail</link>).</para>
+<section>
+<title>Lists</title>
+<itemizedlist>
+<listitem>
+<para>One</para>
+<orderedlist>
+<listitem>
+<para>first</para>
+</listitem>
+<listitem>
+<literallayout>second
+line</literallayout>
+</listitem>
+</orderedlist>
+</listitem>
+<listitem>
+<para>[Two]</para>
+</listitem>
+</itemizedlist>
+<orderedlist>
+<listitem>
+<para>1. three</para>
+</listitem>
+</orderedlist>
+<section>
+<title>Data</title>
+<informaltable>
+<tgroup cols="2">
+<colspec/><colspec/>
+<thead>
+<row><entry>Name</entry><entry>Value</entry></row>
+</thead>
+<tbody>
+<row><entry>a|b</entry><entry><emphasis role="strong">x</emphasis> [y]</entry></row>
+<row><entry>.TE</entry><entry/></row>
+</tbody>
+</tgroup>
+</informaltable>
+<blockquote>
+<literallayout>To be,
+or not.</literallayout>
+<para>Second.</para>
+</blockquote>
+<?thematic-break?>
+<programlisting language="c++">int main() {
+	return 0; // `x` \n
+}
+
+.dot 'q' &lt;a&amp;b&gt;</programlisting>
+</section>
+</section>
+</article>
+)EXPECTED", "docbook tour");
+    Equal(Text(Format::man, tour), R"EXPECTED('\" t
+.TH "document" "1"
+.SH "Report on \fIThings\fP & More"
+.PP
+Plain
+.B "bold"
+and \fIitalic\fP, \fBbold \fP\f(BIboth\fP. See the \fBsite\fP \%(https://example.org/a?b=1&c=%20#top) (or mail \%(mailto:a@b.example)).
+.SS "Lists"
+.IP \(bu 4
+One
+.RS 4
+.IP 1. 4
+first
+.IP 2. 4
+second
+.br
+line
+.RE
+.IP \(bu 4
+[Two]
+.IP 1. 4
+1. three
+.SS "Data"
+.PP
+.TS
+lB lB
+l l.
+\&Name	Value
+_
+\&a|b	\fBx\fP [y]
+\&.TE	
+.TE
+.RS 4
+.PP
+To be,
+.br
+or not.
+.PP
+Second.
+.RE
+.PP
+.ce 1
+* * *
+.PP
+.RS 4
+.nf
+int main() {
+        return 0; // \(gax\(ga \(rsn
+}
+
+\&.dot \(aqq\(aq <a&b>
+.fi
+.RE
+)EXPECTED", "man tour");
+}
 void Bounds() {
     for (const auto format : formats) {
         for (const auto& d : {D({}), D({P(" \n")}), D({T({{}, {C("")}})}), D({Code("\n \n")})}) Check(texw::Write(format, d).error == texw::Error::empty_document, "empty document accepted");
@@ -298,35 +506,44 @@ void Bounds() {
 }
 // Random documents over markup-heavy text: every write succeeds, is valid UTF-8 and, for
 // DocBook, holds only the five entities and balanced tags.
-void Random() {
-    std::mt19937 random(20260727);
+// `clean` leaves out what changes the text on purpose, so that the oracle can compare it.
+doc::Document RandomDocument(std::mt19937& random, bool clean) {
     const auto pick = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
     static constexpr std::string_view pieces[] = {"a", "word", " ", "\n", "\t", "\\", "{", "}", "[", "]", "*", "_", "`", "```", "#", "$", "%", "&", "<", ">", "\"", "'", ".", "..", "-", "--", "1.", "=", "+", "/",
-        "//", "T{", "T}", "~", "^", "@", "\u00e9", "\u03b1", "\u0391", "\u2264", "\U0001F600", "\xff", "\xe2\x82", std::string_view("\0", 1), "\u00a0", "\u200b", "\\end{verbatim}", "]]>", "(", ";"};
+        "//", "T{", "T}", "~", "^", "@", "\u00e9", "\u2013", "\u2019", "\\end{verbatim}", "]]>", "(", ";", "\u03b1", "\u0391", "\u2264", "\U0001F600", "\xff", "\xe2\x82", std::string_view("\0", 1), "\u00a0", "\u200b"};
     static constexpr const char* targets[] = {"", "", "", "https://e.x/a%b", "mailto:x@y", "file:///x"};
     const auto runs = [&] {
         std::vector<doc::Run> result(pick(5));
         for (auto& run : result) {
-            for (auto n = pick(6); n; --n) run.text += pieces[pick(std::size(pieces))];
+            for (auto n = pick(6); n; --n) run.text += pieces[pick(std::size(pieces) - (clean ? 9 : 0))];
             run.bold = pick(3) == 0;
             run.italic = pick(3) == 0;
             run.link = targets[pick(std::size(targets))];
+            if (clean && run.text.find_first_not_of(" \n\t") == std::string::npos) run.link.clear();
         }
         return result;
     };
-    for (int round = 0; round < 4000; ++round) {
-        doc::Document d;
-        d.blocks.resize(1 + pick(8));
-        for (auto& block : d.blocks) {
-            block = B(static_cast<Kind>(pick(7)), runs(), static_cast<unsigned>(pick(256)) >> pick(8), pick(2) == 0);
-            block.language = pick(2) ? "c" : "a b";
-            block.rows.resize(pick(4));
-            for (auto& row : block.rows) {
-                row.resize(pick(4));
-                for (auto& cell : row) cell = runs();
-            }
+    doc::Document d;
+    d.blocks.resize(1 + pick(8));
+    for (auto& block : d.blocks) {
+        block = B(static_cast<Kind>(pick(7)), runs(), static_cast<unsigned>(pick(256)) >> pick(8), pick(2) == 0);
+        if (block.kind == Kind::thematic_break) block.runs.clear();
+        block.language = pick(2) ? "c" : "a b";
+        if (block.kind == Kind::table) block.runs.clear();
+        else continue;
+        block.rows.resize(pick(4));
+        for (auto& row : block.rows) {
+            row.resize(pick(4));
+            for (auto& cell : row) cell = runs();
         }
-        d.blocks.push_back(P("end"));
+    }
+    d.blocks.push_back(P("end"));
+    return d;
+}
+void Random() {
+    std::mt19937 random(20260727);
+    for (int round = 0; round < 4000; ++round) {
+        const auto d = RandomDocument(random, false);
         for (const auto format : formats) {
             const auto written = texw::Write(format, d);
             Check(bool(written) && written.text == texw::Write(format, d).text, "random document");
@@ -513,6 +730,8 @@ int Fixtures(const std::string& directory) {
     while (lengthy.size() < 300000) lengthy += "word" + std::to_string(lengthy.size()) + (lengthy.size() < 250000 ? " " : "x");
     lists.blocks.push_back(P(lengthy.substr(0, 250000)));
     Emit(directory + "/structure", lists);
+    std::mt19937 random(8);
+    for (int i = 0; i < 1000; ++i) Emit(directory + "/random" + std::to_string(i), RandomDocument(random, true));
     return 0;
 }
 }
