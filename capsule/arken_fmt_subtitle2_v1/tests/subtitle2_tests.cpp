@@ -66,6 +66,18 @@ void SccReading() {
     // Text mode is counted, never shown.
     const auto text = s2::DecodeScc(B(sccHead + "00:00:00:00\t942a 942a c1c2 9420 9470 c1c2 942f\n"));
     Check(text && Entry(text.report, "text_mode_characters_dropped") == "2", "text mode not counted");
+    // Text mode in the middle of a roll-up row neither moves its cursor nor clears it.
+    const auto resumed = s2::DecodeScc(B(sccHead + "00:00:01:00\t9425 9425 94ad 94ad 9470 9470 c1c2\n00:00:02:00\t942a 942a 9440 9440 94ad 94ad c1c2 9137\n00:00:02:15\t9425 9425 4344\n00:00:04:00\t942c 942c\n"));
+    Same(Dump(resumed), "1201-4004:ABCD;", "text mode inside a roll-up row");
+    Check(Entry(resumed.report, "text_mode_characters_dropped") == "3" && Entry(resumed.report, "characters_overwritten").empty(), "resumed row report");
+    // Leaving roll-up for pop-on and coming back closes the open row instead of overwriting it.
+    Same(Scc("00:00:01:00\t9425 9425 94ad 94ad 9470 9470 c1c2 c1c2\n00:00:02:00\t9420 9420\n00:00:03:00\t9425 9425 9470 9470 4344\n00:00:04:00\t942c 942c\n"),
+        "1201-3003:ABAB;3136-4004:CD;", "roll-up after pop-on mode");
+    // A doubled command split over two adjoining lines is still one command; after a gap it is a new one.
+    Same(Scc("00:00:01:00\t9420 9420 94ae 94ae 9470 9470 c1c2 942f\n00:00:01:08\t942f\n00:00:03:00\t942c 942c\n"), "1235-3003:AB;", "command doubled across lines");
+    // A caption that is loaded but never shown is counted, also after others were shown.
+    const auto unseen = s2::DecodeScc(B(sccHead + "00:00:01:00\t9420 94ae 9470 c1c2 942f\n00:00:03:00\t942c\n00:00:04:00\t9420 94ae 9470 4344\n"));
+    Check(unseen && unseen.track.cues.size() == 1 && Entry(unseen.report, "captions_never_displayed") == "1", "unseen caption");
     Same(Scc("00:00:01:00\t9420 9470 c1c2 942f\r\n\r\n00:00:02:00\t942c\r\n"), "1101-2002:AB;", "CRLF");
     Same(Scc("00:00:01:00\t9420 9470 c1c2 942f\n00:00:02:00\t942c\nx"), "!truncated", "stray tail");
     Same(Scc("00:00:01:30\t9420\n"), "!invalid_timecode", "frame 30");
@@ -258,6 +270,16 @@ void EbuFormat() {
 
 // ---- YouTube ----
 void YouTube() {
+    // Work stays linear in the source: each of these took minutes when it was quadratic.
+    const auto repeated = [](std::string_view unit, std::size_t count) { std::string out; while (count--) out += unit; return out; };
+    Same(Sami("<SYNC Start=1><P><span style=\"" + repeated("font-style", 2000000) + "\">x<SYNC Start=9><P>&nbsp;"), "1-9:x;", "long style attribute");
+    Same(Dump(s2::DecodeYouTubeXml(B("<timedtext>" + repeated("&amp", 5000000) + ";</timedtext>"))), "!invalid_syntax", "open references");
+    std::string brackets = "<timedtext>";
+    for (int i = 0; i < 60; ++i) brackets += "<text t=\"1\">" + repeated("&lt;1", 30000) + "&lt;a " + std::string(400000, 'a') + "&gt;</text>";
+    Check(bool(s2::DecodeYouTubeXml(B(brackets + "</timedtext>"))), "many literal brackets");
+    Same(Dump(s2::DecodeYouTubeXml(B("<timedtext format=\"3\"><body><p t=\"1\">x" + repeated("<br/>", 70000) + "</p></body></timedtext>"))), "!text_limit", "break elements");
+    Same(Dump(s2::DecodeSubViewer(B("00:00:01.00,00:00:02.00\nx" + repeated("[br]", 70000)))), "!text_limit", "break markers");
+    Same(Dump(s2::DecodeYouTubeXml(B("<timedtext><text t=\"1\">a &amp b;</text></timedtext>"))), "!invalid_syntax", "reference without a semicolon");
     const std::string json = R"({"pens":[{},{"bAttr":1},{"iAttr":1,"foo":[{"x":[1,2]}]}],"wireMagic":"pb3","events":[{"tStartMs":0,"dDurationMs":9000,"id":1,"wpWinPosId":1},
 {"segs":[{"utf8":"zero"}],"dDurationMs":500},{"tStartMs":1000,"dDurationMs":2000,"pPenId":1,"segs":[{"utf8":"a\u00e9\ud83d\ude00"},{"utf8":" \"x\"\n","tOffsetMs":5,"pPenId":2},{"utf8":"<&"}]},
 {"tStartMs":2500,"aAppend":1,"segs":[{"utf8":"\n"}]},{"tStartMs":2600,"segs":[{"utf8":"open"}]},{"tStartMs":3000,"dDurationMs":10,"segs":[{"utf8":"end"}]}]})";

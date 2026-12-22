@@ -265,8 +265,8 @@ private:
         out.reserve(raw.size());
         for (std::size_t p = 0; p < raw.size();) {
             if (raw[p] != '&') { out += raw[p++]; continue; }
-            const auto code = raw.find(';', p) == raw.npos ? char32_t{0} : Entity(raw, p);
-            if (!code) Fail(Error::invalid_syntax, line());
+            const auto code = Entity(raw, p);
+            if (!code || raw[p - 1] != ';') Fail(Error::invalid_syntax, line());
             AppendUtf8(out, code);
         }
         return out;
@@ -505,6 +505,7 @@ DecodeResult DecodeYouTubeXml(Bytes source, const DecodeOptions& options, const 
                 style = penOf(tag, cueStyle);
                 if (attribute(tag, "t", value)) counters.add("word_times_dropped");
             } else if (kind == Kind::srv3 && inCue && tag.name == "br") {
+                if (glyphs.size() >= limits.maximumCueCharacters) Fail(Error::text_limit, xml.line());
                 glyphs.push_back({U'\n', style});
             } else if (kind == Kind::srv3 && !inCue && tag.name == "pen") {
                 std::string id;

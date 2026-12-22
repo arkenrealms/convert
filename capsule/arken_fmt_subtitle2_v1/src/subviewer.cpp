@@ -44,6 +44,7 @@ std::string Centiseconds(std::int64_t cs) {
 void Text(std::string_view line, Glyphs& out, std::uint8_t& style, const Limits& limits, std::uint64_t number) {
     for (std::size_t at = 0; at < line.size();) {
         const auto rest = line.substr(at);
+        if (out.size() >= limits.maximumCueCharacters) Fail(Error::text_limit, number);
         if (EqualIgnoreCase(rest.substr(0, 4), "[br]")) {
             out.push_back({U'\n', style});
             at += 4;
@@ -60,7 +61,6 @@ void Text(std::string_view line, Glyphs& out, std::uint8_t& style, const Limits&
         }
         char32_t c = 0;
         if (!NextUtf8(line, at, c)) Fail(Error::invalid_encoding, number);
-        if (out.size() >= limits.maximumCueCharacters) Fail(Error::text_limit, number);
         out.push_back({c, style});
     }
 }

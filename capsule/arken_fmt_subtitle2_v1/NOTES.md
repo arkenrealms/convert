@@ -38,7 +38,8 @@ special and extended characters, redundant commands sent twice or once. Each rol
 cue that lasts until the next row starts. Paint-on cues hold the whole screen. Colours, positions,
 flash, background, XDS, text mode and the other channel are dropped and counted. Parity is not
 enforced, only counted. 0x27 reads as `'`. Time codes that decrease, frame 30 and malformed hex are
-failures.
+failures. Text mode keeps its own cursor, so a roll-up row resumes after it. A doubled command may continue
+on an adjoining line. Text loaded but never shown is counted (`captions_never_displayed`).
 
 **SCC write.** Pop-on, channel 1, odd parity, doubled commands, wrap at 32 columns, centred on the
 bottom rows, italics and underline. Extended characters follow a fallback character. Characters
@@ -76,7 +77,7 @@ cannot be told from a complete one (SAMI shows it by the missing end tag).
 
 ## Evidence
 
-`tests/subtitle2_tests.cpp`: 66 041 checks, including every sample cut at every byte, 4000 seeded
+`tests/subtitle2_tests.cpp`: 65 906 checks, including every sample cut at every byte, 4000 seeded
 mutations per sample (whatever decodes is also sent through all four writers), limits at their
 boundaries, determinism, and all registry routes. Also run clean under AddressSanitizer and UBSan.
 

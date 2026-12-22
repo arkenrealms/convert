@@ -32,11 +32,13 @@ std::uint8_t StyleOf(std::string_view name, std::string_view inside) {
     if (inside.size() > name.size() && Attribute(inside, "style", css)) {
         const auto lowered = Lowered(css);
         const auto has = [&](std::string_view property, std::string_view value) {
-            for (std::size_t at = lowered.find(property); at != std::string::npos; at = lowered.find(property, at + 1)) {
-                const auto colon = at + property.size();
-                const auto end = std::min(lowered.find(';', at), lowered.size());
-                auto rest = Trimmed(std::string_view(lowered).substr(colon, end - colon));
-                if (rest.starts_with(':') && rest.find(value) != rest.npos) return true;
+            for (std::string_view rest = lowered; !rest.empty();) { // one declaration at a time keeps this linear
+                const auto end = std::min(rest.find(';'), rest.size());
+                const auto declaration = rest.substr(0, end);
+                rest.remove_prefix(std::min(end + 1, rest.size()));
+                const auto colon = declaration.find(':');
+                if (colon != declaration.npos && Trimmed(declaration.substr(0, colon)) == property
+                    && declaration.find(value, colon) != declaration.npos) return true;
             }
             return false;
         };
@@ -181,11 +183,12 @@ void HtmlText::fragment(std::string_view source) {
         if (end > at) text(source.substr(at, end - at));
         if (open == source.npos) return;
         const char next = open + 1 < source.size() ? Lower(source[open + 1]) : ' ';
-        const auto close = (next >= 'a' && next <= 'z') || next == '/' || next == '!' ? source.find('>', open) : source.npos;
+        const bool tagged = (next >= 'a' && next <= 'z') || next == '/' || next == '!';
+        const auto close = tagged ? source.find('>', open) : source.npos;
         if (close == source.npos) {
             push(U'<');
             at = open + 1;
-            if (next != ' ' && source.find('>', open) == source.npos) { // no tag can follow
+            if (tagged) { // no tag can follow
                 while (at < source.size()) {
                     const auto more = std::min(source.find('<', at), source.size());
                     text(source.substr(at, more - at));
