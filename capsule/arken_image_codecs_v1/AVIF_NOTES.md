@@ -92,10 +92,24 @@ other value is `invalid_options` for every format, like `jpegQuality`).
   increasing with quality (thresholds 26/32 dB). Opaque input writes no alpha. Quality 0/101/1000
   rejected, 1 and 100 accepted; exact output limit accepted, one byte less `output_limit`.
 
+### 4.1 Large images through the registry
+
+Linux x86-64, Release, one run each on a loaded machine: CPU seconds and peak resident memory of
+a process that runs one registry conversion. References are Pillow 13.0.0 with libavif 1.4.2.
+
+| Conversion | Result | CPU | Peak |
+| --- | --- | --- | --- |
+| 4032x3024 libavif AVIF to PNG | 45.5 dB RGB, 59.7 dB luma against Pillow (chroma upsampling differs) | 4.5 s | 196 MiB |
+| 6000x4000 libavif AVIF to PNG | 47.2 dB RGB | 8.9 s | 369 MiB |
+| 8000x8000 libavif AVIF to PNG | 48.7 dB RGB | 18.8 s | 942 MiB |
+| 4032x3024 PNG to lossless AVIF | Pillow and this decoder reproduce the pixels exactly | 23.3 s | 638 MiB |
+| 4032x3024 PNG to lossy AVIF, quality 60 | 40.7 dB RGBA in Pillow | 15.0 s | 457 MiB |
+| 8000x8000 PNG to lossy AVIF, quality 60 | 47.1 dB RGBA in Pillow | 52.4 s | 2220 MiB |
+
 ## 5. NOT qualified
 
-- **Independent interoperability:** no outside encoder's AVIF beyond the libheif test files, and
-  no outside decoder (browser, libavif, dav1d) has opened this encoder's output.
+- **Independent interoperability:** libavif (through Pillow) reads this encoder's output and wrote
+  the inputs of section 4.1; no browser and no camera file has been tried.
 - **Alpha decode fixtures:** the pinned trees contain no non-`mini` AVIF with alpha; alpha decode
   is proven only on this encoder's own output.
 - **Grids:** no AV1 grid fixture exists in the pinned trees; grid admission is the shared HEIC
@@ -103,8 +117,7 @@ other value is `invalid_options` for every format, like `jpegQuality`).
 - **10/12-bit, HDR, gain maps, `clli`/`mdcv`:** rejected, not converted.
 - **Colour on real AVIF:** ICC/P3/BT.2020 handling is shared code qualified on HEIC fixtures,
   not on AVIF files; no AVIF with ICC or wide-gamut NCLX was decoded.
-- **Real-world files:** phone/camera/browser-exported AVIF, large images (12 MP decode or encode
-  time and memory in pure-C libaom), multi-layer (`a1lx`/`lsel`) and progressive AVIF.
+- **Real-world files:** phone/camera/browser-exported AVIF, multi-layer (`a1lx`/`lsel`) and progressive AVIF.
 - **Browser/Wasm:** not built; native/Wasm parity unproven.
 - **macOS/Clang:** not built here.
 - **Distribution:** libheif LGPL obligations (as for HEIC) plus libaom BSD-2 and the AOM Patent

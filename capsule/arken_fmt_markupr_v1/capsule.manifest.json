@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_markupr_v1",
+  "name": "Arken Format: lightweight markup readers",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only reStructuredText, Org, MediaWiki, AsciiDoc and Textile decoders into the structural document model, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
