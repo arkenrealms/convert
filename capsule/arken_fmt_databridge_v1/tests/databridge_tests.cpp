@@ -203,6 +203,19 @@ void Documents() {
     Check(bridge::TableToDocument({}).error == Error::empty_table, "empty table accepted");
     Check(bridge::TableToDocument(MakeTable({{}, {}})).error == Error::empty_table, "table without columns accepted");
 
+    // Carriage returns become the model's LF breaks; inconsistent cells are refused.
+    made = bridge::TableToDocument(MakeTable({{Cell(K::text, "a\r\nb\rc\n\r"), Cell(K::text, "x\ny")}}));
+    Check(bool(made), "carriage returns");
+    Equal(made.value.blocks[0].rows[0][0].at(0).text, "a\nb\nc\n\n", "line breaks");
+    Check(Entry(made.report, "cells_with_line_breaks_normalized") == "1", "line break report");
+    for (const auto& odd : {Cell(K::empty, "x"), Cell(static_cast<K>(99), "x")}) {
+        Check(bridge::TableToDocument(MakeTable({{odd}})).error == Error::invalid_model, "inconsistent cell accepted by table to document");
+        Check(bridge::TableToData(MakeTable({{odd}, {Cell(K::text, "v")}})).error == Error::invalid_model, "inconsistent header cell accepted");
+    }
+    // The header row's display text is dropped too, and counted.
+    const auto dated = bridge::TableToData(MakeTable({{Cell(K::date, "2024-05-06", "45418")}, {Cell(K::number, "1")}}));
+    Check(bool(dated) && dated.value.array[0].object[0].name == "2024-05-06" && Entry(dated.report, "cell_source_text_dropped") == "1", "header source text");
+
     Document document;
     document.blocks.emplace_back().runs.push_back({"intro", {}, false, false});
     auto& first = document.blocks.emplace_back();

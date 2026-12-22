@@ -369,15 +369,19 @@ template <class Rows> Extent Measure(const Rows& rows, const Limits& limits) {
     return extent;
 }
 
+// A known kind, and no content in a cell that says it is empty.
+void RequireCell(const TableCell& cell) {
+    if (cell.kind > CellKind::error || (cell.kind == CellKind::empty && !cell.value.empty())) Fail(Error::invalid_model);
+}
 struct CellCounts {
     std::uint64_t numbersAsText = 0, normalized = 0, datesAsText = 0, booleansAsText = 0, errors = 0, source = 0, empty = 0;
 };
 Value FromCell(const TableCell& cell, EmptyCells emptyCells, CellCounts& counts) {
+    RequireCell(cell);
     RequireUtf8(cell.value);
     if (!cell.formatted.empty()) ++counts.source;
     switch (cell.kind) {
         case CellKind::empty:
-            if (!cell.value.empty()) Fail(Error::invalid_model);
             ++counts.empty;
             return emptyCells == EmptyCells::text ? Value::Text({}) : Value::Null();
         case CellKind::text: return Value::Text(cell.value);
@@ -537,6 +541,7 @@ Result<Value> TableToData(const Table& table, const TableToDataOptions& options,
         model.charge(rows, sizeof(Value));
         model.charge(rows * extent.columns, objects ? sizeof(Member) : sizeof(Value));
 
+        CellCounts counts;
         std::vector<std::string> names;
         std::uint64_t renamed = 0;
         if (objects && extent.rows) {
@@ -546,11 +551,14 @@ Result<Value> TableToData(const Table& table, const TableToDataOptions& options,
             for (std::size_t i = 0; i < extent.columns; ++i) {
                 std::string name = i < header.size() ? header[i].value : std::string();
                 RequireUtf8(name);
+                if (i < header.size()) {
+                    RequireCell(header[i]);
+                    counts.source += !header[i].formatted.empty();
+                }
                 names.push_back(UniqueName(std::move(name), i, used, next, renamed));
                 model.charge(rows + 2, names.back().size()); // every row repeats the name
             }
         }
-        CellCounts counts;
         const TableCell absent;
         result.value = Value::Array();
         result.value.array.reserve(static_cast<std::size_t>(rows));
@@ -695,12 +703,22 @@ Result<Document> TableToDocument(const Table& table, const TableToDocumentOption
         Budget model(limits.maximumModelBytes, Error::model_limit);
         model.charge(rows, sizeof(doc::Row));
         model.charge(rows * extent.columns, sizeof(doc::Cell));
-        std::uint64_t sourceText = 0;
+        std::uint64_t sourceText = 0, returns = 0;
         const auto fill = [&](doc::Cell& target, std::string_view content) {
             if (content.empty()) return;
             RequireUtf8(content);
             model.charge(sizeof(doc::Run) + content.size());
-            target.emplace_back().text = std::string(content);
+            auto& text = target.emplace_back().text;
+            if (content.find('\r') == std::string_view::npos) {
+                text = std::string(content);
+                return;
+            }
+            ++returns; // the document model breaks lines with LF only
+            text.reserve(content.size());
+            for (std::size_t i = 0; i < content.size(); ++i) {
+                if (content[i] != '\r') text.push_back(content[i]);
+                else if (i + 1 == content.size() || content[i + 1] != '\n') text.push_back('\n');
+            }
         };
         doc::Block block;
         block.kind = doc::BlockKind::table;
@@ -712,6 +730,7 @@ Result<Document> TableToDocument(const Table& table, const TableToDocumentOption
         for (const auto& source : table.rows) {
             auto& row = block.rows.emplace_back(static_cast<std::size_t>(extent.columns));
             for (std::size_t c = 0; c < source.size(); ++c) {
+                RequireCell(source[c]);
                 fill(row[c], source[c].value);
                 sourceText += !source[c].formatted.empty();
             }
@@ -722,6 +741,7 @@ Result<Document> TableToDocument(const Table& table, const TableToDocumentOption
         if (!options.headerRow) result.report.emplace_back("header_row_generated", "true");
         Count(result.report, "ragged_rows_padded", extent.ragged);
         Count(result.report, "cell_source_text_dropped", sourceText);
+        Count(result.report, "cells_with_line_breaks_normalized", returns);
     });
 }
 
