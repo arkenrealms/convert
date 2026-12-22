@@ -106,7 +106,7 @@ a model that survives another round trip), each limit at its boundary, expansion
 of both samples with every option. Also run with AddressSanitizer and UBSan, as was the corpus.
 
 `tests/oracle.py` (manual, against Python 3.13 plistlib), run on 2026-12-22 with no unexplained
-difference. Corpus: 2,801 files from shallow clones of libimobiledevice/libplist, 3breadt/dd-plist,
+difference. Corpus: 2,798 files from shallow clones of libimobiledevice/libplist, 3breadt/dd-plist,
 DHowett/go-plist, TooTallNate/node-plist, joeferner/node-bplist-parser, apple/swift-corelibs-foundation,
 opensource-apple/CF, apple/device-management, ProfileCreator/ProfileManifests, munki/munki,
 sparkle-project/Sparkle, tuist/XcodeProj, GitHawk, OpenCorePkg, SwiftDate, iTerm2-Color-Schemes,
@@ -118,7 +118,7 @@ three TextMate bundles and a few smaller ones.
   characters from TextMate (4), UTF-8 behind the ASCII marker (2, one written by iTunes).
 - 3 files read by plistlib but not here, all malformed on purpose: a sharing bomb (`item_limit`),
   a non-string key, an offset table that overlaps the trailer.
-- 308 rejected by both: 230 are OpenStep text (`.strings` files mostly), the rest crash inputs and
+- 305 rejected by both: 230 are OpenStep text (`.strings` files mostly), the rest crash inputs and
   broken test files.
 - All 2,478 rewritten in both flavours and read back equal by plistlib (two hold control characters and
   are refused as XML). Byte-identical to plistlib's writer: 2,473 of 2,476 XML (the others hold infinities)
