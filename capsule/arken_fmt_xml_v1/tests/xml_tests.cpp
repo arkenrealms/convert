@@ -270,12 +270,13 @@ void LimitChecks() {
     Check(bool(xml::Decode(In(attributes + "/>"))) && xml::Decode(In(attributes + " c=''/>")).failure.error == Error::attribute_limit, "attribute boundary");
     const std::string name(1024, 'n');
     Check(bool(xml::Decode(In("<" + name + "/>"))) && xml::Decode(In("<" + name + "n/>")).failure.error == Error::name_limit, "name boundary");
-    const auto source = "<a b='1'>x<c/></a>"sv; // start, attribute, text, start, end, end
+    const auto source = "<a b='1'>x<c/></a>"sv; // two elements, an attribute and a text run
     xml::Limits limits;
-    limits.maximumItems = 6;
+    limits.maximumItems = 4;
     Check(bool(xml::Decode(In(source), {}, limits)), "item boundary");
-    limits.maximumItems = 5;
+    limits.maximumItems = 3;
     Check(xml::Decode(In(source), {}, limits).failure.error == Error::item_limit, "item limit ignored");
+    Check(xml::Encode(Object({{"a", Object({{"@b", T("1")}, {"#text", T("x")}, {"c", T("")}})}}), {}, limits).failure.error == Error::item_limit, "writer item limit ignored");
     limits = {};
     limits.maximumSourceBytes = source.size();
     Check(bool(xml::Decode(In(source), {}, limits)), "source boundary");

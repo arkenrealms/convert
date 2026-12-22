@@ -258,8 +258,8 @@ private:
     [[nodiscard]] bool special(std::string_view name) const {
         return name == options_.textKey || name == mixedKey || isAttribute(name);
     }
-    void charge(std::uint64_t bytes) {
-        if (++items_ > limits_.maximumItems) throw Fail{Error::item_limit};
+    void charge(std::uint64_t bytes, bool item = true) {
+        if (item && ++items_ > limits_.maximumItems) throw Fail{Error::item_limit};
         room(bytes);
     }
     void room(std::uint64_t bytes) {
@@ -306,7 +306,7 @@ private:
         return slice;
     }
     Event& push(EventKind kind) {
-        charge(eventCost);
+        charge(eventCost, kind != EventKind::end);
         document_.events.push_back({});
         document_.events.back().kind = kind;
         return document_.events.back();

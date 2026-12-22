@@ -228,7 +228,7 @@ def compare(runner, named, tally):
             if reference is not None:
                 encoding = declared(data)
                 policy = (code == "unsupported_encoding" and encoding not in UTF + LATIN) or code == "encoding_mismatch" \
-                    or (code == "undefined_entity" and b"<!DOCTYPE" in data) or code == "depth_limit" \
+                    or (code == "undefined_entity" and b"<!DOCTYPE" in data) or code in ("depth_limit", "name_limit") \
                     or (code == "invalid_encoding" and encoding in ("windows-1252", "cp1252"))
                 check("rejected what expat accepts", name, policy, code)
             elif reason in ("dtd_internal_subset", "undefined_entity"):
@@ -237,6 +237,9 @@ def compare(runner, named, tally):
             tally["rejected " + code] += 1
             continue
         if reference is None:
+            if declared(data) == "utf16":  # a common misspelling that Python's expat does not know
+                tally["accepted, encoding label utf16"] += 1
+                continue
             # Expat implements the fourth edition's shorter list of name characters.
             fifth = any(ord(c) > 127 for c in data.decode("utf-8", "replace"))
             check("accepted what expat rejects", name, fifth and "invalid token" in reason, reason)
