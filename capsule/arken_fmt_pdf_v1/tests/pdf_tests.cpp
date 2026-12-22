@@ -1,4 +1,5 @@
 #include "arken_fmt_pdf_v1/pdf.hpp"
+#include "arken_fmt_pdf_v1/src/object.hpp" // the trailer of a rebuilt file
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -331,6 +332,17 @@ void Structure() {
     broken.insert(broken.find("4 0 obj"), "   % shifted\n");
     result = Decode(broken);
     Check(bool(result) && result.statistics.repaired && Plain(result.document) == "Hello\n\n", "shifted offsets are repaired");
+    // A rebuild keeps the document information of the trailer: the page operations capsule copies it.
+    const std::string informed = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+                                 "3 0 obj\n<< /Title (Kept) >>\nendobj\ntrailer\n<< /Root 1 0 R /Info 3 0 R >>\nstartxref";
+    for (const char* end : {"", "\n999\n%%EOF\n"}) {
+        const std::string file = informed + end;
+        const arken::fmt::pdf::Limits limits;
+        arken::fmt::pdf::Statistics statistics;
+        arken::fmt::pdf::detail::Document document(file, limits, statistics);
+        document.open();
+        Check(statistics.repaired && document.get(document.get(document.trailer(), "Info"), "Title").text() == "Kept", "a rebuild keeps Info");
+    }
     Check(bool(Decode("junk before\n" + plain)), "leading bytes before the header");
     // A wrong stream length falls back to the endstream keyword.
     auto length = Page(StreamObject(kHello));

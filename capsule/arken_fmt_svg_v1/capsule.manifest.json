@@ -1,0 +1,14 @@
+{
+  "key": "arken_fmt_svg_v1",
+  "name": "Arken Format: SVG rasterisation",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only rasterisation of SVG and gzip-compressed SVGZ documents to the canonical straight-alpha RGBA8 image with pinned lunasvg/plutovg. A bounded tokenizer sanitises the document first; external resources and fonts are never opened and every feature that is not rendered is reported.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {"recipe": "lunasvg-3.5.0-v1", "scope": "private"},
+    {"recipe": "plutovg-1.3.3-v1", "scope": "private"},
+    {"recipe": "stb-image-2.30-v1", "scope": "private"}
+  ]
+}
