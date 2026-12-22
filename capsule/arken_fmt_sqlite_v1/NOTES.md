@@ -41,7 +41,8 @@ dedication.
 - Before any row, the header size check and `PRAGMA quick_check` verify the structure of the whole
   file, free list and unread tables included. NOT NULL and type violations are counted
   (`constraint_violations`), not rejected. CHECK constraints are not evaluated. Index content is not
-  compared with its table.
+  compared with its table. When the check does not compile (a NOT NULL generated column calls a
+  function this engine does not have) the file is refused with `unsupported_schema`.
 
 Cells: integers; reals as the shortest decimal that reads back exactly, always with `.` or `e`;
 text; NULL (an empty cell in `table`); blobs as uppercase hexadecimal text in `table`
@@ -83,8 +84,8 @@ build JSON), `clock_refused` (`'now'`), `view_refused` (table-valued functions),
 | one value | 16 MiB of text (8 MiB blob in `table`) | `cell_size_limit` |
 | model memory | `maximumModelBytes` | `model_limit` |
 | engine memory | 192 MiB | `engine_memory_limit` |
-| instructions | 400 million; 20 million for a view or generated columns | `step_limit` |
-| value in a view or generated column | 64 KiB, or 2 MiB with 1/32 of the instructions | `cell_size_limit` |
+| instructions | 400 million; 20 million for a view or generated columns, pages visited included | `step_limit` |
+| value in a view, or in a table with a generated column | 64 KiB, or 2 MiB with 1/32 of the instructions | `cell_size_limit` |
 | bytes handled by SQL functions | 2^31 | `step_limit` |
 
 ## Proof

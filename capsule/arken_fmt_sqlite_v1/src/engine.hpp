@@ -35,7 +35,7 @@ public:
     [[nodiscard]] Error count(const Name& name, std::uint64_t& rows);
     // Prepares SELECT * on the named table or view. rows: how many a table holds.
     [[nodiscard]] Error select(const Name& name, std::uint64_t rows, Statement& statement);
-    // Lets the next view compute values up to 32 times longer, with 32 times fewer steps.
+    // Lets views and tables with generated columns hold values up to 32 times longer, with 32 times fewer steps.
     void allowLongValues() noexcept { longValues_ = true; }
     // done is true at the end of the rows.
     [[nodiscard]] Error step(sqlite3_stmt* statement, bool& done);
@@ -64,6 +64,7 @@ private:
     std::map<std::pair<std::string, int>, Statement> calls_;
     std::vector<Name> names_;
     std::set<std::string> readable_;
+    std::uint32_t pageSize_ = 0;
     std::uint64_t steps_ = 0, viewSteps_ = 0, viewAllowance_ = 0, work_ = 0;
     bool restricted_ = false, longValues_ = false, stepsExceeded_ = false, refusedFunction_ = false, refusedRead_ = false, unknownOrder_ = false;
 };

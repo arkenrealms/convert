@@ -328,6 +328,7 @@ bool Oracle() {
     Check(sqlite::ReadTable(collated, {"sorted", 0}).error == Error::unsupported_schema, "unknown collation in a view");
     Check(sqlite::ReadTable(collated, {"plain", 0}).table.rows.size() == 3, "view over an unknown collation");
     Views(load("zviews"));
+    for (const auto* name : {"recount", "chain"}) Check(sqlite::ReadTable(load("zcost"), {name, 0}).error == Error::step_limit, "page work of a view");
     Check(sqlite::ReadTable(load("zempty")).error == Error::no_tables && sqlite::ReadData(load("zempty")).error == Error::no_tables, "no tables");
     Check(bool(sqlite::ReadTable(load("zempty"), {"v", 0})), "view of a database without tables");
     const auto violation = sqlite::ReadTable(load("znullviolation"));
@@ -335,6 +336,12 @@ bool Oracle() {
     Check(sqlite::ReadTable(load("zrefusedcolumn")).error == Error::function_refused, "refused generated column");
     const auto bomb = sqlite::ReadTable(load("zbomb")).error;
     Check(bomb == Error::cell_size_limit || bomb == Error::step_limit, "generated column bomb: " + std::string(sqlite::ErrorCode(bomb)));
+    const auto longCell = sqlite::ReadTable(load("zlongcell"));
+    Check(bool(longCell) && longCell.table.rows.size() == 30002 && Cell(longCell, 30001, 1).size() == 100000 && Cell(longCell, 30001, 2) == "100000", "long value beside a generated column: " + std::string(sqlite::ErrorCode(longCell.error)));
+    Check(bool(sqlite::ReadData(load("zlongcell"))), "long value beside a generated column, data");
+    // The page check cannot run: an endless tree must not be counted.
+    for (const auto* name : {"t", "g"}) Check(sqlite::ReadTable(load("zunchecked"), {name, 0}).error == Error::unsupported_schema, "unverified pages were read");
+    Check(sqlite::ReadData(load("zunchecked")).error == Error::unsupported_schema, "unverified pages were read, data");
     sqlite::Limits limits;
     limits.maximumCellBytes = 100'000;
     Check(sqlite::ReadTable(load("overflow"), {}, limits).error == Error::cell_size_limit, "cell size limit");
