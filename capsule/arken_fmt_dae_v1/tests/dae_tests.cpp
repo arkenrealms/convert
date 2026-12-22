@@ -209,6 +209,8 @@ void Scenes() {
     two = Replace(two, "<library_visual_scenes>", "<library_visual_scenes><visual_scene id=\"other\"><node><instance_geometry url=\"#h\"/></node></visual_scene>");
     r = Good(two, "selected scene");
     Check(r.mesh.triangleCount() == 1 && Reported(r, "visual_scenes_ignored") == "1" && Reported(r, "geometries_not_instanced") == "1", "selected scene");
+    r = Good(Replace(Document(simple, "<node>" + use + "</node>", "", "<library_formulas><formula/></library_formulas>"), "</visual_scene>", "</visual_scene><visual_scene/><visual_scene/>"), "scenes without id");
+    Check(Reported(r, "visual_scenes_ignored") == "2" && Reported(r, "formulas_ignored") == "1", "scenes without id");
     Check(Good(Replace(two, "<scene><instance_visual_scene url=\"#s\"/></scene>", ""), "first scene").mesh.triangleCount() == 2, "first scene");
     Bad(Replace(two, "url=\"#s\"", "url=\"#none\""), "broken_reference", "missing scene");
 
@@ -250,6 +252,14 @@ void Assets() {
     Positions(Good(Document(tall, "", asset("Z_UP")), "z up without scene"), {1, 3, -2, 0, 0, 0, 0, 0, -1}, "z up without scene");
     r = Good(Document(tall, node, "<unit meter=\"zero\"/><up_axis>UP</up_axis>"), "odd asset");
     Check(Reported(r, "asset_values_ignored") == "2" && Reported(r, "unit_meter") == "1", "odd asset");
+
+    // The asset counts wherever it stands: behind the libraries, and behind the children of a node.
+    const Text empty = "<asset></asset>", inches = "<asset>" + asset("Z_UP") + "</asset>";
+    r = Good(Replace(Replace(Document(tall, node), empty, ""), "</COLLADA>", inches + "</COLLADA>"), "late asset");
+    Positions(r, {1, 3, -2, 0, 0, 0, 0, 0, -1}, "late asset");
+    Check(Reported(r, "up_axis") == "Z_UP" && Reported(r, "nested_assets_applied").empty(), "late asset");
+    r = Good(Document(tall, "<node><node>" + use + "</node><asset><up_axis>Z_UP</up_axis></asset></node>"), "late node asset");
+    Positions(r, {1, 3, -2, 0, 0, 0, 0, 0, -1}, "late node asset");
 
     // Assets below the root, as in the conformance test suite: they cover what is instanced inside.
     const Text local = "<asset><unit meter=\"0.254\"/><up_axis>Z_UP</up_axis></asset>";
@@ -356,6 +366,27 @@ void Rejections() {
     Check(Reported(Good(shape(Replace(one, "count=\"1\"", "count=\"9\"")), "wrong count"), "count_mismatches") == "1", "wrong count");
 }
 
+// Many elements that refer to one expensive element must not multiply the work.
+void SharedWork() {
+    const auto many = [](const Text& s, std::size_t n) {
+        Text all;
+        for (std::size_t i = 0; i < n; ++i) all += s;
+        return all;
+    };
+    const Text junk = Replace(corners, "<vertices id=\"v\">", "<vertices id=\"v\">" + many("<a/>", 50'000));
+    Good(Document(Geometry(junk + many(one, 50))), "a few primitives");
+    Bad(Document(Geometry(junk + many(one, 3'000))), "limit_exceeded", "crowded vertices");
+    const Text huge(1'000'000, 'q');
+    const Text named = Replace(Replace(corners, "id=\"p\"", "id=\"" + huge + "\""), "#p\"/>", "#" + huge + "\"/>");
+    Good(Document(Geometry(named + many(one, 50))), "long name");
+    Bad(Document(Geometry(named + many(one, 1'000))), "limit_exceeded", "long name read for every primitive");
+    const Text wide = Geometry(Source("p", "0 0 0", "XYZ").insert(Source("p", "0 0 0", "XYZ").find("</accessor>"), many("<param/>", 50'000)), "w");
+    const Text wider = Replace(wide, "stride=\"3\"", "stride=\"50003\"");
+    const Text reader = "<geometry><mesh><vertices id=\"v\"><input semantic=\"POSITION\" source=\"#p\"/></vertices><triangles>" + vertexInput + "<p>0 0 0</p></triangles></mesh></geometry>";
+    Good(Document(wider + many(reader, 10)), "shared accessor");
+    Bad(Document(wider + many(reader, 2'000)), "limit_exceeded", "crowded accessor read for every geometry");
+}
+
 void LimitChecks(const Text& text) {
     const auto full = Good(text, "limits");
     const auto at = [&](auto member, std::uint64_t enough, const std::string& what) {
@@ -460,6 +491,7 @@ int main(int argc, char** argv) {
         Assets();
         Xml();
         Rejections();
+        SharedWork();
         Registry();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "FAILED: %s\n", error.what());
