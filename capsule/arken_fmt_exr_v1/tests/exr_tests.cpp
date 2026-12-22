@@ -162,6 +162,11 @@ void Rejections() {
     bad = scan; bad[5] = std::byte{0x10};
     Expect(bad, exr::Error::invalid_header, "multipart part without type");
 
+    // In a single-part file the version flags outrank a contradicting type attribute.
+    bad = Named("zip_mixed");
+    std::memcpy(bad.data() + Value(bad, "type"), "deepscanline", 12);
+    Expect(bad, exr::Error::none, "contradicting type attribute");
+
     const char* methods[] = {"DWAA", "DWAB", "HTJ2K256", "HTJ2K32", "number 12"};
     for (std::uint32_t i = 0; i < 5; ++i) {
         bad = scan; bad[Value(scan, "compression")] = static_cast<std::byte>(8 + i);
