@@ -401,14 +401,14 @@ const Value* Get(const Value& object, std::string_view name) {
 const Value* Only(const Value& value, std::string_view name) {
     return value.kind == ValueKind::object && value.object.size() == 1 ? Get(value, name) : nullptr;
 }
-bool InstantOf(const Value& value, Counters& counters, Instant& out) {
+bool InstantOf(const Value& value, Counters& counters, Instant& out, std::uint32_t unit) {
     const auto parsed = ParseTime(value.text);
     if (parsed.shape != TimeShape::instant) {
         counters.add("timestamps_as_text"); // local date-times, bare dates and times have no instant
         return false;
     }
     if (parsed.offset) counters.add("timestamp_offsets_normalized");
-    if (parsed.rounded) counters.add("timestamps_rounded");
+    if (parsed.rounded || parsed.instant.nanoseconds % unit) counters.add("timestamps_rounded");
     out = parsed.instant;
     return true;
 }
