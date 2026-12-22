@@ -57,6 +57,7 @@ public:
     Cursor(Bytes bytes, Error error) : bytes_(bytes), error_(error) {}
     [[nodiscard]] std::size_t remaining() const noexcept { return bytes_.size() - at_; }
     [[nodiscard]] std::size_t position() const noexcept { return at_; }
+    [[nodiscard]] Error exhausted() const noexcept { return error_; }
     [[nodiscard]] Bytes take(std::uint64_t count) {
         if (count > remaining()) Fail(error_);
         const auto part = bytes_.subspan(at_, static_cast<std::size_t>(count));
@@ -99,7 +100,10 @@ ItemBlock ReadItemBlock(Cursor& in) {
     block.count = std::uint64_t(0) - static_cast<std::uint64_t>(count);
     block.sized = true;
     const auto size = in.length();
-    if (size > in.remaining()) Fail(Error::invalid_value, "an item block is larger than its container");
+    if (size > in.remaining()) {
+        if (in.exhausted() == Error::truncated) Fail(Error::truncated); // the file metadata: the file itself ends early
+        Fail(Error::invalid_value, "an item block is larger than its container");
+    }
     block.end = in.position() + static_cast<std::size_t>(size);
     return block;
 }
@@ -549,7 +553,9 @@ public:
             for (const auto& slot : slots_) {
                 if (!slot.record) { cell(in, slot.type, row); continue; }
                 const auto& chosen = reader_.typeAt(reader_.resolve(in, slot.type));
-                for (const auto& inner : reader_.typeAt(*slot.record).fields) {
+                const auto& fields = reader_.typeAt(*slot.record).fields;
+                if (fields.empty()) reader_.item(); // no cells and perhaps no data: still bounded work per row
+                for (const auto& inner : fields) {
                     if (chosen.kind == Kind::null) add(row);
                     else cell(in, inner.type, row);
                 }
