@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "libyaml-0.2.5-v1",
+  "packageId": "libyaml",
+  "upstreamVersion": "0.2.5",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "archive",
+    "urls": [
+      "https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz"
+    ],
+    "sha256": "c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4",
+    "subdirectory": "yaml-0.2.5",
+    "files": [
+      {
+        "path": "License",
+        "sha256": "c40112449f254b9753045925248313e9270efa36d226b22d82d4cc6c43c57f29"
+      },
+      {
+        "path": "include/yaml.h",
+        "sha256": "de39c9fc2b2c8584775e6d0dc0f13c8e778ceba47d419cff9d85465ca35d6954"
+      },
+      {
+        "path": "src/yaml_private.h",
+        "sha256": "8dffe95c784665eba4ee88169456ebd41137a6d80ad13d536df6ad10d7a4d459"
+      },
+      {
+        "path": "src/api.c",
+        "sha256": "71f9263a2c77237762c8fa5e7c3d2bdd35723ecf1e2898222c7a603a5bf3f2db"
+      },
+      {
+        "path": "src/reader.c",
+        "sha256": "c428a44b177391557bdf49177c1dc0216edf2a2bbe0e24ca2ef2725ef7f01e9d"
+      },
+      {
+        "path": "src/scanner.c",
+        "sha256": "bc3b30ceec0c696925e9703845874d7fafefb42bfbd3006dc4a02fc6d646f2d1"
+      },
+      {
+        "path": "src/parser.c",
+        "sha256": "b418ed8d6ef7e86dbd0e59c8dc7a00c8e48200b0252dd41e25d00d4616c7b2dc"
+      }
+    ],
+    "maxArchiveBytes": 4194304,
+    "maxEntries": 1024,
+    "maxExtractedBytes": 16777216,
+    "allowSafeSymlinks": false
+  },
+  "patches": [
+    {
+      "path": "patches/generated/libyaml-0.2.5/include/yaml.h",
+      "sha256": "cf108f87005537334cf57bafe30fa5d6b822d95b71ab2cf29aed3a7b4419fe09",
+      "replacementPath": "include/yaml.h",
+      "expectedSourceSha256": "de39c9fc2b2c8584775e6d0dc0f13c8e778ceba47d419cff9d85465ca35d6954"
+    },
+    {
+      "path": "patches/generated/libyaml-0.2.5/src/yaml_private.h",
+      "sha256": "698cac11396b123a4b16ec130af1fbec448486f58d6e257b2ff92e236ce98f0f",
+      "replacementPath": "src/yaml_private.h",
+      "expectedSourceSha256": "8dffe95c784665eba4ee88169456ebd41137a6d80ad13d536df6ad10d7a4d459"
+    },
+    {
+      "path": "patches/generated/libyaml-0.2.5/src/scanner.c",
+      "sha256": "84a856ef0804fc4de7326db773b4a003fb6ce82eb4d46c31cbe8f5ef043c27ca",
+      "replacementPath": "src/scanner.c",
+      "expectedSourceSha256": "bc3b30ceec0c696925e9703845874d7fafefb42bfbd3006dc4a02fc6d646f2d1"
+    },
+    {
+      "path": "patches/generated/libyaml-0.2.5/src/parser.c",
+      "sha256": "b766ebc87eb5b9afa9b1fcd4de57bf29423adebf8effa2641dea39a0346804d2",
+      "replacementPath": "src/parser.c",
+      "expectedSourceSha256": "b418ed8d6ef7e86dbd0e59c8dc7a00c8e48200b0252dd41e25d00d4616c7b2dc"
+    }
+  ],
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "MIT",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "License",
+        "sha256": "c40112449f254b9753045925248313e9270efa36d226b22d82d4cc6c43c57f29"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "parser",
+      "target": "arken::external_libyaml_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "include"
+      ],
+      "sources": [
+        "src/api.c",
+        "src/reader.c",
+        "src/scanner.c",
+        "src/parser.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileDefinitions": [
+        "YAML_VERSION_MAJOR=0",
+        "YAML_VERSION_MINOR=2",
+        "YAML_VERSION_PATCH=5",
+        "YAML_VERSION_STRING=\"0.2.5\"",
+        "YAML_DECLARE_STATIC=1"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ]
+    }
+  ],
+  "dependencies": []
+}
