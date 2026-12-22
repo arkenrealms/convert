@@ -130,6 +130,7 @@ struct ArchiveResult {
     std::uint64_t streams = 0, storages = 0, streamBytes = 0;
     std::uint64_t namesEscaped = 0, namesRepaired = 0;
     std::uint64_t classIdsDropped = 0, stateBitsDropped = 0, timestampsDropped = 0;
+    std::uint64_t timestampsRounded = 0; // modification times cut to whole seconds
     explicit operator bool() const noexcept { return error == Error::none; }
 };
 // Every stream and storage as an archive entry at its escaped path. `maximumBytes` bounds the total
