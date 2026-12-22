@@ -28,6 +28,7 @@ struct Limits {
     std::uint64_t maximumColumns = 16'384;       // table only
 };
 inline constexpr std::uint32_t maximumSchemaDepth = 256; // JSON nesting of the schema
+inline constexpr std::size_t maximumNameBytes = 1024;    // full name (namespace included) of a named type
 inline constexpr std::size_t maximumDecimalBytes = 512;  // significant bytes of one unscaled decimal
 
 struct Info {

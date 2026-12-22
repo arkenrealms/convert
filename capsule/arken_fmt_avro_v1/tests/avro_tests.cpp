@@ -187,6 +187,18 @@ void Schemas() {
     Check(error(deep) == Error::none, "schema at the depth limit rejected");
     Check(error(R"({"type":"array","items":)" + deep + "}") == Error::depth_limit, "schema depth limit not applied");
     Check(error(std::string(100'000, '[')) == Error::depth_limit, "bracket run");
+    // A repeated definition with another logical type or scale is a conflict, not a repetition.
+    const auto repeated = [&](std::string_view scale) {
+        const std::string fixed = R"({"type":"fixed","name":"D","size":2,"logicalType":"decimal","precision":4,"scale":)";
+        return error(R"({"type":"record","name":"R","fields":[{"name":"a","type":)" + fixed + R"(2}},{"name":"b","type":)" + fixed + std::string(scale) + "}}]}");
+    };
+    Check(repeated("2") == Error::none && repeated("1") == Error::invalid_schema, "decimal redefinition");
+    // Inherited namespaces multiply: full names are bounded before they are built.
+    const auto named = [&](std::size_t space) {
+        return error(R"({"type":"record","name":"R","namespace":")" + std::string(space, 'n') + R"(","fields":[{"name":"a","type":{"type":"fixed","name":"F","size":1}},{"name":"b","type":"F"}]})");
+    };
+    Check(named(avro::maximumNameBytes - 2) == Error::none && named(avro::maximumNameBytes - 1) == Error::schema_limit, "type name limit");
+    Check(error(R"({"type":"fixed","size":1,"name":"a.)" + std::string(avro::maximumNameBytes, 'n') + "\"}") == Error::schema_limit, "dotted type name limit");
     avro::Limits limits;
     const std::string schema = R"({"type":"array","items":"int"})"; // three JSON values
     limits.maximumSchemaNodes = 3;
@@ -223,6 +235,8 @@ void Container() {
     auto r = avro::Decode(noCodec + Block(1, Long(5)) + Block(0, {}) + Block(2, Long(6) + Long(7)));
     Check(r && Dump(r.value) == "[i5;i6;i7;]" && r.info.codec == "null" && r.info.metadataDropped == 1 && r.info.blocks == 3 && r.info.records == 3
         && r.info.schemaName == "int", "sized metadata, default codec, several blocks");
+    for (std::size_t cut = 0; cut < noCodec.size(); ++cut)
+        Check(Fails(avro::Decode(std::span(noCodec).first(cut)), Error::truncated), "prefix of sized metadata");
     r = avro::Decode(noCodec);
     Check(r && r.value.kind == models::ValueKind::array && r.value.array.empty() && r.info.blocks == 0, "file without blocks");
     const auto twice = Raw({'O', 'b', 'j', 1}) + Long(2) + Text("avro.schema") + Text("\"int\"") + Text("avro.schema") + Text("\"int\"") + Long(0) + Sync();
@@ -337,6 +351,14 @@ void Tables() {
     Check(Fails(t, Error::nested_schema) && t.detail.find("'p'") != std::string::npos, "nested record accepted without flatten");
     t = avro::DecodeTable(nestedFile, {true});
     Check(t && Cells(t.table) == "ta|tp.x|tp.y|tq.x|tq.y|\nn1|?|?|n9|?|\nn2|n3|tk|n4|?|\n" && t.info.flattenedFields == 2, "flattened table: " + Cells(t.table));
+    // Flattened records without fields give no cells and need no data, yet cost work in every row.
+    const auto hollow = File(R"({"type":"record","name":"T","fields":[{"name":"n","type":"null"},{"name":"a","type":{"type":"record","name":"E","fields":[]}},{"name":"b","type":"E"}]})", 5, {});
+    limits = {};
+    limits.maximumItems = 16; // header cell, then five rows of one cell and two empty records
+    t = avro::DecodeTable(hollow, {true}, limits);
+    Check(t && t.table.rows.size() == 6 && t.table.columns == 1, "empty records in a table");
+    limits.maximumItems = 15;
+    Check(Fails(avro::DecodeTable(hollow, {true}, limits), Error::item_limit), "empty records escape the item limit");
     const auto refuse = [](const std::string& fields, Error error, std::string_view field, bool flatten = true) {
         const auto x = avro::DecodeTable(Header(R"({"type":"record","name":"T","fields":[)" + fields + "]}"), {flatten});
         Check(Fails(x, error) && x.detail.find(field) != std::string::npos, "table refusal of " + fields + ": " + std::string(avro::ErrorCode(x.error)) + " " + x.detail);

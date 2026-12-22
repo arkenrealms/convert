@@ -23,7 +23,7 @@ that trailer (three or all four bytes) is accepted when it matches the output, o
 **Schema.** Own bounded JSON reader (RFC 8259, plus bare `NaN`/`Infinity` defaults; a repeated
 attribute: the last wins). Primitives, `record`/`error`, `enum`, `array`, `map`, unions, `fixed`,
 namespaces, references by short or full name, recursion, and `{"type": {"type": ...}}` wrappers.
-An identical repeated `fixed`/`enum` definition is accepted (Iceberg writers emit it); any other
+An identical repeated `fixed`/`enum` definition (logical type included) is accepted (Iceberg writers emit it); any other
 redefinition, undefined names, repeated fields and a union directly inside a union are
 `invalid_schema`. Names outside the specification's grammar are accepted and counted
 (`nonstandard_schema_names`). Docs, aliases, defaults and custom attributes do not affect decoding
@@ -63,9 +63,10 @@ into `outer.inner` columns one level deep; a null record gives empty cells.
 ## Limits
 
 Source, model bytes and items come from the registry (data family: 64 MiB, 512 MiB, 1,000,000).
-An item is a value node, or a table cell including the header; blocks have the same bound. Model
+An item is a value node, or a table cell including the header, or one flattened record without fields in one row; blocks have the same bound. Model
 bytes count nodes, repeated field names and text. Decompressed bytes are bounded separately, per block and in
-total, by the model budget: `expansion_limit`. Schema: 4 MiB, 262,144 JSON values, JSON depth 256.
+total, by the model budget: `expansion_limit`. Schema: 4 MiB, 262,144 JSON values, JSON depth 256,
+full type names of 1,024 bytes (each nested type repeats its inherited namespace).
 Value depth 256. 4,096 metadata entries. 16,384 columns. A decimal has at most 512 significant bytes, a
 big-decimal scale is within +-4096. Peak memory can reach about the model budget (twice that while an
 array grows) plus one decompressed block. The deflate buffer grows fourfold until the block fits, because the
