@@ -1,5 +1,6 @@
 #include "arken_fmt_xls_v1/src/fixture.hpp"
 #include "arken_fmt_xls_v1/xls.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -285,6 +286,14 @@ void Dates() {
         Number(records, 0, 0, 45292);
         Expect(One(globals, records), 0, 0, CellKind::date, "2024-01-01", "45292");
     }
+    {
+        // Format 0 is General whatever its stored (localized) name spells.
+        Buffer globals, records;
+        Xf(globals, 0);
+        Format(globals, 0, "Standard");
+        Number(records, 0, 0, 45292);
+        Expect(One(globals, records), 0, 0, CellKind::number, "45292");
+    }
     // Built-in format ids without a FORMAT record.
     const std::pair<std::uint32_t, const char*> builtins[] = {{13, "1.5"}, {14, "1900-01-01T12:00:00"}, {18, "1900-01-01T12:00:00"},
         {22, "1900-01-01T12:00:00"}, {23, "1.5"}, {31, "1900-01-01T12:00:00"}, {47, "1900-01-01T12:00:00"}, {49, "1.5"}, {58, "1900-01-01T12:00:00"}};
@@ -389,6 +398,20 @@ void Rejections() {
     bad = good;
     bad[6] = std::byte{0x10};
     Rejects(Open(bad), "not_a_workbook");
+    // A sheet offset that points at the globals, at a chart or between records is no empty worksheet.
+    for (const auto& [target, code] : {std::pair{0x05u, "corrupt_record"}, {0x20u, "sheet_unsupported"}, {0x40u, "sheet_unsupported"}, {0x7777u, "corrupt_record"}}) {
+        bad = good;
+        std::size_t at = 0; // the last BOF is the worksheet's
+        for (std::size_t p = 0; p + 4 <= bad.size(); p += 4 + (std::to_integer<std::size_t>(bad[p + 2]) | std::to_integer<std::size_t>(bad[p + 3]) << 8))
+            if (bad[p] == std::byte{0x09} && bad[p + 1] == std::byte{0x08}) at = p;
+        bad[at + 6] = std::byte(target & 0xff);
+        bad[at + 7] = std::byte(target >> 8);
+        Rejects(Open(bad), code);
+    }
+    bad = good;
+    for (std::size_t p = 0; p + 8 <= bad.size(); p += 4 + (std::to_integer<std::size_t>(bad[p + 2]) | std::to_integer<std::size_t>(bad[p + 3]) << 8))
+        if (bad[p] == std::byte{0x85}) std::fill_n(bad.begin() + static_cast<std::ptrdiff_t>(p + 4), 4, std::byte{});
+    Rejects(Open(bad), "corrupt_record"); // offset 0: the globals themselves
     const auto rejected = [](std::uint32_t id, const Buffer& data, std::string_view code) {
         Buffer one;
         AddRecord(one, id, data);
