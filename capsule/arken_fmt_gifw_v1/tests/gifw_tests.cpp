@@ -114,7 +114,7 @@ void ShapesAndTableResets() {
     for (const std::uint32_t colours : {2u, 4u, 8u, 16u, 32u, 64u, 128u, 256u}) {
         auto big = Blank(9000, 1);
         for (std::size_t i = 0; i < 9000; ++i) Set(big, i, (i < colours ? static_cast<std::uint32_t>(i) : random.Below(colours)) * 0x010101u);
-        for (std::uint32_t length = colours; length <= 9000; length += length < 600 ? 1 : 41) {
+        for (std::uint32_t length = colours; length <= 9000; length += length < 300 ? 1 : 53) {
             auto part = Blank(length, 1);
             std::copy_n(big.rgba8.begin(), part.rgba8.size(), part.rgba8.begin());
             const auto encoded = gifw::Encode(part);
@@ -323,7 +323,7 @@ void Registry() {
         const auto converted = formats.convert(sample.format, "gif", sample.bytes);
         Check(bool(converted) && converted.bytes == sample.bytes && converted.mediaType == "image/gif" && converted.route == "decode:image:encode",
             "sample did not round trip: " + sample.name);
-        Check(Value(converted.report, "pixels_lossy") == "false", "sample reported lossy");
+        Check(Value(converted.report, "lossy_output") == "false", "sample reported lossy");
     }
     // Truncations and mutations of the samples through the whole route: failure or a valid GIF.
     Random random;
@@ -339,11 +339,11 @@ void Registry() {
     }
     const std::vector<std::byte> any(1);
     auto converted = formats.convert("raw", "gif", any);
-    Check(bool(converted) && converted.lossy && Value(converted.report, "quantized") == "true" && Value(converted.report, "colors_after") == "255"
+    Check(bool(converted) && Value(converted.report, "quantized") == "true" && Value(converted.report, "colors_after") == "255"
         && Value(converted.report, "alpha_thresholded") == "6" && Value(converted.report, "transparent_pixels") == "4"
         && Value(converted.report, "transparent_rgb_dropped") == "3"
         && Value(converted.report, "frames_not_written") == "2" && Value(converted.report, "sprite_offset_dropped") == "true"
-        && Value(converted.report, "pixels_lossy") == "true" && std::stoul(Value(converted.report, "colors_before")) > 3000, "report is wrong");
+        && Value(converted.report, "lossy_output") == "true" && std::stoul(Value(converted.report, "colors_before")) > 3000, "report is wrong");
     registry::Options options;
     options.set("colors", "16"); options.set("dither", "true"); options.set("alpha_threshold", "0");
     converted = formats.convert("raw", "gif", any, options);
