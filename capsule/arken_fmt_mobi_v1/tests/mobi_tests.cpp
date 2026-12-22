@@ -142,6 +142,21 @@ void Containers() {
     // A fragment offset inside a tag moves behind it.
     auto odd = SampleKf8(); odd.files.resize(1); odd.files[0].fragments = {{odd.files[0].fragments[0].first - 2, "<p>x</p>"}};
     Expect(build::File(odd), "h1|Kindle Eight\np|x\n", "fragment inside a tag");
+    // Text behind the end of a single flow is read, not lost.
+    {
+        auto tail = SampleKf8(); tail.files.clear(); tail.flows.clear(); tail.flags = 0; tail.compression = 1; tail.text = "<p>One</p><p>Tail</p>";
+        auto records = build::Part(tail);
+        std::string fdst("FDST");
+        for (const std::uint32_t v : {12u, 1u, 0u, 10u}) build::P32(fdst, v);
+        build::Set32(records[0], 192, std::uint32_t(records.size())); build::Set32(records[0], 196, 1);
+        records.push_back(fdst); records.push_back(build::eof);
+        Expect(build::Palm("BOOKMOBI", "x", records), "h1|Kindle Eight\np|One\np|Tail\n", "text behind the FDST end");
+    }
+    // The PalmDB name comes first in the file and may look like the magic of another format.
+    for (const std::string name : {"CONTACT", "TPZ_Guide"}) {
+        auto named = Sample6(); named.name = name;
+        Expect(build::File(named), sample6Dump, "database named " + name);
+    }
     // Header length 116 has no EXTH flag field beyond it and no trailing-entry flags.
     build::Book brief; brief.headerLength = 116; brief.flags = 0; brief.text = "<p>Short header</p>"; brief.title = "Brief";
     Expect(build::File(brief), "h1|Brief\np|Short header\n", "short MOBI header");
@@ -233,6 +248,17 @@ void Rejections() {
     book = Sample6(); book.text = "%MOP1234"; Rejects(build::File(book), Error::unsupported_replica, "Print Replica");
     book.text = "<html><body><img recindex=1></body></html>"; Rejects(build::File(book), Error::no_text, "image-only book");
     auto huff = SampleHuff(); huff.cyclicPhrase = true; Rejects(build::File(huff), Error::corrupt_text, "cyclic phrase");
+    { // No code length matches: not a shift by more than the word size.
+        auto records = build::Part(SampleHuff());
+        const auto& head = records[0];
+        auto& table = records[std::size_t(static_cast<unsigned char>(head[114])) << 8 | static_cast<unsigned char>(head[115])];
+        Check(table.substr(0, 4) == "HUFF", "HUFF record");
+        for (std::size_t b = 0; b < 256; ++b) build::Set32(table, 24 + 4 * b, 0xffffff09u);
+        for (std::size_t n = 0; n < 32; ++n) build::Set32(table, 24 + 1024 + 8 * n, 0xffffffffu);
+        records[1] = std::string(16, '\0') + records[1].substr(records[1].size() - 4);
+        records.push_back(build::eof);
+        Rejects(build::Palm("BOOKMOBI", "x", records), Error::corrupt_text, "code without a length");
+    }
     // Broken LZ77: a distance before the record start, a cut pair, a cut literal run.
     for (const std::string& text : {std::string("a\x80\x20" "b"), std::string("ab\x80"), std::string("ab\x05" "x")}) {
         std::string h(16, '\0'); build::Set16(h, 0, 2); build::Set32(h, 4, 1); build::Set16(h, 8, 1); build::Set16(h, 10, 4096);
@@ -265,6 +291,31 @@ void LimitsAtBoundary() {
     at(&mobi::Limits::maximumNesting, 40, Error::nesting_limit, build::File(deep), "nesting");
     at(&mobi::Limits::maximumPhraseDepth, 1, Error::corrupt_text, build::File(SampleHuff()), "phrase depth");
     at(&mobi::Limits::maximumPhraseBytes, 6, Error::text_limit, build::File(SampleHuff()), "phrase bytes");
+    at(&mobi::Limits::maximumPhrases, 264, Error::item_limit, build::File(SampleHuff()), "phrases");
+    { // Index entries with many tags that hold no value: a few bytes each, kilobytes in memory.
+        auto records = build::Part(SampleKf8());
+        const auto skeleton = std::size_t(static_cast<unsigned char>(records[0][254])) << 8 | static_cast<unsigned char>(records[0][255]);
+        const auto index = build::Index(build::Tags(250, {9, 0, 1, 0}), std::vector<build::Entry>(5000, {"", 1, {}}), 5000);
+        Check(index.size() == 2 && records.at(skeleton).substr(0, 4) == "INDX", "skeleton table");
+        records[skeleton] = index[0]; records[skeleton + 1] = index[1];
+        records.push_back(build::eof);
+        mobi::Limits few; few.maximumItems = 5000;
+        Check(mobi::Decode(Bytes(build::Palm("BOOKMOBI", "x", records)), few).error == Error::item_limit, "tags without values");
+    }
+    { // Many fragments, each a long way from any tag: the search is charged as well.
+        auto far = SampleKf8(); far.files = {{"<p>" + std::string(9000, 'x'), {}}};
+        for (int i = 0; i < 10; ++i) far.files[0].fragments.push_back({4500, "y"});
+        mobi::Limits few; few.maximumMoveBytes = 60'000; // The moves alone are about 45,000 bytes.
+        Check(mobi::Decode(Bytes(build::File(far)), few).error == Error::text_limit, "searched bytes");
+        Check(bool(mobi::Decode(Bytes(build::File(far)))), "distant fragments");
+    }
+    { // Blank lines of no-break spaces were rescanned at every break.
+        build::Book b; b.compression = 1; b.flags = 0; b.recordSize = 60000; b.title = "Blank"; b.text = "<p>x</p>";
+        while (b.text.size() < 2'000'000) b.text += "&nbsp;<br>";
+        b.text += "<table><tr><td>";
+        while (b.text.size() < 4'000'000) b.text += "&nbsp;<p>";
+        Check(Dump(Good(build::File(b), "blank lines").document) == "h1|Blank\np|x\n", "blank lines");
+    }
     mobi::Limits limits; limits.maximumModelBytes = 1000;
     Check(mobi::Decode(Bytes(file), limits).error == Error::text_limit, "model bytes");
     limits = {}; limits.maximumMoveBytes = 10;

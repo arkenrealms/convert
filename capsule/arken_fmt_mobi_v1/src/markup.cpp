@@ -67,14 +67,16 @@ void Decode(std::string_view text, std::string& out, std::uint64_t* unknown) {
     }
 }
 // No-break spaces are kept in text, but a block made only of them is layout, not content.
-bool HasText(const std::vector<document::Run>& runs) {
-    for (const auto& run : runs)
-        for (std::size_t i = 0; i < run.text.size(); ++i) {
-            if (Space(run.text[i])) continue;
-            if (run.text.compare(i, 2, "\xc2\xa0") == 0) { ++i; continue; }
-            return true;
-        }
+bool HasText(std::string_view text) {
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (Space(text[i])) continue;
+        if (text.substr(i, 2) == "\xc2\xa0") { ++i; continue; }
+        return true;
+    }
     return false;
+}
+bool HasText(const std::vector<document::Run>& runs) {
+    return std::any_of(runs.begin(), runs.end(), [](const document::Run& run) { return HasText(run.text); });
 }
 bool ExternalLink(std::string_view url) {
     for (const std::string_view scheme : {"http://", "https://", "mailto:"})
@@ -186,9 +188,10 @@ private:
     void Put(std::string_view text) {
         if (separator_) {
             separator_ = false;
-            if (HasText(runs_)) w_.Append(runs_, Top().table == TableState::cell ? " " : "\n", false, false, {});
+            if (hasText_) w_.Append(runs_, Top().table == TableState::cell ? " " : "\n", false, false, {});
         }
         w_.Append(runs_, text, bold_ > 0, italic_ > 0, link_);
+        hasText_ = hasText_ || HasText(text);
         if (!std::all_of(text.begin(), text.end(), Space)) smallest_ = std::min(smallest_, fonts_.empty() ? 3 : fonts_.back());
     }
     void Text(std::string_view raw) {
@@ -227,7 +230,7 @@ private:
     }
     void Break() {
         if (Top().pre) { Put("\n"); firstInPre_ = false; return; }
-        if (separator_ || !HasText(runs_)) return;
+        if (separator_ || !hasText_) return;
         if (runs_.back().text.back() == '\n') { // Two breaks in a row are how many books separate paragraphs.
             if (Top().block != BlockKind::heading) Boundary();
             return;
@@ -244,7 +247,7 @@ private:
         const auto top = Top();
         if (top.table == TableState::cell || (top.inItem && top.table == TableState::none)) {
             if (top.block != BlockKind::code_block) TrimRuns();
-            if (HasText(runs_)) separator_ = true;
+            if (hasText_) separator_ = true;
             space_ = false;
             return;
         }
@@ -254,7 +257,7 @@ private:
         const auto top = Top();
         const auto kind = top.table != TableState::none ? BlockKind::paragraph : top.inItem ? BlockKind::list_item : top.block;
         if (kind != BlockKind::code_block) TrimRuns();
-        if (HasText(runs_)) {
+        if (hasText_) {
             Block block;
             block.kind = kind;
             if (kind == BlockKind::heading) block.level = top.level;
@@ -267,6 +270,7 @@ private:
             w_.Push(std::move(block));
         }
         runs_.clear();
+        hasText_ = false;
         smallest_ = 7;
         separator_ = false;
         space_ = false;
@@ -316,7 +320,7 @@ private:
             TrimRuns();
             rows_.back().push_back(std::move(runs_));
             runs_.clear();
-            separator_ = space_ = false;
+            hasText_ = separator_ = space_ = false;
         } else if (kind == Kind::item) {
             // A nested item belongs to a cell or ends its own block.
             if (Top().table == TableState::cell) Boundary();
@@ -672,6 +676,7 @@ private:
     std::vector<int> fonts_;
     int smallest_ = 7; // Smallest font of the pending block's text.
     std::uint64_t bold_ = 0, italic_ = 0, unmatchedFonts_ = 0;
+    bool hasText_ = false; // runs_ holds more than white space; kept so that no break rescans them.
     bool separator_ = false, space_ = false, firstInPre_ = false;
     Finder tagEnd_, commentEnd_, cdataEnd_, doubleQuote_, singleQuote_, body_;
     std::array<Finder, 9> skipEnd_{};

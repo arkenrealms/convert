@@ -59,8 +59,8 @@ last resource record cannot be seen.
 ## Limits
 
 Decompressed text 64 MiB (and a quarter of the model budget), model 512 MiB, 1,000,000 blocks,
-rows, cells and index entries, nesting 256, phrase depth 32, phrases 1 MiB each and 64 MiB
-together, 1 GiB of bytes moved while inserting fragments, links 8192 bytes. All lookahead in
+rows, cells and index entries, nesting 256, 1,000,000 phrases, phrase depth 32, phrases 1 MiB each and 64 MiB
+together, 1 GiB of bytes moved or searched while inserting fragments, links 8192 bytes. All lookahead in
 the tag reader is linear; the tests hold 2 MB pathological inputs.
 
 ## Verification
@@ -84,6 +84,10 @@ the tag reader is linear; the tests hold 2 MB pathological inputs.
   without index tables, one PalmDOC file without a MOBI header).
 - Findings fixed from the corpus: joint files with a single flow keep the MOBI 6 meaning in the
   FDST field; `blockquote` and `font` used as layout.
+
+- Independent review: book names that look like KFX or Topaz magic, text behind the last FDST
+  flow, code windows without a length, memory of valueless index tags and quadratic blank lines
+  were fixed, each with a regression test; 8 further calibre books and 9 corpus files equal the oracle.
 
 ## Known gaps
 
