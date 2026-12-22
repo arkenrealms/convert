@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_tablemarkup_v1",
+  "name": "Arken Format: tables in HTML and Markdown",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only extraction of one table from an HTML page or a Markdown file into the canonical table model, and the table model written as an HTML table or a GitHub Flavored Markdown pipe table, registered as extra readers and writers of the converter's html and markdown formats.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
