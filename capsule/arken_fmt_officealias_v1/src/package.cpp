@@ -248,8 +248,8 @@ Inspection Inspect(Bytes bytes, Application application) {
         else if (type == "application/vnd.ms-excel.macrosheet+xml" || type == "application/vnd.ms-excel.intlmacrosheet+xml") ++macroSheets;
         else if (type.ends_with("wordprocessingml.header+xml") || type.ends_with("wordprocessingml.footer+xml")) ++facts.headersFooters;
         else if (type.ends_with("wordprocessingml.footnotes+xml") || type.ends_with("wordprocessingml.endnotes+xml")) ++facts.notes;
-        else if (type.ends_with("ml.comments+xml")) ++facts.comments;
-        else if (type.ends_with("drawingml.chart+xml") || type.ends_with("drawingml.chartex+xml")) ++facts.charts;
+        else if (type.ends_with("ml.comments+xml") || type == "application/vnd.ms-powerpoint.comments+xml") ++facts.comments; // the latter: PowerPoint 365
+        else if (type.ends_with("drawingml.chart+xml") || type == "application/vnd.ms-office.chartex+xml") ++facts.charts;
         else if (type.ends_with("wordprocessingml.document.glossary+xml")) ++facts.glossaries;
         else if (type.ends_with("presentationml.slideLayout+xml")) ++facts.slideLayouts;
         else if (type.ends_with("presentationml.slideMaster+xml")) ++facts.slideMasters;

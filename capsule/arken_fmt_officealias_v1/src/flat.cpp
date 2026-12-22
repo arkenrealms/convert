@@ -181,7 +181,7 @@ private:
         bool inBody = false, inScripts = false, inMaster = false, bodyKind = false;
         std::size_t scriptsBegin = 0, stylesBegin = 0; // stylesBegin: position in content_
         std::string namedStyles;
-        bool inHeader = false;
+        bool inHeader = false, codeCounted = false;
         for (;;) {
             token = scan_.next();
             if (auto failure = TokenFailure(token)) return failure;
@@ -190,6 +190,11 @@ private:
                 if (inHeader && HasText(source_.substr(scan_.begin, scan_.end - scan_.begin))) {
                     ++facts.headersFooters; // once per element
                     inHeader = false;
+                }
+                // Code written directly into office:script, without a library of modules.
+                if (inScripts && !codeCounted && HasText(source_.substr(scan_.begin, scan_.end - scan_.begin))) {
+                    ++facts.macroModules;
+                    codeCounted = true;
                 }
                 continue;
             }
@@ -224,7 +229,22 @@ private:
             }
             const auto local = Local(name);
             if (inScripts) {
-                if (local == "module") ++facts.macroModules;
+                if (scan_.depth == 2) codeCounted = false;
+                if (local == "module") {
+                    ++facts.macroModules;
+                    codeCounted = true;
+                }
+                continue;
+            }
+            // A script field: its content is source code, which the extractor would take for displayed text.
+            if (inBody && opens && local == "script") {
+                const auto level = scan_.depth, codeBegin = scan_.end;
+                do {
+                    token = scan_.next();
+                    if (auto failure = TokenFailure(token)) return failure;
+                } while (token != Token::close || scan_.depth != level);
+                ++facts.macroModules;
+                cut(codeBegin, scan_.begin);
                 continue;
             }
             if (inBody && scan_.depth == 2 && root.office(name, KindOf(application_).body)) bodyKind = true;

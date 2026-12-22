@@ -40,7 +40,8 @@ styles are repeated in a `styles.xml`, where the extractors look for them. Befor
 
 - `office:binary-data` (pictures, OLE objects) is emptied and counted, so a large picture does not
   exceed the extractor's 4 MiB text-node bound;
-- the content of `office:scripts` is removed unread; `macros_present` is true when it held a module;
+- the content of `office:scripts` is removed unread, and so is the source code inside `text:script` fields;
+  `macros_present` is true when there was a module, an inline script or such a field;
 - `loext:content-control` tags are removed around their text, which the extractor would skip;
 - spreadsheet cells that LibreOffice writes and reads but the extractor refuses are repaired
   (`repaired_cells`): a number in `office:boolean-value` becomes a number, a typed cell without its
@@ -98,6 +99,7 @@ Extractor failures keep their codes (`docx_encrypted`, `pptx_encrypted`, `packag
 2. The extractors' own exclusions remain: headers, footers, notes, comments, text boxes, charts,
    formulas. In OpenDocument template packages (and built-in `odt`/`ods`) content-control text is
    skipped and numeric `office:boolean-value` cells are refused; only flat files are repaired.
+   The source code of a `text:script` field in an `ott` appears as text there (as in the built-in `odt`).
 3. Flat files in UTF-16 or a legacy encoding are rejected, not transcoded.
 4. Office 2007 beta packages (2005/2006 Microsoft namespaces) are rejected as invalid packages.
 5. Few real `ots`, `otp`, `xltm`, `dotm` and `potm` files were available (1-2 each).
