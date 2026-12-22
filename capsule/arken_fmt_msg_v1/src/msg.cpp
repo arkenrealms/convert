@@ -257,7 +257,10 @@ std::string Show(const Address& who) {
     if (name.size() > 2 && ((name.front() == '\'' && name.back() == '\'') || (name.front() == '"' && name.back() == '"')))
         name = name.substr(1, name.size() - 2);
     if (SameText(name, who.address)) return who.address;
-    return who.name + " <" + who.address + ">";
+    const auto bracketed = " <" + who.address + ">";
+    if (who.name.size() >= bracketed.size() && SameText(std::string_view(who.name).substr(who.name.size() - bracketed.size()), bracketed))
+        return who.name; // the display name already ends with the address
+    return who.name + bracketed;
 }
 bool HasAt(std::string_view text) { return text.find('@') != text.npos; }
 Address MakeAddress(std::string name, std::initializer_list<std::string> candidates) {
@@ -272,6 +275,39 @@ Address MakeAddress(std::string name, std::initializer_list<std::string> candida
     out.exchange = !out.address.empty();
     return out;
 }
+
+// Property numbers of the named properties shown for appointments, tasks and contacts ([MS-OXMSG] 2.2.3).
+class NamedProperties {
+public:
+    explicit NamedProperties(Context& context) {
+        const auto& file = context.file;
+        const auto base = file.find(namedStorage);
+        if (base == cfb::noEntry) return;
+        const auto guidStream = file.find("__substg1.0_00020102", base), entryStream = file.find("__substg1.0_00030102", base);
+        if (guidStream == cfb::noEntry || entryStream == cfb::noEntry) return;
+        const auto guids = ReadEntry(context, guidStream), entries = ReadEntry(context, entryStream);
+        for (std::size_t at = 0; at + 8 <= entries.size(); at += 8) {
+            const auto name = static_cast<std::uint32_t>(Little(entries, at, 4));
+            const auto kind = static_cast<std::uint32_t>(Little(entries, at + 4, 2));
+            const auto guid = std::size_t(kind >> 1);
+            if (kind & 1 || guid < 3 || (guid - 3) * 16 + 16 > guids.size()) continue; // named by a string, or a predefined set
+            // {0006200X-0000-0000-C000-000000000046}: the Outlook item property sets.
+            const auto from = (guid - 3) * 16;
+            const auto set = static_cast<std::uint32_t>(Little(guids, from, 4));
+            if (set >> 4 != 0x0006200 || Little(guids, from + 4, 4) || Little(guids, from + 8, 8) != 0x46000000000000c0ull) continue;
+            const auto number = static_cast<std::uint32_t>(Little(entries, at + 6, 2));
+            if (number < 0x8000 && name < 0x10000) numbers_.emplace((set & 15) << 16 | name, 0x8000 + number);
+        }
+    }
+    // set: last digit of the property set (2 appointment, 3 task, 4 contact). 0 when absent.
+    [[nodiscard]] std::uint32_t find(std::uint32_t set, std::uint32_t name) const {
+        const auto found = numbers_.find(set << 16 | name);
+        return found == numbers_.end() ? 0 : found->second;
+    }
+
+private:
+    std::map<std::uint32_t, std::uint32_t> numbers_;
+};
 
 struct Attachment {
     std::uint32_t storage = 0;
@@ -289,6 +325,7 @@ struct Message {
     std::uint64_t recipients = 0, exchangeOnly = 0, propertiesNotCarried = 0;
     bool partialProperties = false;
     std::vector<Attachment> attachments;
+    std::vector<std::pair<const char*, std::string>> details; // appointment, task and contact fields
 };
 
 std::vector<std::uint32_t> Numbered(const cfb::File& file, std::string_view prefix) {
@@ -399,6 +436,41 @@ void LoadAttachments(Context& context, Message& message) {
     }
 }
 
+// The fields an appointment, task or contact is about; a plain message has none.
+void LoadDetails(Context& context, Message& message, const Properties& root) {
+    struct Field {
+        const char* label;
+        std::uint32_t set, name; // set 0: `name` is the property itself
+        bool time;
+    };
+    static constexpr Field meeting[] = {{"Start", 2, 0x820d, true}, {"End", 2, 0x820e, true}, {"Location", 2, 0x8208, false},
+        {"Recurrence", 2, 0x8232, false}};
+    static constexpr Field task[] = {{"Start", 3, 0x8104, true}, {"Due", 3, 0x8105, true}, {"Completed", 3, 0x810f, true}, {"Owner", 3, 0x811f, false}};
+    static constexpr Field contact[] = {{"Company", 0, 0x3a16, false}, {"Department", 0, 0x3a18, false}, {"Job title", 0, 0x3a17, false},
+        {"E-mail", 4, 0x8083, false}, {"E-mail 2", 4, 0x8093, false}, {"E-mail 3", 4, 0x80a3, false}, {"Business phone", 0, 0x3a08, false},
+        {"Mobile phone", 0, 0x3a1c, false}, {"Home phone", 0, 0x3a09, false}, {"Business fax", 0, 0x3a24, false},
+        {"Business address", 4, 0x801b, false}, {"Home address", 4, 0x801a, false}, {"Web page", 4, 0x802b, false}};
+    std::span<const Field> fields;
+    if (StartsWith(message.className, "IPM.Appointment") || StartsWith(message.className, "IPM.Schedule.Meeting")) fields = meeting;
+    else if (StartsWith(message.className, "IPM.Task")) fields = task;
+    else if (StartsWith(message.className, "IPM.Contact")) fields = contact;
+    else return;
+    const NamedProperties names(context);
+    for (const auto& field : fields) {
+        const auto id = field.set ? names.find(field.set, field.name) : field.name;
+        if (!id) continue;
+        std::string value;
+        if (field.time) {
+            if (const auto time = UnixTime(root.value(id, typeTime))) value = FormatTime(*time);
+        } else {
+            value = LineOf(root, id);
+        }
+        if (value.empty()) continue;
+        message.details.emplace_back(field.label, std::move(value));
+        --message.propertiesNotCarried;
+    }
+}
+
 std::string Visible(std::string_view in, std::uint64_t& dropped) {
     std::string out;
     out.reserve(in.size());
@@ -487,12 +559,13 @@ Message Load(Context& context) {
         if (message.html == cfb::noEntry && root.entry(bodyHtml, type) != cfb::noEntry) {
             message.html = root.entry(bodyHtml, type);
             message.hasHtml = file.entries()[message.html].size > 0;
-            if (type != typeBinary) message.htmlPage = type == typeUnicode ? utf16Page : page;
+            if (type != typeBinary) message.htmlPage = type == typeUnicode ? utf16Page : internet ? internet : page;
             message.htmlIsText = type != typeBinary;
         }
     message.rtf = root.entry(bodyRtf, typeBinary);
     message.hasRtf = message.rtf != cfb::noEntry && file.entries()[message.rtf].size > 0;
     LoadAttachments(context, message);
+    LoadDetails(context, message, root);
     return message;
 }
 
@@ -847,6 +920,7 @@ DocumentResult ToDocument(Bytes source, const DocumentOptions& options, const Li
         row("Cc", message.cc);
         row("Bcc", message.bcc);
         row("Date", message.date);
+        for (const auto& [label, value] : message.details) row(label, value);
         if (!header.rows.empty()) {
             budget.item();
             blocks.push_back(std::move(header));
