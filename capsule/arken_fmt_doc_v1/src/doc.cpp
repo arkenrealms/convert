@@ -125,6 +125,12 @@ private:
                 pieces_.push_back(piece);
             }
             if (begin < header_.mainCharacters) Fail(Error::corrupt_piece_table);
+            // Text past the stories that the header declares (they end with one extra mark).
+            const std::uint64_t stored = U32(b, at + count * 4);
+            const std::uint64_t others = stats_.footnoteCharacters + stats_.headerCharacters + stats_.macroCharacters + stats_.annotationCharacters
+                + stats_.endnoteCharacters + stats_.textBoxCharacters + stats_.headerTextBoxCharacters;
+            const std::uint64_t declared = header_.mainCharacters + others + 1;
+            if (stored > declared) stats_.unassignedCharacters = stored - declared;
         }
         for (const auto& piece : pieces_)
             if (!Inside(word, piece.offset, std::uint64_t(piece.end - piece.begin) * (piece.compressed ? 1 : 2))) Fail(Error::corrupt_piece_table);
@@ -235,6 +241,7 @@ private:
             if (c) ++stats_.symbolsMapped;
             else c = value < 0x100 && !unicode ? FromWindows1252(static_cast<std::uint8_t>(value)) : value;
             if ((c >= 0x7f && c < 0xa0) || (c >= 0xd800 && c < 0xe000) || c >= 0xfffe) return separator;
+            if (c >= 0xe000 && c < 0xf900) ++stats_.symbolsUnmapped;
             Insert insert{end, {}};
             AppendUtf8(insert.text, c);
             inserts_.push_back(std::move(insert));
@@ -388,11 +395,12 @@ private:
             if (cp >= until) look = lookAt(cp, paragraph, until);
             Attributes attributes{look.bold, look.italic, activeLinks_.empty() ? noLink : links_[activeLinks_.back()].link};
             text.clear();
-            if (insert) {
-                text = inserts_[nextInsert_++].text;
-            } else if (look.deleted) {
+            if (look.deleted) { // also the character of a deleted SYMBOL field
                 ++stats_.deletedCharacters;
                 continue;
+            }
+            if (insert) {
+                text = inserts_[nextInsert_++].text;
             } else {
                 translate(cp, end, c, look, text);
                 // The second half of a surrogate pair was consumed with the first.

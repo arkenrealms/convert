@@ -12,7 +12,8 @@ documents; it is not a product encoder.
 - Text: piece table with compressed (Windows-1252) and UTF-16 pieces, fast-saved files included. A file without
   a piece table reads as one piece when it is not fast-saved.
 - Main story only. Footnotes, endnotes, headers, comments and text boxes are not returned; the
-  report gives their lengths (as stored, with their marks).
+  report gives their lengths (as stored, with their marks). Text in the piece table beyond the stories that the
+  header declares is counted too (`unassigned_characters_dropped`).
 - Paragraphs: heading levels from built-in Heading 1-9 (7-9 clamp to 6, counted), Title as level 1, outline levels
   in styles or paragraphs, all through the base-style chain (16 steps). List items with level and
   ordered/bullet from the list tables and their overrides, and from Word 6 style list records; an unknown list is a

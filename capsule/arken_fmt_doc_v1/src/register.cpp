@@ -41,6 +41,7 @@ registry::Decoded Decode(registry::Bytes source, const registry::Options&, const
     some("text_box_characters_dropped", s.textBoxCharacters);
     some("header_text_box_characters_dropped", s.headerTextBoxCharacters);
     some("macro_characters_dropped", s.macroCharacters);
+    some("unassigned_characters_dropped", s.unassignedCharacters);
     some("pictures_dropped", s.pictures);
     some("drawings_dropped", s.drawings);
     some("embedded_objects_dropped", s.embeddedObjects);
