@@ -1,0 +1,17 @@
+{
+  "key": "arken_fmt_sqlite_v1",
+  "name": "Arken Format: SQLite 3 database reader",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only reader of SQLite 3 database files into the table model (one table or view) and the data model (every table), using the pinned SQLite amalgamation with no operating-system layer, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "sqlite-3.50.3-v1",
+      "scope": "private",
+      "components": ["engine"],
+      "reason": "Pinned public-domain SQLite amalgamation, compiled without any operating-system VFS, extension loading, ATTACH or threads, for reading database bytes held in memory."
+    }
+  ]
+}

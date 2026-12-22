@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_mobi_v1",
+  "name": "Arken Format: Kindle and Mobipocket e-books",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only reader for PalmDOC, Mobipocket (MOBI 6) and Kindle Format 8 (AZW3 and joint files) e-books over the structural document model, registered with the standalone converter's format registry. DRM-protected books are a typed rejection.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
