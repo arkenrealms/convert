@@ -299,7 +299,7 @@ Value Collection(Value value, Budget& budget, Counts& counts) {
     return collection;
 }
 
-const Value& EncoderInput(const Value& value, Value& storage, const registry::Limits& limits, Counts& counts, Shape& shape) {
+const Value& EncoderInput(const Value& value, Value& storage, const registry::Limits& limits, Counts& counts) {
     Budget budget(limits);
     const Value* input = &value;
     if (value.kind == ValueKind::array) {
@@ -309,7 +309,9 @@ const Value& EncoderInput(const Value& value, Value& storage, const registry::Li
         storage = Collection(value, budget, counts);
         input = &storage;
     }
-    ValidateCollection(*input, counts, shape);
+    Counts ignored;
+    Shape shape;
+    ValidateCollection(*input, input == &storage ? counts : ignored, shape);
     return *input;
 }
 
@@ -410,10 +412,9 @@ DecodeResult DecodeGeoJson(registry::Bytes source, const registry::Limits& limit
 EncodeResult EncodeGeoJson(const models::Value& value, const registry::Limits& limits, const EncodeOptions& options) noexcept {
     return detail::Guard<EncodeResult>([&](EncodeResult& result) {
         using namespace detail;
-        Counts counts, ignored;
-        Shape shape;
+        Counts counts;
         Value storage;
-        const auto& collection = EncoderInput(value, storage, limits, ignored, shape);
+        const auto& collection = EncoderInput(value, storage, limits, counts);
         Output out(limits.maximumOutputBytes);
         WriteJson(collection, out, counts, options.pretty);
         out.put('\n');
