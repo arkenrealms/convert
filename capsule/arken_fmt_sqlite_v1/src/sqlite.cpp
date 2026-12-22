@@ -140,8 +140,8 @@ Error Open(Session& session, std::span<const std::byte> source, const ReadOption
     if (!chosen && !first) return Error::no_tables;
     if (chosen || !every) {
         const auto* one = chosen ? chosen : first;
-        selection.names = {one};
-        selection.rows = {chosenRows};
+        selection.names.assign(1, one); // not = {one}: GCC 13 misreads it under the sanitizers
+        selection.rows.assign(1, chosenRows);
         summary.selected = one->raw;
         (void)Repair(summary.selected);
         summary.selectedIsView = one->kind == Name::Kind::view;
