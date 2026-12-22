@@ -57,7 +57,7 @@ void Lexer::skipSpace() {
 }
 Object Lexer::number() {
     bool negative = false, digits = false, isReal = false;
-    while (at_ < data_.size() && (data_[at_] == '+' || data_[at_] == '-')) negative = negative || data_[at_++] == '-';
+    for (; at_ < data_.size() && (data_[at_] == '+' || data_[at_] == '-'); ++at_) negative = negative || data_[at_] == '-';
     double value = 0, scale = 1;
     std::int64_t whole = 0;
     bool wide = false;
