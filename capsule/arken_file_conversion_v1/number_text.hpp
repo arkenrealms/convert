@@ -8,7 +8,7 @@
 // Same arguments, grammar, results and locale independence as the standard functions. The standard
 // library is used where it is complete; `portable` is the equivalent used elsewhere (it has no
 // hexadecimal output). ARKEN_NUMBER_TEXT_PORTABLE_ONLY, set for a whole build, selects `portable`
-// everywhere. Integers keep using std::from_chars and std::to_chars directly.
+// everywhere. Integers are forwarded to the standard functions, for generic callers.
 #include <algorithm>
 #include <cerrno>
 #include <charconv>
@@ -277,5 +277,11 @@ std::to_chars_result ToChars(char* first, char* last, T value, Style... style) {
 #else
     return portable::ToChars(first, last, value, style...);
 #endif
+}
+template <std::integral T> std::from_chars_result FromChars(const char* first, const char* last, T& value, int base = 10) {
+    return std::from_chars(first, last, value, base);
+}
+template <std::integral T> std::to_chars_result ToChars(char* first, char* last, T value, int base = 10) {
+    return std::to_chars(first, last, value, base);
 }
 } // namespace arken::number_text
