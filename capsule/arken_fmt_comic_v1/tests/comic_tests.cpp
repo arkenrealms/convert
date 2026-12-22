@@ -54,6 +54,8 @@ std::size_t Find(const Data& data, std::string_view what, std::size_t from = 0) 
     return at;
 }
 
+unsigned U8At(const Data& data, std::size_t at) { return std::to_integer<unsigned>(data.at(at)); }
+
 std::string Value(const comic::Result& result, std::string_view name) {
     for (const auto& [key, value] : result.report)
         if (key == name) return value;
@@ -265,6 +267,31 @@ void JpegPages() {
     bad(with(9, 2), "unsupported_jpeg", "two components");
     bad(with(9, 4), "invalid_jpeg", "component count beyond the header");
     bad(with(11, 0), "invalid_jpeg", "zero sampling");
+    // Damaged coding tables and scan parameters leave a page that no decoder can show.
+    const auto damaged = [&](const Data& source, std::string_view marker, std::size_t offset, unsigned value, const char* what) {
+        auto data = source;
+        data[Find(data, marker) + offset] = std::byte(value);
+        bad(std::move(data), "invalid_jpeg", what);
+    };
+    const std::string_view dqt("\xff\xdb\0\x43", 4), dht("\xff\xc4\0", 3), sos("\xff\xda\0", 3);
+    damaged(good, dqt, 4, 0x04, "quantisation table number");
+    damaged(good, dqt, 4, 0x20, "quantisation precision");
+    damaged(good, dqt, 4, 0x10, "16-bit quantisation table of 8-bit size");
+    damaged(good, dqt, 4, 0x03, "quantisation table a component needs");
+    damaged(good, dht, 4, 0x04, "Huffman table number");
+    damaged(good, dht, 4, 0x20, "Huffman table class");
+    damaged(good, dht, 4, 0x03, "Huffman table a scan needs");
+    damaged(good, dht, 5, 200, "Huffman table longer than its segment");
+    damaged(good, dht, 5, 2, "two one-bit Huffman codes");
+    damaged(good, dht, 21, 16, "DC symbol above 15");
+    damaged(good, sos, 6, 0x30, "scan table selector");
+    damaged(good, sos, 6, 0x05, "scan table selector out of range");
+    damaged(good, sos, 7, U8At(good, Find(good, sos) + 5), "component named twice");
+    bad(with(11, 0x44), "invalid_jpeg", "more than ten blocks in a unit");
+    const auto progressive = Hex(jpeg_progressive);
+    damaged(progressive, sos, 11, 5, "DC scan with AC coefficients");
+    damaged(progressive, sos, 13, 0x0e, "bit position out of range");
+    damaged(progressive, sos, 13, 0x30, "refinement by more than one bit");
     // 'R','G','B' component ids without JFIF or APP14 mean untransformed RGB.
     auto rgb = good;
     rgb[Find(rgb, "JFIF")] = std::byte{'X'};
@@ -312,6 +339,26 @@ void DecodedPages() {
     auto broken = Hex(png_rgb);
     broken.resize(broken.size() / 2);
     reject("half.png", broken, "invalid_image");
+    auto huge = Hex(png_rgb);
+    huge[18] = std::byte{0x20}; // width 8192 + the original
+    reject("huge.png", huge, "pixel_limit");
+    huge = Hex(gif_animated);
+    Put(huge, 8, 8193, 2);
+    reject("huge.gif", huge, "pixel_limit");
+    // Exif orientation 6 in a WebP (VP8X + VP8L + EXIF) is not applied, and said so.
+    const auto still = Text(Hex(webp_lossless));
+    const image::DecodeResult plain = image::DecodeImage(image::Format::webp, Hex(webp_lossless));
+    for (const char orientation : {'\6', '\1'}) {
+        std::string body("WEBPVP8X\x0a\0\0\0\x08\0\0\0", 16);
+        for (const auto side : {plain.image.width, plain.image.height})
+            for (int shift = 0; shift < 24; shift += 8) body += static_cast<char>((side - 1) >> shift & 0xff);
+        body += still.substr(still.find("VP8L")) + std::string("EXIF\x1a\0\0\0II*\0\x08\0\0\0\1\0\x12\1\3\0\1\0\0\0", 26) + orientation + std::string(7, '\0');
+        std::string file = "RIFF";
+        for (int shift = 0; shift < 32; shift += 8) file += static_cast<char>(body.size() >> shift & 0xff);
+        const auto turned = comic::ToPdf(comic::Container::zip, One("1.webp", Raw(file + body)));
+        Check(bool(turned), "WebP with Exif: " + (turned ? std::string() : turned.failure->message));
+        Check(Value(turned, "pages_with_ignored_orientation") == (orientation == 6 ? "1" : "-"), "ignored orientation is not reported");
+    }
     // A page kind that is not read stops the conversion instead of vanishing from the book.
     auto vector = One("page1.jpg", Hex(jpeg_gray));
     for (std::size_t at = 0; (at = Text(vector).find("page1.jpg", at)) != std::string::npos; ++at)
@@ -373,6 +420,15 @@ void Metadata() {
              "<ComicInfo><Title>&#xD800;</Title></ComicInfo>", "\xff\xfe<"})
         Check(status(bad) == "malformed", std::string("malformed metadata used: ") + bad);
     Check(status(std::string(1024 * 1024 + 1, ' ')) == "too_large", "metadata size limit");
+    Check(status("<ComicInfo><Title>t</Title><Year>1999</Year><Pages><Page Image='0'/></Pages><Notes/></ComicInfo>", "comic_info_unused_fields") == "2"
+        && status("<ComicInfo><Title>t</Title></ComicInfo>", "comic_info_unused_fields") == "-", "unused metadata is not counted");
+    Check(status("<ComicInfo><Title>" + std::string(1001, 'x') + "</Title></ComicInfo>", "comic_info_shortened_values") == "1"
+        && status("<ComicInfo><Title>" + std::string(1000, 'x') + "</Title></ComicInfo>", "comic_info_shortened_values") == "-", "shortened metadata is not counted");
+    auto commented = Zip({{"1.jpg", Hex(jpeg_gray)}});
+    Check(Value(comic::ToPdf(comic::Container::zip, commented), "dropped_archive_comment") == "-", "comment invented");
+    Put(commented, commented.size() - 2, 2, 2);
+    commented.insert(commented.end(), 2, std::byte{'c'});
+    Check(Value(comic::ToPdf(comic::Container::zip, commented), "dropped_archive_comment") == "true", "archive comment is not reported");
     std::string wide("\xff\xfe", 2);
     for (const char c : std::string("<ComicInfo><Number>7</Number></ComicInfo>")) (wide += c) += '\0';
     Check(status(wide, "number") == "7", "UTF-16 metadata");

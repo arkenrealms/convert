@@ -56,6 +56,22 @@ image::Format CodecFormat(ImageType type) {
     }
     Fail("unsupported_image", "its format is not decoded here");
 }
+// The image codec does not apply Exif orientation to PNG and WebP, so a rotation asked for there is reported.
+bool AsksForRotation(ImageType type, Bytes b) {
+    const bool png = type == ImageType::png;
+    if (!png && type != ImageType::webp) return false;
+    for (std::uint64_t p = png ? 8 : 12; p + 8 <= b.size();) {
+        const std::uint64_t size = png ? Be32(b, p) : Le32(b, p + 4);
+        if (size > b.size() - p - 8) return false;
+        if (StartsWith(b, png ? "eXIf" : "EXIF", png ? p + 4 : p)) {
+            auto exif = b.subspan(static_cast<std::size_t>(p + 8), static_cast<std::size_t>(size));
+            if (StartsWith(exif, std::string_view("Exif\0\0", 6))) exif = exif.subspan(6);
+            return ExifOrientation(exif) != 1;
+        }
+        p += 8 + size + (png ? 4 : size & 1);
+    }
+    return false;
+}
 }
 
 ImageType SniffImage(Bytes b) noexcept {
@@ -82,6 +98,11 @@ RasterPage DecodePage(ImageType type, Bytes bytes, const Limits& limits, std::ui
     const auto format = CodecFormat(type);
     const bool large = type == ImageType::png || type == ImageType::bmp;
     image::DecodeOptions options;
+    // The codec reports these two as a damaged layout; say what is wrong instead.
+    const bool gif = type == ImageType::gif && bytes.size() >= 10, png = type == ImageType::png && bytes.size() >= 24;
+    if ((gif && std::max(Le16(bytes, 6), Le16(bytes, 8)) > options.maximumDimension)
+        || (png && std::max(Be32(bytes, 16), Be32(bytes, 20)) > options.maximumDimension))
+        Fail("pixel_limit", "it is wider or taller than " + std::to_string(options.maximumDimension) + " pixels");
     options.maximumSourceBytes = limits.maximumMemberBytes;
     options.resourceProfile = large ? image::RasterProfile::largeRaster : image::RasterProfile::bounded;
     options.maximumPixels = std::min<std::uint64_t>(limits.maximumPixels, (large ? 32ull : 8ull) * 1024 * 1024);
@@ -105,6 +126,7 @@ RasterPage DecodePage(ImageType type, Bytes bytes, const Limits& limits, std::ui
     page.width = source.width;
     page.height = source.height;
     page.extraFrames = source.frameCount > 1 ? source.frameCount - 1 : 0;
+    page.ignoredOrientation = AsksForRotation(type, bytes);
     page.reducedDepth = source.sourceBitsPerChannel > 8;
     bool gray = true, opaque = true;
     for (std::size_t i = 0; i < pixels; ++i) {

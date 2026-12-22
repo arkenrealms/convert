@@ -63,6 +63,7 @@ Listing ReadZip(Bytes b, const Limits& limits) {
     if (std::uint64_t(count) * 46 > size) Malformed("the directory is shorter than its member count");
 
     Listing listing;
+    listing.comment = end + 22 < b.size();
     listing.members.reserve(count);
     std::set<std::string, std::less<>> seen;
     std::vector<std::pair<std::uint64_t, std::uint64_t>> spans;

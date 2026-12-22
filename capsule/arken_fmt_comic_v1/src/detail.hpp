@@ -36,6 +36,7 @@ struct Member {
 struct Listing {
     std::vector<Member> members; // unique file names, archive order
     std::uint64_t specialMembers = 0; // links, devices and FIFOs that were not followed
+    bool comment = false;             // the ZIP carries an archive comment
 };
 // container.cpp, tar.cpp
 [[nodiscard]] Listing ReadZip(Bytes, const Limits&);
@@ -60,11 +61,13 @@ struct Jpeg {
 };
 // Structure walk to the end marker. Throws Reject with a reason that has no member name.
 [[nodiscard]] Jpeg ParseJpeg(Bytes);
+[[nodiscard]] std::uint32_t ExifOrientation(Bytes tiff); // 1..8; 1 when absent or unusable
 
 // metadata.cpp
 struct ComicInfo {
     std::string title, series, number, writer;
     bool rightToLeft = false;
+    std::uint64_t unusedFields = 0, shortenedValues = 0; // content that does not reach the PDF
 };
 [[nodiscard]] bool ParseComicInfo(Bytes, ComicInfo&); // false: not usable, `out` cleared
 
@@ -77,6 +80,7 @@ struct RasterPage {
     std::vector<std::byte> alpha;  // same, one component; empty when opaque
     std::uint64_t extraFrames = 0;
     bool reducedDepth = false;
+    bool ignoredOrientation = false; // Exif in PNG or WebP asks for a rotation that is not applied
 };
 [[nodiscard]] RasterPage DecodePage(ImageType, Bytes, const Limits&, std::uint64_t& decodedPixels);
 } // namespace arken::fmt::comic::detail
