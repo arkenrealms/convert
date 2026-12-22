@@ -41,6 +41,7 @@ template <class Visit, class Text> void Children(Xml& xml, Visit& visit, Text& t
             xml.skip();
         }
         if (!taken && alternative) {
+            xml.chargeReplay(*alternative);
             const Xml after = xml;
             xml = *alternative;
             Children(xml, visit, text);
@@ -122,12 +123,12 @@ public:
 private:
     struct Format {
         bool bold = false, italic = false;
-        std::string link;
+        Link link;
     };
     struct State {
         Paragraph out;
         Format format;
-        std::vector<std::string> fields;
+        std::vector<Link> fields;
         bool deleting = false;
     };
 
@@ -256,19 +257,18 @@ private:
                     else xml_.skip();
                 });
             });
-            std::string link = state.format.link;
+            Link link = state.format.link;
             if (type == "HYPERLINK") {
-                link = path.empty() ? LinkTarget(command) : path;
-                if (!link.empty()) ++stats.links;
+                link = MakeLink(path.empty() ? LinkTarget(command) : path);
+                if (link) ++stats.links;
             }
-            context_.budget.memory(sizeof(std::string) + link.size());
             state.fields.push_back(link);
             state.format.link = std::move(link);
             return;
         }
         if (name == "fieldEnd") {
             if (!state.fields.empty()) state.fields.pop_back();
-            state.format.link = state.fields.empty() ? std::string() : state.fields.back();
+            state.format.link = state.fields.empty() ? Link() : state.fields.back();
         } else if (name == "footNote") {
             ++stats.footnotesDropped;
         } else if (name == "endNote") {
@@ -327,10 +327,17 @@ private:
             else if (outermost && name != "container") ++stats.unknownObjects;
             if (name != "textart") return;
             // Line breaks are stored as the visible symbols U+240D U+240A.
-            auto text = xml_.attribute("text");
+            const auto stored = xml_.attribute("text");
             constexpr std::string_view carriage = "\xe2\x90\x8d", feed = "\xe2\x90\x8a";
-            for (std::size_t at = 0; (at = text.find(carriage, at)) != std::string::npos;) text.erase(at, carriage.size());
-            for (std::size_t at = 0; (at = text.find(feed, at)) != std::string::npos;) text.replace(at, feed.size(), "\n");
+            std::string text;
+            for (std::size_t at = 0; at < stored.size();) {
+                const auto rest = std::string_view(stored).substr(at);
+                const bool line = rest.starts_with(feed);
+                if (line || rest.starts_with(carriage)) at += feed.size();
+                else ++at;
+                if (line) text.push_back('\n');
+                else if (!rest.starts_with(carriage)) text.push_back(rest[0]);
+            }
             Paragraph art(context_, out.following(), {});
             art.text(text, false, false, {});
             art.end();
@@ -494,8 +501,10 @@ bool LooksLikeHwpx(Bytes bytes) noexcept {
     if (bytes.size() < 30 || U32(bytes, 0) != 0x04034b50) return false;
     const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     const std::size_t name = U16(bytes, 26), extra = U16(bytes, 28);
-    if (text.substr(30, name) == "mimetype" && name + extra + 30 < text.size())
-        return text.substr(30 + name + extra).starts_with("application/hwp+zip");
+    if (text.substr(30, name) == "mimetype" && name + extra + 30 < text.size() &&
+        text.substr(30 + name + extra).starts_with("application/hwp+zip"))
+        return true;
+    // Other writers deflate the mimetype member or leave it out.
     const auto tail = text.substr(text.size() > 65536 ? text.size() - 65536 : 0);
     return tail.find("Contents/section0.xml") != std::string_view::npos;
 }

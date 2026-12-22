@@ -43,20 +43,24 @@ characters (Hancom symbols, old Hangul) pass through unchanged. Zero counters ar
 - `not_hwp`, `not_hwpx`, and the limits below.
 
 Checks are strict: paragraph text length, control sequences and their definitions, record levels and cell
-addresses must agree.
+addresses must agree. A nested paragraph outside a list and a table without cells are damage.
 
 ## Option
 
 `preview_fallback` (boolean, default `false`, `hwp` only): when the body is damaged, return the text of the
 `PrvText` preview stream (about the first page). The report then says `text_from_preview_only`,
 `body_failure` and `lossy_output`. It is off by default because the capsule contract forbids partial successes from
-corrupt sources, and it never applies to protected documents.
+corrupt sources, and it never applies to protected documents. A preview without text is a failure, too.
 
 ## Limits
 
 Defaults: 512 MB source, 256 MB expanded in total, 20 million records or XML nodes, 1 million blocks + rows +
 cells (every grid position counts), 512 MB model, 32 nested lists (cells, text boxes). The registry lowers source, item and
 model limits to its own (64 MB source by default). Each is checked before the matching allocation.
+
+ZIP members or compound-file streams that share stored bytes are rejected once they claim more than the file holds (twice
+that for compound files), so one compressed body cannot be read thousands of times. Reading an `hp:case` again costs one node per
+32 bytes. Link targets are shared, not copied per field.
 
 ## Third-party code
 

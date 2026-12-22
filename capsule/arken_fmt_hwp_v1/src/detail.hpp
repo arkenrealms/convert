@@ -1,6 +1,7 @@
 #pragma once
 #include "arken_fmt_hwp_v1/hwp.hpp"
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -64,6 +65,10 @@ private:
 };
 
 using Blocks = std::vector<doc::Block>;
+// Link target in effect, null for none. Shared, so that nested fields and repeated text never copy or
+// compare a long target again.
+using Link = std::shared_ptr<const std::string>;
+inline Link MakeLink(std::string target) { return target.empty() ? Link() : std::make_shared<const std::string>(std::move(target)); }
 enum class Head : std::uint8_t { none, outline, number, bullet };
 struct ParagraphKind {
     Head head = Head::none;
@@ -82,7 +87,7 @@ struct CellContent {
 class Paragraph {
 public:
     Paragraph(Context& context, Blocks& sink, ParagraphKind kind) : context_(context), sink_(sink), kind_(kind) {}
-    void text(std::string_view value, bool bold, bool italic, const std::string& link);
+    void text(std::string_view value, bool bold, bool italic, const Link& link);
     void table(std::uint64_t rows, std::uint64_t columns, std::vector<CellContent> cells, Blocks caption, bool captionFirst);
     [[nodiscard]] Blocks& following() noexcept { return following_; }
     void end();
@@ -93,6 +98,7 @@ private:
     Blocks& sink_;
     ParagraphKind kind_;
     std::vector<doc::Run> runs_;
+    Link lastLink_; // of the last run
     Blocks following_;
     bool produced_ = false;
 };
@@ -114,7 +120,7 @@ std::string DecodeUtf16(Bytes, Statistics&);
 // First ';'-terminated field of a hyperlink command with its backslash escapes removed.
 std::string LinkTarget(std::string_view command);
 void AddAutomaticNumber(Paragraph&, Statistics&, std::uint32_t number, std::string_view prefix, std::string_view suffix,
-                        bool plainDigits, bool bold, bool italic, const std::string& link);
+                        bool plainDigits, bool bold, bool italic, const Link& link);
 
 // ---- HWPX ----
 struct ZipEntry {
@@ -132,6 +138,7 @@ public:
 private:
     Bytes source_;
     std::uint64_t remaining_;
+    std::uint64_t unread_; // source bytes members may still occupy: they do not overlap
     std::vector<ZipEntry> entries_;
     std::unordered_map<std::string_view, std::size_t> index_; // noIndex: several members share the name
     static constexpr std::size_t noIndex = ~std::size_t(0);
@@ -152,6 +159,7 @@ public:
     [[nodiscard]] std::string attribute(std::string_view name) const; // decoded, "" when absent
     [[nodiscard]] std::uint64_t number(std::string_view name, std::uint64_t fallback) const; // malformed -> fallback
     void skip(); // after a start event: through the matching end
+    void chargeReplay(const Xml& bookmark); // before reading again what lies between the bookmark and here
 
 private:
     std::string_view doc_;
