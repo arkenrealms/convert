@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -350,6 +351,13 @@ void Links() {
         {"", ""}, {"http://", ""}, {"https://", ""}, {"mailto:", ""}, {"http:/x", ""}, {"ftp://h/", ""}, {"javascript:alert(1)", ""}, {"file:///etc/passwd", ""}, {"#top", ""}, {"page.html", ""},
         {" https://h/", ""}, {"https:///path", ""}, {"https://?q", ""}, {"https://a b/", ""}, {"https://h:99999/", ""}, {"https://h:x/", ""}, {"https://a..b/", ""}, {"https://.a/", ""},
         {"https://[::1/", ""}, {"https://[]/", ""}, {"https://[x]/", ""}, {"https://a[b]/", ""}, {"https://a@b@c/", ""}, {"https://h%41/", ""},
+        // IPv6 literals and label lengths: one invalid host can make a consumer refuse the whole file.
+        {"http://[::]/", "http://[::]/"}, {"http://[2001:db8::1]/", "http://[2001:db8::1]/"}, {"http://[1:2:3:4:5:6:7:8]/", "http://[1:2:3:4:5:6:7:8]/"},
+        {"http://[1:2:3:4:5:6:7::]/", "http://[1:2:3:4:5:6:7::]/"}, {"http://[::ffff:1.2.3.4]/", "http://[::ffff:1.2.3.4]/"}, {"http://[1:2:3:4:5:6:1.2.3.4]/", "http://[1:2:3:4:5:6:1.2.3.4]/"},
+        {"http://[1:2:3]/", ""}, {"http://[:]/", ""}, {"http://[:1::]/", ""}, {"http://[1:]/", ""}, {"http://[1::2:]/", ""}, {"http://[:::::]/", ""}, {"http://[:::]/", ""}, {"http://[1::2::3]/", ""},
+        {"http://[12345::]/", ""}, {"http://[1:2:3:4:5:6:7:8:9]/", ""}, {"http://[1:2:3:4:5:6:7:8::]/", ""}, {"http://[::1.2.3]/", ""}, {"http://[::1.2.3.256]/", ""}, {"http://[::1.2.3.4.5]/", ""},
+        {"http://[::1.2.3.4:5]/", ""}, {"http://[1.2.3.4]/", ""}, {"http://[::g]/", ""},
+        {"https://a." + std::string(63, 'b') + "/", "https://a." + std::string(63, 'b') + "/"}, {"https://a." + std::string(64, 'b') + "/", ""},
         {"https://h/" + std::string(2083 - 10, 'a'), "https://h/" + std::string(2083 - 10, 'a')}, {"https://h/" + std::string(2084 - 10, 'a'), ""}, {"https://h/" + std::string(1000, ' '), ""}};
     std::uint64_t expected = 0, plain = 0, normalized = 0;
     Document document;
@@ -443,6 +451,18 @@ void LimitChecks() {
     rows[0].resize(20'000);
     limits.maximumPartBytes = 4'000'000;
     Check(error({{Table(rows)}}) == docxw::Error::part_limit, "split table is not bounded");
+    // Rows without cells write nothing, so no budget sees them: they must not be visited once
+    // per part of a split table. Measured against the same table without them.
+    const auto timed = [](const Document& d, std::uint64_t dropped) {
+        const auto started = std::clock();
+        const auto result = docxw::Encode(d);
+        Check(bool(result) && result.report.emptyRowsDropped == dropped, "sparse table");
+        return std::clock() - started;
+    };
+    rows.assign(1, doc::Row(500'000));
+    const auto dense = timed({{Table(rows)}}, 0);
+    rows.insert(rows.begin(), 300'000, doc::Row{});
+    Check(timed({{Table(rows)}}, 300'000) < 5 * dense + CLOCKS_PER_SEC, "rows without cells multiply the work of a split table");
     limits = {};
     limits.maximumLinks = 3;
     Document links;

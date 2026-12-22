@@ -53,6 +53,53 @@ bool ValidPort(std::string_view port) {
     }
     return value <= 65535;
 }
+bool ValidIpv4(std::string_view address) {
+    for (int part = 0; part < 4; ++part) {
+        const auto dot = address.find('.');
+        if ((dot == std::string_view::npos) != (part == 3)) return false;
+        const auto digits = address.substr(0, dot);
+        if (digits.empty() || digits.size() > 3 || !std::all_of(digits.begin(), digits.end(), Digit)) return false;
+        if (digits.size() > 1 && digits.front() == '0') return false;
+        if (digits.size() == 3 && digits > "255") return false;
+        address.remove_prefix(part == 3 ? address.size() : dot + 1);
+    }
+    return true;
+}
+// Eight groups of 1 to 4 hexadecimal digits (RFC 4291): one "::" stands for one or more
+// groups of zeros, and an IPv4 address may take the place of the last two.
+bool ValidIpv6(std::string_view address) {
+    std::size_t groups = 0;
+    bool gap = address.starts_with("::");
+    if (gap) address.remove_prefix(2);
+    while (!address.empty()) {
+        const auto colon = address.find(':');
+        const auto group = address.substr(0, colon);
+        if (colon == std::string_view::npos && group.find('.') != std::string_view::npos) {
+            if (!ValidIpv4(group)) return false;
+            groups += 2;
+            break;
+        }
+        if (group.empty() || group.size() > 4 || !std::all_of(group.begin(), group.end(), Hex)) return false;
+        ++groups;
+        if (colon == std::string_view::npos) break;
+        address.remove_prefix(colon + 1);
+        if (address.empty()) return false; // a single trailing colon
+        if (address.front() != ':') continue;
+        if (gap) return false;
+        gap = true;
+        address.remove_prefix(1);
+    }
+    return gap ? groups < 8 : groups == 8;
+}
+// At most 63 characters between dots, DNS's limit.
+bool ValidLabels(std::string_view host) {
+    std::size_t length = 0;
+    for (const char c : host) {
+        if (c == '.') length = 0;
+        else if ((static_cast<unsigned char>(c) & 0xc0) != 0x80 && ++length > 63) return false;
+    }
+    return true;
+}
 bool ValidAuthority(std::string_view authority) {
     if (const auto at = authority.rfind('@'); at != std::string_view::npos) {
         if (authority.substr(0, at).find_first_of("@[]") != std::string_view::npos) return false;
@@ -60,17 +107,15 @@ bool ValidAuthority(std::string_view authority) {
     }
     if (!authority.empty() && authority.front() == '[') { // IPv6 literal
         const auto close = authority.find(']');
-        if (close == std::string_view::npos || close < 3) return false;
-        for (const char c : authority.substr(1, close - 1))
-            if (!Hex(c) && c != ':' && c != '.') return false;
+        if (close == std::string_view::npos) return false;
         const auto rest = authority.substr(close + 1);
-        return authority.substr(1, close - 1).find(':') != std::string_view::npos
+        return ValidIpv6(authority.substr(1, close - 1))
             && (rest.empty() || (rest.front() == ':' && ValidPort(rest.substr(1))));
     }
     const auto colon = authority.find(':');
     const auto host = authority.substr(0, colon);
     if (colon != std::string_view::npos && !ValidPort(authority.substr(colon + 1))) return false;
-    if (host.empty() || host.size() > 255 || host.front() == '.' || host.find("..") != std::string_view::npos) return false;
+    if (host.empty() || host.size() > 255 || host.front() == '.' || host.find("..") != std::string_view::npos || !ValidLabels(host)) return false;
     return std::all_of(host.begin(), host.end(),
         [](char c) { return Alphanumeric(c) || High(c) || c == '-' || c == '.' || c == '_'; });
 }

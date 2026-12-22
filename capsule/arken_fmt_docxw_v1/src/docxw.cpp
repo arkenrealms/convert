@@ -213,21 +213,24 @@ private:
     }
 
     void table(const std::vector<doc::Row>& rows) {
-        std::size_t columns = 0, kept = 0;
+        // Only rows with cells go on: each part of a split table visits every one of them, and
+        // the part budget bounds that work only for rows that write something.
+        std::size_t columns = 0;
+        std::vector<const doc::Row*> kept;
         for (const auto& row : rows) {
             columns = std::max(columns, row.size());
-            kept += !row.empty();
+            if (!row.empty()) kept.push_back(&row);
         }
-        report_.emptyRowsDropped += rows.size() - kept;
+        report_.emptyRowsDropped += rows.size() - kept.size();
         if (!columns) {
             ++report_.emptyTablesDropped;
             return;
         }
         report_.tablesSplit += columns > maximumColumns;
         for (std::size_t first = 0; first < columns; first += maximumColumns)
-            table(rows, first, std::min(columns - first, maximumColumns), kept);
+            table(kept, first, std::min(columns - first, maximumColumns));
     }
-    void table(const std::vector<doc::Row>& rows, std::size_t first, std::size_t columns, std::size_t kept) {
+    void table(const std::vector<const doc::Row*>& rows, std::size_t first, std::size_t columns) {
         // Without a paragraph between them Word joins adjacent tables.
         if (afterTable_) body_.raw("<w:p/>");
         const auto widths = columnWidths(rows, first, columns);
@@ -236,9 +239,9 @@ private:
                   "</w:tblPr><w:tblGrid>");
         for (std::size_t c = 0; c < columns; ++c) body_.raw("<w:gridCol w:w=\"").number(widths[c]).raw("\"/>");
         body_.raw("</w:tblGrid>");
-        bool header = kept > 1; // a table that is only its header has nothing to repeat above
-        for (const auto& row : rows) {
-            if (row.empty()) continue;
+        bool header = rows.size() > 1; // a table that is only its header has nothing to repeat above
+        for (const auto* source : rows) {
+            const auto& row = *source;
             // A row that ends before this part of a split table keeps its place with an empty cell.
             const auto cells = std::clamp<std::size_t>(row.size() > first ? row.size() - first : 0, 1, columns);
             body_.raw("<w:tr>");
@@ -262,10 +265,11 @@ private:
     // Shares of the text width by the longest content of each column, within bounds. Word
     // recomputes them from the content; other consumers use them as they are.
     [[nodiscard]] std::array<std::uint32_t, maximumColumns> columnWidths(
-        const std::vector<doc::Row>& rows, std::size_t first, std::size_t columns) const {
+        const std::vector<const doc::Row*>& rows, std::size_t first, std::size_t columns) const {
         std::array<std::uint64_t, maximumColumns> weight;
         weight.fill(6);
-        for (const auto& row : rows)
+        for (const auto* source : rows) {
+            const auto& row = *source;
             for (std::size_t c = 0; c < columns && first + c < row.size(); ++c) {
                 std::uint64_t length = 0;
                 for (const auto& run : row[first + c]) {
@@ -274,6 +278,7 @@ private:
                 }
                 weight[c] = std::max<std::uint64_t>(weight[c], std::min<std::uint64_t>(length, 48));
             }
+        }
         std::uint64_t total = 0;
         for (std::size_t c = 0; c < columns; ++c) total += weight[c];
         const std::uint64_t available = geometry_.pageWidth - 2 * geometry_.margin;
