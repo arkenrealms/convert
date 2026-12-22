@@ -21,7 +21,7 @@ Reader for legacy binary Excel workbooks. Format id `xls` (`.xls`, `.xlt`), medi
 - Dates: from the cell's format (custom FORMAT records first, then built-in ids, including the East
   Asian ones 27-36 and 50-58) and the workbook's 1900 or 1904 system; ISO 8601 with the same rules as the XLSX reader, the
   serial number stays in `formatted`. Negative serials, day 0 and the fictitious 1900-02-29 (1900 system) and dates past
-  9999 stay numbers and are counted. Codes with digit placeholders (`0.0 kg/day`) are numbers.
+  9999 stay numbers and are counted. Codes with digit placeholders (`0.0 kg/day`) are numbers, and format 0 is General whatever text it stores.
 - Empty rows and columns before the first cell are kept, so positions match the sheet.
 
 Report: BIFF version, date system, rows, columns, sheet count, names, states and types (first 64), hidden sheets,
@@ -35,7 +35,8 @@ and the formula text itself are not carried and not counted. Counts cover the se
 
 `wrong_magic` (says when the file is a ZIP package or text), `not_a_workbook`, `unsupported_version` (names Excel 2, 3 or 4),
 `encrypted` (FILEPASS, or an encrypted Office package; Excel's built-in default password is not tried),
-`sheet_not_found`, `sheet_unsupported` (chart, macro, module), `unsupported_code_page` (BIFF5 text outside ASCII in a
+`sheet_not_found`, `sheet_unsupported` (chart, macro, module, by the sheet list or by the sheet's own
+BOF record), `unsupported_code_page` (BIFF5 text outside ASCII in a
 double-byte page), `truncated`, `corrupt_record`, `corrupt_cell`, `corrupt_strings`, `source_limit`, `sheet_limit`,
 `string_limit`, `cell_limit`, `text_limit`, `merge_limit`, `allocation_failed`, `invalid_options` and the codes of `arken_fmt_cfb_v1`.
 
