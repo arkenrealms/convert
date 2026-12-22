@@ -343,6 +343,11 @@ struct iso9660 {
 	}	read_ce_req;
 
 	int64_t		previous_number;
+	/* ARKEN: where the previous body lies; see the hard link test. */
+	uint64_t	previous_offset;
+	uint64_t	previous_size;
+	/* ARKEN: list steps spent joining relocated directories. */
+	uint64_t	relocation_steps;
 	struct archive_string previous_pathname;
 
 	struct file_info		*use_files;
@@ -1145,6 +1150,13 @@ read_children(struct archive_read *a, struct file_info *parent)
 				if (add_entry(a, iso9660, child) != ARCHIVE_OK)
 					return (ARCHIVE_FATAL);
 		}
+		/* ARKEN: a record that does not fit in its sector hides the ones after it. */
+		if (p < b && *p != 0) {
+			archive_set_error(&a->archive, ARCHIVE_ERRNO_MISC,
+			    "Invalid length of directory record");
+			__archive_read_consume(a, skip_size);
+			return (ARCHIVE_FATAL);
+		}
 	}
 
 	__archive_read_consume(a, skip_size);
@@ -1385,8 +1397,12 @@ archive_read_format_iso9660_read_header(struct archive_read *a,
 	 * return the same body again, so if the next entry refers to
 	 * the same data, we have to return it as a hardlink to the
 	 * original entry. */
+	/* ARKEN: some writers (pycdlib) record serial number 0 for every file, so an
+	 * equal number alone does not make a link: the bytes must be the same too. */
 	if (file->number != -1 &&
-	    file->number == iso9660->previous_number) {
+	    file->number == iso9660->previous_number &&
+	    (uint64_t)file->offset == iso9660->previous_offset &&
+	    (uint64_t)file->size == iso9660->previous_size) {
 		if (iso9660->seenJoliet) {
 			r = archive_entry_copy_hardlink_l(entry,
 			    (const char *)iso9660->utf16be_previous_path,
@@ -1459,6 +1475,8 @@ archive_read_format_iso9660_read_header(struct archive_read *a,
 	}
 
 	iso9660->previous_number = file->number;
+	iso9660->previous_offset = file->offset;
+	iso9660->previous_size = file->size;
 	if (iso9660->seenJoliet) {
 		memcpy(iso9660->utf16be_previous_path, iso9660->utf16be_path,
 		    iso9660->utf16be_path_len);
@@ -2929,6 +2947,7 @@ next_cache_entry(struct archive_read *a, struct iso9660 *iso9660,
 		if (file->cl_offset) {
 			struct file_info *first_re = NULL;
 			int nexted_re = 0;
+			int found_re = 0; /* ARKEN */
 
 			/*
 			 * Find "RE" dir for the current file, which
@@ -2938,7 +2957,11 @@ next_cache_entry(struct archive_read *a, struct iso9660 *iso9660,
 			    != first_re) {
 				if (first_re == NULL)
 					first_re = re;
+				/* ARKEN: every "CL" entry walks this list; bound the product. */
+				if (++iso9660->relocation_steps > 50000000)
+					goto fatal_rr;
 				if (re->offset == file->cl_offset) {
+					found_re = 1;
 					re->parent->subdirs--;
 					re->parent = file->parent;
 					re->re = 0;
@@ -2968,6 +2991,10 @@ next_cache_entry(struct archive_read *a, struct iso9660 *iso9660,
 				} else
 					re_add_entry(iso9660, re);
 			}
+			/* ARKEN: upstream exposes the lost directory as a file. The walk
+			 * took the first entry off the list before it stopped. */
+			if (!found_re)
+				goto fatal_rr;
 			if (nexted_re) {
 				/*
 				 * Do not expose this at this time
