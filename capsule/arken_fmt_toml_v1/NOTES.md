@@ -82,7 +82,8 @@ also is valid TOML is detected as TOML; the file extension decides better.
 `tests/toml_tests.cpp` (CTest): 161,171 checks: exact values for every literal form, every
 redefinition rule, every rejection, every limit at its boundary, truncation at every byte, 100,000
 seeded mutations (survivors must round-trip), 20,000 generated models written and read back, and
-every sample and option through the registry.
+every sample and option through the registry. Under AddressSanitizer both sweeps run at a
+tenth of that length, because a full unoptimised run outlasts the CTest timeout.
 
 `tests/oracle.py` (manual), run on 2026-12-22 with no unexplained difference:
 
