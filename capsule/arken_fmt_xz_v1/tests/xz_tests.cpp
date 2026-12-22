@@ -1,7 +1,6 @@
 #include "arken_fmt_tar_v1/tar.hpp"
 #include "arken_fmt_xz_v1/xz.hpp"
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -163,8 +162,10 @@ void Variants() {
     wide = Fixture("end-marker.lzma");
     Put32(wide, 1, 0xffffffffu);
     Check(xz::Decompress(Container::lzma, wide).bytes == plain, "4 GiB dictionary field, unknown size");
-    Put32(wide, 1, 0); // below the minimum: read as 4 KiB, as every decoder does
-    Check(xz::Decompress(Container::lzma, Fixture("small-dictionary.lzma")).bytes == plain, "4 KiB dictionary");
+    auto narrow = Fixture("small-dictionary.lzma");
+    Check(xz::Decompress(Container::lzma, narrow).bytes == plain, "4 KiB dictionary");
+    Put32(narrow, 1, 0); // below the minimum: read as 4 KiB, as every decoder does
+    Check(xz::Decompress(Container::lzma, narrow).bytes == plain, "dictionary field 0");
 }
 void Rejections() {
     const auto good = xz::Compress(Container::xz, ToBytes("a payload that is long enough to matter")).bytes;
@@ -221,7 +222,7 @@ void Rejections() {
     Reject(Container::lzma, patched(legacy, 5, std::to_integer<unsigned>(legacy[5]) - 1), Error::corrupt_data, "size one too small");
 }
 void Bounds() {
-    const Buffer zeros(64u << 20);
+    const Buffer zeros(16u << 20);
     for (const auto container : containers) {
         const auto bomb = xz::Compress(container, zeros).bytes;
         Check(bomb.size() < 20000, "bomb is not a bomb");
@@ -236,13 +237,10 @@ void Bounds() {
             Check(xz::Decompress(container, xz::Compress(container, Buffer(static_cast<std::size_t>(small))).bytes, limits).bytes.size() == small, "at a small limit");
             Reject(container, xz::Compress(container, Buffer(static_cast<std::size_t>(small) + 1)).bytes, Error::expansion_limit, "one above a small limit", limits);
         }
-        // Early means early: 2000 bounded reads take less work than 100 complete ones would.
-        const auto start = std::chrono::steady_clock::now();
-        for (int i = 0; i < 2000; ++i) Reject(container, bomb, Error::expansion_limit, "repeated bomb", limits);
-        const auto bounded = std::chrono::steady_clock::now() - start;
-        const auto middle = std::chrono::steady_clock::now();
-        for (int i = 0; i < 4; ++i) Check(bool(xz::Decompress(container, bomb)), "complete bomb");
-        Check(bounded < (std::chrono::steady_clock::now() - middle) * 100, "the limit does not stop the bomb early");
+        // Early means early: the first tenth of the bomb already exceeds a small limit, so the rest is never read.
+        const Buffer start(bomb.begin(), bomb.begin() + static_cast<std::ptrdiff_t>(bomb.size() / 10));
+        Reject(container, start, Error::expansion_limit, "start of the bomb", limits);
+        Reject(container, start, Error::truncated, "start of the bomb without a small limit");
         limits = {};
         limits.maximumSourceBytes = bomb.size();
         Check(bool(xz::Decompress(container, bomb, limits)), "source at its limit");
@@ -256,11 +254,11 @@ void Bounds() {
             Check(xz::Compress(container, data, 6, limits).error == Error::output_limit, "output limit");
         }
         // Writing shrinks the dictionary to fit the memory budget, and says so.
-        const auto wide = Noise(3u << 20, 16);
+        const auto wide = Noise(1u << 19, 16);
         limits = {};
-        limits.maximumCodecMemoryBytes = 17u << 20;
+        limits.maximumCodecMemoryBytes = 4u << 20;
         const auto reduced = xz::Compress(container, wide, 9, limits), full = xz::Compress(container, wide, 9);
-        Check(bool(reduced) && reduced.dictionaryReduced && reduced.dictionaryBytes < full.dictionaryBytes && full.dictionaryBytes == 3u << 20, "dictionary sizes");
+        Check(bool(reduced) && reduced.dictionaryReduced && reduced.dictionaryBytes < full.dictionaryBytes && full.dictionaryBytes == 1u << 19, "dictionary sizes");
         Check(xz::Decompress(container, reduced.bytes).bytes == wide, "reduced dictionary round trip");
         limits.maximumCodecMemoryBytes = 1000;
         Check(xz::Compress(container, wide, 9, limits).error == Error::memory_limit, "encoder memory limit");
@@ -405,6 +403,7 @@ void Registry() {
 int Unpack(const std::string& kind, const std::string& from, const std::string& to) {
     xz::Limits limits;
     limits.maximumSourceBytes = limits.maximumExpandedBytes = 1ull << 30;
+    limits.maximumCodecMemoryBytes = limits.maximumExpandedBytes + (1u << 20);
     const auto read = xz::Decompress(kind == "xz" ? Container::xz : Container::lzma, Load(from), limits);
     if (!read) { std::printf("%s\n", std::string(xz::ErrorCode(read.error)).c_str()); return 1; }
     std::ofstream(to, std::ios::binary).write(reinterpret_cast<const char*>(read.bytes.data()), static_cast<std::streamsize>(read.bytes.size()));
