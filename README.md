@@ -75,7 +75,8 @@ Discover with `tools/list`, then call a tool with relative paths. For example:
 
 ## Any format
 
-- `convert_file` converts between any two formats in [docs/FORMATS.md](docs/FORMATS.md).
+- `convert_file` converts between any two formats for which
+  [docs/FORMATS.md](docs/FORMATS.md) lists a conversion.
   `input_format` and `output_format` are format ids; when omitted they come from the file
   names, and a source without a known extension is identified by its content (rejected
   when nothing or more than one format matches). `options` is text holding a JSON object

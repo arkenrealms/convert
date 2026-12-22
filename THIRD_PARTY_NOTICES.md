@@ -64,7 +64,7 @@ extended or if the archives themselves are redistributed, for example as LGPL so
 | Zstandard 1.5.7 | BSD-3-Clause **or** GPL-2.0 | in the binary | Used under BSD-3-Clause; keep that choice stated. |
 | stb | MIT or Unlicense | in the binary | Used under MIT; reproduce the notice. |
 | opencore-amr 0.1.6 | Apache-2.0 with a `NOTICE` file and third-party statements | in the binary | Ship the `NOTICE` text (Apache-2.0 section 4(d)) and mark changed files. The notice itself warns that the codecs may be covered by patents. |
-| Unicode data in generated tables | Unicode License | in the binary, as derived tables | Reproduce the Unicode copyright and permission notice. **Open:** the text is not in this repository; see "Embedded data and test fixtures". |
+| Unicode data in generated tables | Unicode License | in the binary, as derived tables | Reproduce the Unicode copyright and permission notice (under "Embedded data and test fixtures"; check the copy against the original). |
 | X11 `rgb.txt` colour names | MIT-style X11 terms | in the binary, as a table | Reproduce the notice; no use of the holder's name in advertising without permission. |
 
 No component with a CDDL, MPL or AGPL licence, and no licence with an advertising clause
@@ -2226,9 +2226,51 @@ source file: capsule code is first-party. These capsules embed data derived from
   of the Unicode Character Database.
 - Licence: the Unicode License (the JSON capsule's notes name version 3), a permissive licence that
   requires its copyright and permission notice to accompany copies of the data.
-- **Open item:** the licence text is published at https://www.unicode.org/license.txt. That host was not
-  reachable when this file was prepared, and no copy is in this repository, so the text is not
-  reproduced here. Add it before distribution.
+- The text below is the copy distributed as `LICENSE-UNICODE` in the crates.io package `unicode-ident`
+  1.0.18, because https://www.unicode.org/license.txt was not reachable when this file was
+  prepared. Its copyright years are that copy's; compare it with the original before a release.
+
+~~~~text
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2023 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+~~~~
 
 ### Character set tables
 
