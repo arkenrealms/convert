@@ -414,7 +414,7 @@ void Boundaries() {
     std::string wide = "#EXTM3U\n#EXTALB:" + std::string(1000, 'x') + "\n";
     for (int i = 0; i < 1000; ++i) wide += "a\n";
     playlist::Limits limits;
-    limits.maximumModelBytes = 1'500'000;
+    limits.maximumModelBytes = 1'200'000; // below what 1000 copies need with either standard library's string size
     Rejects(Format::m3u, wide, "model_limit", {}, limits);
     // About 15 GiB of copies: refused before any is made.
     wide = "#EXTM3U\n#EXTALB:" + std::string(64 * 1024, 'x') + "\n";
