@@ -81,10 +81,47 @@ Deterministic, UTF-8 (UTF-16LE with BOM for `strings` with `utf16`). Zero counts
 
 - PO: a header is synthesized when the table has none; its charset is always UTF-8. A plain row whose
   source differs from its key (XLIFF, symbolic keys) becomes msgid = source, msgctxt = key. CLDR plural
-  names are numbered in the order zero, one, two, few, many, other. `state=needs-*` adds `fuzzy`.
+  names are numbered in the order zero, one, two, few, many, other.
+  A plain and a plural row with the same key (legal in Android) get the context `plural` or `single` (`contexts_added`). `state=needs-*` adds `fuzzy`.
 - RESX, .strings, ARB have no plural forms: they become `key[index]` (counted). A context becomes
   `context|key` (ARB: metadata, unless needed to tell two messages apart).
 - Android: a key that is not a resource name is rewritten and made unique (`names_rewritten`). Numbered plural
   forms are named by their count: 1 other; 2 one, other; 3 one, few, other; 4 one, two, few, other; 5 and 6 the
   CLDR order. This is right for most languages but not all (for example Latvian); check it.
 
+## Oracle and corpus
+
+Independent readers: polib 1.2.0 (PO, MO), translate-toolkit 3.21.4 (XLIFF 1.2/2.0, RESX, .strings),
+Python json (ARB), xml.etree plus a separate restatement of the aapt2 rules (Android). Corpus: 1399
+files from Django, translate-toolkit, Git, Vim (PO, MO), Flutter (ARB), AntennaPod and Signal (Android),
+Nextcloud iOS (.strings), ShareX and .NET SDK (RESX, XLIFF), Symfony and PrestaShop (XLIFF). The runs
+used an AddressSanitizer/UBSan build and raised nothing.
+
+- Read: PO 151 of 166 (14 declare Central European, Cyrillic or CJK encodings, 1 fixture has invalid bytes), MO 98 of 98,
+  XLIFF 398 of 402 (2 empty files, 1 DOCTYPE, 1 not well formed, all test fixtures), RESX 325, .strings 263,
+  Android 65, ARB 80, all accepted: about 675 000 rows.
+- Values equal to the oracle: PO 150 and MO 98 (messages, contexts, plurals; PO translator comments and flags
+  too; polib cannot parse one Vim file that is read here), .strings 263, ARB 80, Android 65, XLIFF 394 of 398,
+  RESX 322 of 325. The rest are differences of definition: segments are joined here (1), placeholders keep
+  their display text (2), the toolkit refuses one file without a namespace, and it lists the 10 typed RESX
+  entries that are dropped and counted here. XLIFF comparison ignores white-space runs.
+- Written files read back equal by the oracle: PO 249, PO compiled by polib to MO and read here 249, XLIFF 277
+  for each version, .strings 146 for each encoding, RESX 146, Android 65.
+- Same-format round trips give the same table for 1372 of 1380 files; the other 8 are Latin-1 PO files whose
+  header charset becomes UTF-8. Through XLIFF 1.2 and 2.0 all 1380 tables return unchanged, whatever the
+  source format. Every other conversion was read back successfully; one XLIFF fixture with nameless units
+  is refused by the single-value formats (`missing_key`).
+- 30 MB hostile inputs (comment, flag, group, namespace, token and shared-string floods) finish or are refused in
+  under three seconds.
+
+The corpus led to: rows per case for XLIFF 2.2 plural modules, display text for placeholders, and separate
+contexts for Android names shared by a string and a plural.
+
+## Known gaps
+
+1. PO/MO encodings beyond UTF-8, ISO-8859-1/15 and Windows-1252 are rejected.
+2. Inline markup (XLIFF, Android styling) is reduced to text and cannot be restored.
+3. ARB placeholders and other `@key` attributes are dropped (counted), so Flutter code generation needs them re-added.
+4. Numbered-to-named plural mapping for Android goes by the number of forms, not by language.
+5. XLIFF alt-trans, notes' attributes, original file structure and groups are not rebuilt; output has one `file`.
+6. No MO writer; no compiled (binary plist) .strings, .stringsdict or .xcstrings.

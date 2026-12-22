@@ -141,6 +141,9 @@ void Po() {
     Has(other, "msgid \"n\"\nmsgid_plural \"n\"\nmsgstr[0] \"eins\"\nmsgstr[1] \"viele\"");
     Check(Count(report2, "unknown_columns_ignored") == "1" && Count(report2, "empty_rows_skipped") == "1" && Count(report2, "keys_written_as_context") == "1"
         && Count(report2, "plural_categories_numbered") == "1" && Count(report2, "header_synthesized") == "true", "PO write report");
+    const auto shared = Writes(l10n::WritePo, Full({{"n", "", "x", "", "", "", ""}, {"n", "", "a", "", "", "one", ""}, {"n", "", "b", "", "", "other", ""}}), {}, &report2);
+    Has(shared, "msgid \"n\"\nmsgstr \"x\"\n\nmsgctxt \"plural\"\nmsgid \"n\"\nmsgid_plural \"n\"\nmsgstr[0] \"a\"\nmsgstr[1] \"b\"");
+    Check(Count(report2, "contexts_added") == "1", "added context not reported");
     WriteRefuses(l10n::WritePo, Full({{"a", "", "", "", "", "", ""}, {"a", "", "", "", "", "", ""}}), "duplicate_key");
     WriteRefuses(l10n::WritePo, Full({{"a", "", "", "", "", "0", ""}, {"a", "", "", "", "", "2", ""}}), "plural_invalid");
     WriteRefuses(l10n::WritePo, Full({{"a", "", "", "", "", "0", ""}, {"a", "", "", "", "", "0", ""}}), "plural_invalid");
