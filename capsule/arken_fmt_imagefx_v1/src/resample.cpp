@@ -158,8 +158,10 @@ template <std::size_t channels> void Finish(const double* source, std::size_t pi
             target[3] = 255;
         } else {
             // Halves round up; the slack absorbs weights that are not binary fractions (1/6, 1/10).
-            const double alpha = std::clamp(source[3], 0.0, 255.0);
-            const auto code = static_cast<std::uint8_t>(alpha + 0.5 + 1e-9);
+            const double alpha = source[3];
+            const auto code = static_cast<std::uint8_t>(std::clamp(alpha, 0.0, 255.0) + 0.5 + 1e-9);
+            // Divide by the alpha before clamping: Lanczos overshoots colour and alpha alike, and the
+            // clamped alpha would brighten the rim of a shape that has a single colour.
             for (std::size_t c = 0; c < 3; ++c) target[c] = code ? EncodeSrgb(source[c] / alpha) : std::uint8_t{0};
             target[3] = code;
         }

@@ -214,6 +214,18 @@ void Resampling() {
     // Premultiplied: the colour of invisible pixels never bleeds.
     two = Make(2, 1, {255, 0, 0, 255, 0, 255, 0, 0});
     Check(fx::Process(two, To(1, 1, fx::Fit::stretch, fx::ResizeFilter::box)).image.rgba8 == Pixels{255, 0, 0, 128}, "hidden colour bleeds");
+    // One colour under any alpha stays that colour, also where Lanczos overshoots an alpha edge.
+    auto shape = Solid(24, 24, 120, 90, 60, 0);
+    for (std::uint32_t y = 6; y < 18; ++y)
+        for (std::uint32_t x = 6; x < 18; ++x) shape.rgba8[(y * 24 + x) * 4 + 3] = 255;
+    for (const auto filter : everyFilter)
+        for (const auto& [w, h] : {std::pair{61u, 53u}, {17u, 11u}}) {
+            const auto result = fx::Process(shape, To(w, h, fx::Fit::stretch, filter));
+            for (std::size_t i = 0; i < result.image.rgba8.size(); i += 4) {
+                const auto* pixel = &result.image.rgba8[i];
+                Check(!pixel[3] || (pixel[0] == 120 && pixel[1] == 90 && pixel[2] == 60), "an alpha edge changes the colour next to it");
+            }
+        }
     // Nearest keeps source pixels whole, including hidden colour; an integer enlargement repeats them.
     const auto noise = Noise(5, 3, false);
     const auto larger = fx::Process(noise, To(15, 6, fx::Fit::stretch, fx::ResizeFilter::nearest));
