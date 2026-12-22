@@ -53,7 +53,7 @@ struct Statistics {
     bool structureTreeDropped = false, pageLabelsDropped = false, openActionDropped = false;
     // Defects of the source.
     std::uint64_t missingObjects = 0;          // references to absent (or null) objects, written as null
-    std::uint64_t missingPages = 0;            // page tree entries without an object
+    std::uint64_t missingPages = 0;            // page tree branches or pages that are absent, cyclic or repeated
     std::uint64_t replacedPageValues = 0;      // unusable MediaBox, CropBox, Rotate or Resources
     std::uint64_t damagedEncryptedStreams = 0; // AES data that is not whole blocks
 };

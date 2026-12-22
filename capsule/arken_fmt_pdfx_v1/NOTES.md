@@ -17,7 +17,8 @@ At least one operation is required (`operation_required` otherwise).
   descending ranges (`5-2`) are accepted. A page that does not exist is `page_range`: ranges are
   never clipped (the text reader of `arken_fmt_pdf_v1` does clip).
 - `rotate`: `90`, `180` or `270`, clockwise, added to the rotation of each written page.
-- `remove_metadata`: the Info dictionary and every XMP stream, on the document, pages and objects.
+- `remove_metadata`: the Info dictionary and every XMP stream, on the document, pages and objects,
+  known by the key `Metadata` or by its type (a stream there without a `Type` counts too).
   Application data (`PieceInfo`) and annotation authors stay.
 - Encryption is removed whenever an empty user password opens the file (`encryption_removed`);
   `pages=1-` does only that. The restrictions the owner set are therefore gone.
@@ -30,7 +31,7 @@ Standard security handler V1, V2, V4, V5 (RC4 40-128, AES-128, AES-256), clear m
 `Crypt` filters naming Identity or the file's stream filter (removed from the output).
 
 Refused, with a typed failure: `encrypted` (a user password is needed), `unsupported_encryption`
-(other handlers, attachments under their own filter, named crypt filters other than the stream
+(other handlers, attachments under their own filter with or without a `Type`, named crypt filters other than the stream
 filter), `truncated` (no `startxref`, an object after the last one, no trailer, a stream cut by the
 end of the file), `damaged_structure`, `corrupt_stream`, `wrong_magic`, `nesting_limit` (values 63
 deep, because the reader cuts at 64; page tree 128 deep), `unsupported_filter`. A missing
@@ -70,7 +71,8 @@ references to dropped pages, fields or structure become null and are counted onc
 A result that lost anything not asked for carries `lossy_output`.
 
 Source defects are counted: `missing_objects` (absent or null objects that are referred to),
-`missing_pages`, `damaged_encrypted_streams`.
+`missing_pages` (page tree entries without an object, branches without their children, and cyclic or
+repeated branches, which are read once), `damaged_encrypted_streams`.
 
 ## Limits
 
@@ -113,6 +115,13 @@ The corpus and the sweeps changed the capsule in two places: a cut linearized fi
 title without a report, which led to the `startxref` rule; that rule was then relaxed for real
 files with a complete trailer and no `startxref`.
 
+Independent review: 916 further files (py-pdf/sample-files, pypdf, qpdf's test suite, Apache PDFBox)
+with the same three operations. `qpdf --check` objected only to outputs whose source it objects to as
+well. The `pdftotext` differences examined were damaged or cyclic sources that poppler gives up on, a
+deleted object that poppler brings back, and form values that poppler draws for `NeedAppearances`.
+With `rotate=90 remove_metadata=true`, pypdf found equal contents and boxes, the right rotations and
+no metadata in all 227 files of the sample and PDFBox sets that both sides read.
+
 `tests/sealed.inc`: five two-page files written by qpdf 11.9 for this test.
 
 ## Known gaps
@@ -120,7 +129,8 @@ files with a complete trailer and no `startxref`.
 1. No non-empty passwords, and no crypt filters other than the stream filter: files with separately
    sealed attachments are refused unless the selection drops the attachments.
 2. A selection drops the form, outline, page labels and structure tree instead of reducing them to
-   the kept pages; accessibility tagging is lost.
+   the kept pages; accessibility tagging is lost. Without the form's `NeedAppearances`, a viewer shows
+   the stored appearance of a field; a value that has none is kept in the widget but not displayed.
 3. Damaged files are limited by the reader: a few that poppler or qpdf open are
    `damaged_structure` here, and `issue15893_reduced` (an unusual handler dictionary) is `encrypted`.
 4. The output is not compressed into object streams, so it can be larger than the source.

@@ -289,6 +289,16 @@ void Metadata() {
     const auto text = Good(result, "remove metadata");
     Written file(text);
     Check(!file.info() && !Has(text, "xmpmeta") && !Has(text, "/Metadata") && !Has(text, "(Rich)") && result.statistics.infoRemoved && result.statistics.metadataStreamsRemoved == 1, "metadata removed");
+    // An XMP stream without its Type is still the metadata; an XML attachment and a resource of that name are not.
+    const auto untyped = Assemble({"<< /Type /Catalog /Pages 2 0 R /Metadata 5 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 9 9] >>",
+        "<< /Type /Page /Contents 4 0 R /Metadata 5 0 R /AF [6 0 R] /Resources << /Pattern << /Metadata 8 0 R >> >> >>", Show("x"), Stream("<x>private</x>"),
+        "<< /Type /Filespec /F (a) /EF << /F 7 0 R >> >>", Stream("<data/>", "/Type /EmbeddedFile /Subtype /XML"), Stream("0 g", "/PatternType 1")});
+    for (const char* pages : {"1-", "1,1"}) {
+        const auto cleaned = Run(untyped, pages, 0, true);
+        const auto bytes = Good(cleaned, "untyped metadata");
+        Check(!Has(bytes, "private") && Has(bytes, "<data/>") && Has(bytes, "0 g") && cleaned.statistics.metadataStreamsRemoved == 1, "metadata is known by its key");
+    }
+    Check(Has(Good(Run(untyped, "1-"), "untyped kept"), "private"), "untyped metadata kept");
     const auto kept = Good(Run(source, "", 180), "keep metadata");
     Check(Written(kept).title() == "Rich" && Has(kept, "xmpmeta"), "metadata kept");
 }
@@ -319,6 +329,17 @@ void Encryption() {
         crypt.replace(crypt.find("/Name /Identity"), 15, "/Name /Vendored");
         Fails(crypt, "unsupported_encryption", "foreign crypt filter");
     }
+    // Attachments sealed on their own are refused with or without their optional Type.
+    const auto attached = [](const std::string& type) {
+        return Assemble({"<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(a) 5 0 R] >> >> >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 9 9] >>",
+            "<< /Type /Page /Contents 4 0 R >>", Show("x"), "<< /Type /Filespec /F (a) /EF << /F 6 0 R >> >>", Stream("0123456789abcdef0123456789abcdef", type),
+            "<< /Filter /Standard /V 4 /R 4 /Length 128 /P -4 /O <00> /U <00> /StmF /Identity /StrF /Identity /EFF /StdCF /CF << /StdCF << /CFM /AESV2 /Length 16 >> >> >>"}, "/Encrypt 7 0 R");
+    };
+    for (const char* type : {"", "/Type /EmbeddedFile"}) {
+        Fails(attached(type), "unsupported_encryption", std::string("sealed attachment ") + type);
+        const auto dropped = Run(attached(type), "1,1");
+        Check(bool(dropped) && dropped.statistics.attachmentsDropped == 1, "a selection drops the sealed attachment");
+    }
     auto other = FromBase64(kSealed[0].base64);
     other.replace(other.find("/Standard"), 9, "/Vendored");
     Fails(other, "unsupported_encryption", "unknown handler");
@@ -343,6 +364,25 @@ void Structure() {
     const auto dangling = Run(small(tree, "<< /Type /Page /Contents [4 0 R 9 0 R] /Group 9 0 R /Rotate 45 /CropBox [1 2] /Resources 9 0 R >>", Show("x")), "1");
     Check(bool(dangling) && dangling.statistics.missingObjects == 2 && dangling.statistics.replacedPageValues == 3 && !Has(Text(dangling.bytes), "/Group"), "dangling references and bad values are counted");
     Fails(small("<< /Type /Pages /Kids [] /Count 0 >>", page, Show("x")), "damaged_structure", "no pages");
+    // A branch without its children, or one listed twice, is counted.
+    const auto branch = [&](const std::string& kids, const std::string& node) {
+        return Assemble({"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [" + kids + "] /Count 4 /MediaBox [0 0 9 9] >>", "<< /Type /Page /Contents 4 0 R >>", Show("x"), node});
+    };
+    for (const char* node : {"<< /Type /Pages /Kids 77 0 R /Count 3 >>", "<< /Type /Pages /Count 3 >>"}) {
+        const auto lost = Run(branch("3 0 R 5 0 R", node), "1-");
+        Check(bool(lost) && lost.statistics.writtenPages == 1 && lost.statistics.missingPages == 1, std::string("lost branch ") + node);
+    }
+    const auto empty = Run(branch("3 0 R 5 0 R", "<< /Type /Pages /Count 0 >>"), "1-");
+    Check(bool(empty) && empty.statistics.missingPages == 0, "an empty branch is no defect");
+    const auto listed = Run(branch("5 0 R 5 0 R", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"), "1-");
+    Check(bool(listed) && listed.statistics.writtenPages == 1 && listed.statistics.missingPages == 1, "a repeated branch is counted");
+    // A signature value written directly in its field is counted like an indirect one.
+    const auto direct = Assemble({"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> >>", tree, "<< /Type /Page /Contents 4 0 R /Annots [5 0 R] >>", Show("x"),
+        "<< /Subtype /Widget /FT /Sig /T (s) /Rect [0 0 1 1] /V << /Type /Sig /ByteRange [0 1 2 3] /Contents <00> >> >>"});
+    for (const char* pages : {"1-", "1,1"}) {
+        const auto unsignedCopy = Run(direct, pages);
+        Check(bool(unsignedCopy) && unsignedCopy.statistics.signaturesRemoved == Count(pages, "1") && !Has(Text(unsignedCopy.bytes), "/ByteRange"), "direct signature counted");
+    }
     // A cycle between ordinary objects, and repeated keys.
     const auto loop = Run(Assemble({"<< /Type /Catalog /Pages 2 0 R >>", tree, "<< /Type /Page /Contents 4 0 R /PieceInfo 5 0 R /Tabs /R /Tabs /S >>", Show("x"), "<< /Self 5 0 R /Next 6 0 R >>", "[5 0 R 6 0 R 3 0 R]"}), "1");
     Check(bool(loop) && loop.statistics.objects == 6 && Count(Text(loop.bytes), "/Tabs") == 1 && Has(Text(loop.bytes), "/Tabs /S"), "object cycle and repeated key");
@@ -370,6 +410,8 @@ void Structure() {
     // An unfinished incremental update is a truncated file, not its older revision.
     Fails(source + "40 0 obj\n<< /A 1 >>\nendobj\n", "truncated", "update without its cross-reference");
     Fails(source + "40 0 obj\n<< /A", "truncated", "update cut inside an object");
+    for (const char* cut : {"4", "40", "40 ", "40 0", "40 0 ", "40 0 o", "40 0 ob"}) Fails(source + cut, "truncated", std::string("update cut at ") + cut);
+    for (const char* tail : {"\r\n", "%%EOF\n", "junk 12", "40 0 junk"}) Check(Good(Run(source + tail, "1-"), "tail") == Good(Run(source, "1-"), "no tail"), "bytes after the end");
     Fails(source.substr(0, source.rfind("trailer")), "truncated", "no trailer");
     Fails("plain text", "wrong_magic", "not a PDF");
     Fails("%PDF-1.4\n", "damaged_structure", "empty PDF");

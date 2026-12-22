@@ -39,6 +39,23 @@ std::string Real(double value) {
     while (out.size() > 2 && out.back() == '0' && out[out.size() - 2] != '.') out.pop_back();
     return out == "-0.0" ? "0.0" : out;
 }
+// What follows a revision is the start of an object header ("12 0 ob"): an update was cut there.
+bool StartsObject(std::string_view rest) {
+    const auto spaces = [&] { const auto from = rest.size(); while (!rest.empty() && pdf::detail::IsSpace(rest.front())) rest.remove_prefix(1); return from != rest.size(); };
+    const auto digits = [&] { const auto from = rest.size(); while (!rest.empty() && rest.front() >= '0' && rest.front() <= '9') rest.remove_prefix(1); return from != rest.size(); };
+    spaces();
+    if (!digits()) return false;
+    spaces();
+    if (rest.substr(0, 5) != "%%EOF") return false;
+    rest.remove_prefix(5);
+    if (!spaces() || !digits()) return false;
+    if (rest.empty()) return true;
+    if (!spaces()) return false;
+    if (rest.empty()) return true;
+    if (!digits()) return false;
+    if (rest.empty()) return true;
+    return spaces() && std::string_view("obj").starts_with(rest);
+}
 // Every revision of a PDF ends with "startxref". Without one, or with an object after the
 // last one, the end of the file is missing. One tolerance: a complete trailer dictionary after
 // the last object, which shows that nothing but the closing lines is absent.
@@ -56,7 +73,7 @@ bool Truncated(std::string_view source) {
         }
         return opened == 0 || opened != closed;
     }
-    if (object == std::string_view::npos || object < last) return false;
+    if (object == std::string_view::npos || object < last) return StartsObject(source.substr(last + 9));
     if (source.substr(object - 3, 6) == "endobj") return true;
     std::size_t p = object;
     while (p > last && pdf::detail::IsSpace(source[p - 1])) --p;
@@ -140,7 +157,8 @@ void Rewriter::putEntry(std::string_view key, const Object& value, unsigned dept
         put("\n");
         return;
     }
-    if (value.is(Type::null) || (value.isDict() && isSignature(value))) return;
+    if (value.is(Type::null)) return;
+    if (value.isDict() && isSignature(value)) { ++statistics_.signaturesRemoved; return; }
     putName(key);
     put(" ");
     putValue(value, depth);
@@ -175,7 +193,28 @@ void Rewriter::putEntries(const Object& dictionary, unsigned depth, std::span<co
             put("\n");
             continue;
         }
+        if (key == "Metadata" && (dictionary.is(Type::stream) || !dictionary.raw("Type").is(Type::null) || !dictionary.raw("Subtype").is(Type::null)) && removesMetadata(value)) continue;
+        if (key == "EF" && separateAttachments_) checkAttachments(value);
         putEntry(key, value, depth + 1);
+    }
+}
+// The metadata of a document, page or object is known by its key; its Type may be missing.
+bool Rewriter::removesMetadata(const Object& value) {
+    if (!operations_.removeMetadata || !document_.resolve(value).is(Type::stream)) return false;
+    if (map_.try_emplace(NumberOf(value), 0).second) ++statistics_.metadataStreamsRemoved;
+    return true;
+}
+// Embedded files under a filter of their own cannot be opened; their Type is optional too.
+void Rewriter::checkAttachments(const Object& files) {
+    const auto dictionary = document_.resolve(files);
+    for (const auto& [key, value] : dictionary.entries()) {
+        document_.spend(0);
+        const auto file = document_.resolve(value);
+        if (!file.is(Type::stream)) continue;
+        const auto filter = document_.get(file, "Filter");
+        document_.spend(filter.items().size());
+        const bool own = filter.isName("Crypt") || std::any_of(filter.items().begin(), filter.items().end(), [&](const Object& item) { return document_.resolve(item).isName("Crypt"); });
+        if (!own) Refuse("unsupported_encryption", "The attachments of the PDF are encrypted separately.");
     }
 }
 void Rewriter::putDestination(const std::vector<Object>& items, std::uint32_t page, unsigned depth) {
@@ -220,7 +259,7 @@ std::uint32_t Rewriter::classify(const Object& reference) {
         const auto& type = value.raw("Type");
         if (type.isName("Catalog")) return 1;
         if (isSignature(value)) { ++statistics_.signaturesRemoved; return 0; }
-        if (operations_.removeMetadata && value.is(Type::stream) && (type.isName("Metadata") || value.raw("Subtype").isName("XML"))) {
+        if (operations_.removeMetadata && value.is(Type::stream) && (type.isName("Metadata") || (type.is(Type::null) && value.raw("Subtype").isName("XML")))) {
             ++statistics_.metadataStreamsRemoved;
             return 0;
         }
@@ -478,14 +517,21 @@ void Rewriter::readPages() {
         const auto kids = document_.get(dictionary, "Kids");
         const auto type = document_.get(dictionary, "Type");
         if (kids.is(Type::array) && !type.isName("Page")) {
-            if (reference.is(Type::reference) && !treeNodes_.insert(NumberOf(reference)).second) continue; // a cycle or a repeated branch
+            if (reference.is(Type::reference) && !treeNodes_.insert(NumberOf(reference)).second) { ++statistics_.missingPages; continue; } // a cycle or a repeated branch
             if (depth >= 128) Refuse("nesting_limit", "The page tree is nested more deeply than this conversion admits.");
             if (kids.items().size() + stack.size() > maximumNodes) pageLimit();
             page.inheritedResources = true;
             for (auto it = kids.items().rbegin(); it != kids.items().rend(); ++it) stack.push_back({*it, page, depth + 1});
             continue;
         }
-        if (type.isName("Pages")) continue; // an empty branch
+        if (type.isName("Pages")) {
+            // An empty branch, unless it names children or counts pages that are not there.
+            if (!dictionary.raw("Kids").is(Type::null) || document_.get(dictionary, "Count").whole(0) > 0) {
+                if (document_.statistics().repaired) Refuse("damaged_structure", "The PDF is truncated or damaged: a part of its page tree is missing.");
+                ++statistics_.missingPages;
+            }
+            continue;
+        }
         if (sources_.size() >= limits_.maximumPages) pageLimit();
         page.inheritedResources = page.inheritedResources && dictionary.raw("Resources").is(Type::null);
         page.dictionary = dictionary;
@@ -717,7 +763,7 @@ void Rewriter::putCatalog() {
                     put("/ViewerPreferences ");
                     putDictionary(preferences, 1, ranges);
                     put("\n");
-                } else putEntry(key, value, 1);
+                } else if (key != "Metadata" || !removesMetadata(value)) putEntry(key, value, 1);
             } else if (key == "PageMode") {
                 const auto mode = document_.resolve(value);
                 if (mode.isName("UseNone") || mode.isName("UseThumbs") || mode.isName("FullScreen") || mode.isName("UseOC")) putEntry(key, value, 1);
