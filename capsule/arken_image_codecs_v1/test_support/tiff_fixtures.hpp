@@ -123,7 +123,8 @@ inline Page MakePage(const Spec& s){
             for(std::size_t i=0;i<row.size();++i){const auto at=y*row_bytes;
                 if(s.bits==16)Put(raw,at+i*2,row[i],2,s.little);
                 else if(s.bits==8)raw[at+i]=std::byte(row[i]);
-                else{const auto bit=i*s.bits;raw[at+bit/8]|=std::byte(row[i]<<(8-s.bits-bit%8));}
+                else for(unsigned k=0;k<s.bits;++k){const auto bit=i*s.bits+k,shift=std::size_t(s.bits-1-k);
+                    if(shift<32&&(row[i]>>shift)&1u)raw[at+bit/8]|=std::byte(0x80u>>(bit%8));}
             }
         }
         page.chunks.push_back(Compress(raw,s.compression,row_bytes,s.fill));
