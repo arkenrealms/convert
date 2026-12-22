@@ -61,7 +61,7 @@ struct Adapted {
 
 struct FlatFacts {
     std::string mediaType;                // office:mimetype as declared; empty when absent
-    std::uint64_t macroModules = 0;       // embedded Basic or script modules, removed unread
+    std::uint64_t macroModules = 0;       // embedded Basic or script modules, inline scripts and script fields, removed unread
     std::uint64_t binaryObjects = 0;      // office:binary-data elements (pictures, OLE objects), removed
     std::uint64_t binaryTextBytes = 0;    // their base64 text
     std::uint64_t headersFooters = 0;     // non-empty master-page headers and footers, not extracted
