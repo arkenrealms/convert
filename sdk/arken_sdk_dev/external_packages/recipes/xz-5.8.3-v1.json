@@ -1,0 +1,637 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "xz-5.8.3-v1",
+  "packageId": "xz",
+  "upstreamVersion": "5.8.3",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "archive",
+    "urls": [
+      "https://github.com/tukaani-project/xz/releases/download/v5.8.3/xz-5.8.3.tar.gz"
+    ],
+    "sha256": "3d3a1b973af218114f4f889bbaa2f4c037deaae0c8e815eec381c3d546b974a0",
+    "subdirectory": "xz-5.8.3",
+    "files": [
+      {
+        "path": "COPYING",
+        "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8"
+      },
+      {
+        "path": "COPYING.0BSD",
+        "sha256": "0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1"
+      },
+      {
+        "path": "src/liblzma/check/check.c",
+        "sha256": "71977ffa78c4d5dc064c7c8b2bc9b4f02135e051d7e0094fba452331051d3ff3"
+      },
+      {
+        "path": "src/liblzma/check/crc32_fast.c",
+        "sha256": "52ddb26f101d4d3a0bbc796bb873b220f23fdf2eb2d9a8bc6adce44bb65883f5"
+      },
+      {
+        "path": "src/liblzma/check/crc64_fast.c",
+        "sha256": "9e2604c827de4ab73c7de46cc7f169c53f8aec0c77566263aa1131aa95ce2d9b"
+      },
+      {
+        "path": "src/liblzma/check/sha256.c",
+        "sha256": "db8c6ad300961fb4f9cc28525c77c8fe0610f1268de7e4614a87ff7cb9142ab7"
+      },
+      {
+        "path": "src/liblzma/common/alone_decoder.c",
+        "sha256": "b011eb649b0240b61ebf2c09a1e9d71921159a5a23528b4b7c7a7669a3755bf0"
+      },
+      {
+        "path": "src/liblzma/common/alone_encoder.c",
+        "sha256": "377bafcdb52290df309e65f9005cc867de30d6f968bd2a73b863e1733ebe4dd1"
+      },
+      {
+        "path": "src/liblzma/common/block_decoder.c",
+        "sha256": "9ecba06d79d831ae2c240c54bf6315fc8c169ea86700254e5584ed7674e2a4c7"
+      },
+      {
+        "path": "src/liblzma/common/block_encoder.c",
+        "sha256": "0617217d693305a6c76d65310b77011b4126b24e94ac671ef8ad8d588509a4f3"
+      },
+      {
+        "path": "src/liblzma/common/block_header_decoder.c",
+        "sha256": "601ceffd7f578e352651aa6ab924ec1c12a02d91ca68cc5f624e44a64705663c"
+      },
+      {
+        "path": "src/liblzma/common/block_header_encoder.c",
+        "sha256": "d8ccb486f1cf0aed3b2dc7ea2d1ec97dc37b2ff2ba81de6af29aa8087ef33baa"
+      },
+      {
+        "path": "src/liblzma/common/block_util.c",
+        "sha256": "1ebbb2cafa9ed6d414f1e5a8b7f8bcccb94a31b5fd779c5d7fc675838dea7163"
+      },
+      {
+        "path": "src/liblzma/common/common.c",
+        "sha256": "1721ba62e74ae44246a4d36e874220d71fe3bdd7d8ac6dbd5a9911f261e35924"
+      },
+      {
+        "path": "src/liblzma/common/easy_preset.c",
+        "sha256": "7c550c2ae36265009e653aec4b3f3fa4347103cf3a4168422764ff1a858aaf02"
+      },
+      {
+        "path": "src/liblzma/common/filter_common.c",
+        "sha256": "95bf0e1178d6590fcefe08509f7e5b83851f3b391d1f989f0192bbfd8c7e8a27"
+      },
+      {
+        "path": "src/liblzma/common/filter_decoder.c",
+        "sha256": "976bfc048937ef6479840b80b3913f9c8e9fc8879944a80f41dafe16ab6b0af4"
+      },
+      {
+        "path": "src/liblzma/common/filter_encoder.c",
+        "sha256": "d027b86e651e34e8c432c3a4c925bebbda44bec341fe1269843b911521c83012"
+      },
+      {
+        "path": "src/liblzma/common/filter_flags_decoder.c",
+        "sha256": "039a72ac12071c2287afdcb9f15625719b52f25aafee284ccddd0ce15afdcc8d"
+      },
+      {
+        "path": "src/liblzma/common/filter_flags_encoder.c",
+        "sha256": "0e2711354afdddee45dcd0f40e01f063cb01ba2d66ddc91d8410deacf0f688bb"
+      },
+      {
+        "path": "src/liblzma/common/index.c",
+        "sha256": "0d6e6cf86cb51584ce3b8e3b1a8626be22fd8834b49c90f620cb3f2a76bf3435"
+      },
+      {
+        "path": "src/liblzma/common/index_encoder.c",
+        "sha256": "a4e6d329e7f80acb1356961033391cc439cfeb4fb2181ad8e6855707a5b6ba6e"
+      },
+      {
+        "path": "src/liblzma/common/index_hash.c",
+        "sha256": "b7bbe3c63f9efd6389160457b9c9ce6ff9917015ce3895c068d4d5b822a86732"
+      },
+      {
+        "path": "src/liblzma/common/stream_decoder.c",
+        "sha256": "dbfc45cb56744823963ac26250401595c94e210fa12bcfbc91752cee8571c58a"
+      },
+      {
+        "path": "src/liblzma/common/stream_encoder.c",
+        "sha256": "5e3e516e394160b81123358ae0d728b7f29995ce8242a99ff4f39599e11f49e7"
+      },
+      {
+        "path": "src/liblzma/common/stream_flags_common.c",
+        "sha256": "2362ae4cf8809f667f31f529a90c5dc56cbcc28fe041fef761b9c15fdf85f2d0"
+      },
+      {
+        "path": "src/liblzma/common/stream_flags_decoder.c",
+        "sha256": "31bf173c57e0e57a411fac0492e04f71158d601806ea3d541da52f085d81d48f"
+      },
+      {
+        "path": "src/liblzma/common/stream_flags_encoder.c",
+        "sha256": "98466fe381445eef30826150d5e873b040da1b8257e625f5394d58bb9e395e09"
+      },
+      {
+        "path": "src/liblzma/common/vli_decoder.c",
+        "sha256": "259c2992449944ab3bab16e7986c0467b17b7647d7fc4cc9b4810de5d1141d0c"
+      },
+      {
+        "path": "src/liblzma/common/vli_encoder.c",
+        "sha256": "a2f281e6848ccb3bfefb13d5562ef92ddc64266e27f50ebbe9eeb2218d3a2d4f"
+      },
+      {
+        "path": "src/liblzma/common/vli_size.c",
+        "sha256": "5b27b4674dc45a77fa3b81a86953d5e7a8388b166ab7d1815bc4c589500d2fc3"
+      },
+      {
+        "path": "src/liblzma/delta/delta_common.c",
+        "sha256": "17689aa6365267c24e94aa10284a31026e4a3b0ca0fa62f4a5d02970a2dd7b3a"
+      },
+      {
+        "path": "src/liblzma/delta/delta_decoder.c",
+        "sha256": "3e13c322d7621e4085d27b0c53ff8f397192e3edf4440723a0f27f04cfc42e83"
+      },
+      {
+        "path": "src/liblzma/lz/lz_decoder.c",
+        "sha256": "713db56849cdb7ffd07fd231b2c59bfa3b0a9194fe47c44e84b1b1cbe12fb2d3"
+      },
+      {
+        "path": "src/liblzma/lz/lz_encoder.c",
+        "sha256": "32b5377f7039cdd15b82bc0b09b04200a0891f847bdb02abb142f15c2faa3eee"
+      },
+      {
+        "path": "src/liblzma/lz/lz_encoder_mf.c",
+        "sha256": "dc38e333018e43b715aca47d5b99769b3c6ae262605ae0af68fd07dc19873631"
+      },
+      {
+        "path": "src/liblzma/lzma/fastpos_table.c",
+        "sha256": "c7874804d6df4fb33a3f419112ebfddea9d5c0eb0c255cc3d8f200de3bdbac27"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma2_decoder.c",
+        "sha256": "c25fe9d51f824085f2c5c08984b338abe0f4c537a5095359628bbce6c42e171c"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma2_encoder.c",
+        "sha256": "8b8cd0564d42e975270714e6e232fb749f3b98f90d06c8304fdd33e89e9d4bd4"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_decoder.c",
+        "sha256": "de6d0ce8cef7862b6e774056bd3bd5ad94186ae269a3397e4f95d8873befd4d7"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_encoder.c",
+        "sha256": "0672ed1fd88fa419aa6dc1636e19c1cb1b09cdc100f1536769d6bd4bd6a392e5"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_encoder_optimum_fast.c",
+        "sha256": "8c9af1e965565463483be5d9e123642de2eb78a40e4508dde732c0e06929164b"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_encoder_optimum_normal.c",
+        "sha256": "4f0dffa18de4ae26c8e59a2758de3f20702b34732f7689f2f89e0217dda7e0be"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_encoder_presets.c",
+        "sha256": "374475bb29bc2b9d185050465688321ae76eb1447cbb889d73412ff81ae535b1"
+      },
+      {
+        "path": "src/liblzma/rangecoder/price_table.c",
+        "sha256": "40d93f2211778d82d88a18dc2d23ca058c1ee292fa5f656d4de1ab65be415afa"
+      },
+      {
+        "path": "src/liblzma/simple/arm.c",
+        "sha256": "b05ba494a286f774fb687567d35a74616cea7c58ee2825d31aa3ef730b0b5d91"
+      },
+      {
+        "path": "src/liblzma/simple/arm64.c",
+        "sha256": "e4efa467ffb64ba04394deaa6e61b251e833e6b0634cc41dfdc6550150a01154"
+      },
+      {
+        "path": "src/liblzma/simple/armthumb.c",
+        "sha256": "a40d52404e38408d2c6cb7ababffc157c1faed09d9d1d09ece69792a607fce88"
+      },
+      {
+        "path": "src/liblzma/simple/ia64.c",
+        "sha256": "049579b1428b44e7170bf6e1aee6e8eee953dc61ab4f1f551fdc3026b30271d7"
+      },
+      {
+        "path": "src/liblzma/simple/powerpc.c",
+        "sha256": "479e46da75322ecb571670fb8643c8e259584f754dbef299262752a11d8f008f"
+      },
+      {
+        "path": "src/liblzma/simple/riscv.c",
+        "sha256": "5962ff339c83114e3fe403162ee5e2f8ed6d81f198c20de6d60240c1d9a2fe97"
+      },
+      {
+        "path": "src/liblzma/simple/simple_coder.c",
+        "sha256": "526322e782ca30b85d0896ba65f5c5a865febc9eb1b90c326b0225af4a994e9d"
+      },
+      {
+        "path": "src/liblzma/simple/simple_decoder.c",
+        "sha256": "5d63e54bf89d317305cbdcfcffd7726a8d36383d5b722b46297bf0adf004ef59"
+      },
+      {
+        "path": "src/liblzma/simple/sparc.c",
+        "sha256": "764f624155ade662979c83826dae2e72b1d994519dfff0eb163a848d98309e79"
+      },
+      {
+        "path": "src/liblzma/simple/x86.c",
+        "sha256": "33e0c088ed9d07a2dd2f96712e7cfb9bfd091a9a287abded369d61eb469bb157"
+      },
+      {
+        "path": "src/common/mythread.h",
+        "sha256": "9c40d3dba46c7f5f3c4d7fe85fe5d2b410eac47e3af8a7686cb16b3e6b56e1ed"
+      },
+      {
+        "path": "src/common/sysdefs.h",
+        "sha256": "f36dbafb562435b40ad9e97c2f861705d5f98ec5a54909f0d4452552a8cea252"
+      },
+      {
+        "path": "src/common/tuklib_common.h",
+        "sha256": "c73e39d48f11f20b6a976486f55f9fe4aae30b4a23520db62e47fc04d7e12480"
+      },
+      {
+        "path": "src/common/tuklib_config.h",
+        "sha256": "54b01c30f587ecab69bfdd73e999110e1a503483303bb55c8c41591c2d2c52ac"
+      },
+      {
+        "path": "src/common/tuklib_integer.h",
+        "sha256": "099b362d3b310b74b54c4ec83f5c04edbf96f0b801db61e574905381c6dc2a59"
+      },
+      {
+        "path": "src/liblzma/api/lzma.h",
+        "sha256": "6829350ef1ee35fae25481cc87a4f4b17c4b6c2a3df26f2b34dc1804df75c0d9"
+      },
+      {
+        "path": "src/liblzma/api/lzma/base.h",
+        "sha256": "e6de2ae8c447f98dfb12d7fbdd7510ed2c5c0d9a7a52ba2fabab10b638b3171d"
+      },
+      {
+        "path": "src/liblzma/api/lzma/bcj.h",
+        "sha256": "7420ecbd1bd0e7ed726ccb4b771c92c5e99366fd98f725b57055ddd90cd6384b"
+      },
+      {
+        "path": "src/liblzma/api/lzma/block.h",
+        "sha256": "c99bf801dc0d771196f318f0eb2db454c8ba007fb516c1e83ece91ac079e3440"
+      },
+      {
+        "path": "src/liblzma/api/lzma/check.h",
+        "sha256": "a6954d5e59c87c09e000f6df9b61615125a4fb20b5014ce8cb3eea762999acff"
+      },
+      {
+        "path": "src/liblzma/api/lzma/container.h",
+        "sha256": "c85bd006270273ef2ca8983fc7aab928ee73dc00948616b62de0278cf9cd94fc"
+      },
+      {
+        "path": "src/liblzma/api/lzma/delta.h",
+        "sha256": "ff69bb02c2beb169284a50f68962006dde746e1859c31d47be0bc8e56db7a7b1"
+      },
+      {
+        "path": "src/liblzma/api/lzma/filter.h",
+        "sha256": "bdc89d83271fd6cfc6e345913d6c6882c4c0f9093c71ea576c64ba562233ca6b"
+      },
+      {
+        "path": "src/liblzma/api/lzma/hardware.h",
+        "sha256": "84a3af36971a1acc33c90305ec72f67d18bc74aa0742cef17833e023dd2992b3"
+      },
+      {
+        "path": "src/liblzma/api/lzma/index.h",
+        "sha256": "f87c272b613742f18177186990144fa2c70f0800656c8b1a4142c3d9f0e94c9a"
+      },
+      {
+        "path": "src/liblzma/api/lzma/index_hash.h",
+        "sha256": "b10127b60fedb010dad8d9c07635e73da9e995b287e823ae1838bbd302a8b260"
+      },
+      {
+        "path": "src/liblzma/api/lzma/lzma12.h",
+        "sha256": "863e8c4b64472c5bca2246f17e2208af6dac9a07a34386a6e0af707708abdb50"
+      },
+      {
+        "path": "src/liblzma/api/lzma/stream_flags.h",
+        "sha256": "192f8e6fdedcc26fabf2751128eab1f41fd6fbf976eea0d3d225a1d57b6a459c"
+      },
+      {
+        "path": "src/liblzma/api/lzma/version.h",
+        "sha256": "2c049e9dee694988e9747b11c38424ac8fddad40d6c84caad9d42c5260a65969"
+      },
+      {
+        "path": "src/liblzma/api/lzma/vli.h",
+        "sha256": "16a498e75b0f5136de11e205e36ce9641277cfddad538fff5b22b6991f4110f7"
+      },
+      {
+        "path": "src/liblzma/check/check.h",
+        "sha256": "531ebc4235e2cb7b18366e408e570fe283c3fa43bba3178cbd969c463073e2b3"
+      },
+      {
+        "path": "src/liblzma/check/crc32_arm64.h",
+        "sha256": "ffab68250d88079c15ffbea727ee50c403608832f38d9b30a237e0c97805e4e1"
+      },
+      {
+        "path": "src/liblzma/check/crc32_loongarch.h",
+        "sha256": "65329d77b96900910d396919e65241ee86976d80919e8b429bae2a012e90c776"
+      },
+      {
+        "path": "src/liblzma/check/crc32_table_be.h",
+        "sha256": "e86e91325bf892827232d441980f90e6d68067c397518cf7fdc3da2c6a3f09c8"
+      },
+      {
+        "path": "src/liblzma/check/crc32_table_le.h",
+        "sha256": "de3eb74ce4ae83dd43c9b40e9759655e430cd2d478e66988c147e1002c6690fa"
+      },
+      {
+        "path": "src/liblzma/check/crc64_table_be.h",
+        "sha256": "17975947e0333a0d4966e905693cc94a29bf39139a01884915360bd48b416831"
+      },
+      {
+        "path": "src/liblzma/check/crc64_table_le.h",
+        "sha256": "f1144cf12f0e375641e5e43eaf14842c52cecd589ecbdde15122a4aeeed26756"
+      },
+      {
+        "path": "src/liblzma/check/crc_common.h",
+        "sha256": "fdcdad4486db8da3a9f5d63b648c5a935535fb92bd5a7378c918c05ba5efa7e1"
+      },
+      {
+        "path": "src/liblzma/check/crc_x86_clmul.h",
+        "sha256": "c78d357362b25a41dc685354b4784373fe0124ab66040906a2f1d8167efcdf49"
+      },
+      {
+        "path": "src/liblzma/common/alone_decoder.h",
+        "sha256": "a20cab9dbcd397833d7d1cc0f3a471c72ff7ccdb6541572bb4a3341cd95534f4"
+      },
+      {
+        "path": "src/liblzma/common/block_decoder.h",
+        "sha256": "44724128d3771691b291402a2ae9fa5d9a166f55c9a8cd471eea543eae2f6cc7"
+      },
+      {
+        "path": "src/liblzma/common/block_encoder.h",
+        "sha256": "ac4cd760c8dcc4027e9b4a4ecfb5f1f3ed502815a7fd94ec0022223c4a7321bb"
+      },
+      {
+        "path": "src/liblzma/common/common.h",
+        "sha256": "27620abafd56714b6543078da08ba1c95f2c6a13661b00c9db508cc019df7e26"
+      },
+      {
+        "path": "src/liblzma/common/easy_preset.h",
+        "sha256": "1daf2a9443d20e3892c24fb719ff537dd261838450c7398b016c1cea457d608a"
+      },
+      {
+        "path": "src/liblzma/common/filter_common.h",
+        "sha256": "14910c8fd930daddb4b4ae5e811e8a4363d7e472f794a308259df27f24263218"
+      },
+      {
+        "path": "src/liblzma/common/filter_decoder.h",
+        "sha256": "0d80f69fafcdb778e679277810a9504e196f97fd85df3c7bef74c0595f842f15"
+      },
+      {
+        "path": "src/liblzma/common/filter_encoder.h",
+        "sha256": "2030041c0b0ddb5626ce09aeea203274da9591fd0cc53ce7db982c1eb04d6e27"
+      },
+      {
+        "path": "src/liblzma/common/index.h",
+        "sha256": "fa89d22abba26abea2152eb4c87e36bede210e57982cf1f5fd43912ea4e45779"
+      },
+      {
+        "path": "src/liblzma/common/index_encoder.h",
+        "sha256": "5a9f92b28f24c0cbcb211f40e3310bcfa31e8c6af24dc3aa85dc1f2c0ec8fcbf"
+      },
+      {
+        "path": "src/liblzma/common/memcmplen.h",
+        "sha256": "c1c69f2c3c2e56710350bb18dcdeed10a0d3bb5d03bd97264643111d0ec781e6"
+      },
+      {
+        "path": "src/liblzma/common/stream_decoder.h",
+        "sha256": "41df2a894c986c36b45907adcd89cb739c37cfb54bb337c727020ac09fe39f62"
+      },
+      {
+        "path": "src/liblzma/common/stream_flags_common.h",
+        "sha256": "1c73722467dd8c3da37c9921af77324d957d90d87f421ed949e644cbf4713e8a"
+      },
+      {
+        "path": "src/liblzma/delta/delta_common.h",
+        "sha256": "f4255814449a1d03dab72b57cc7df4a657b8f996b532068b86b249d5657506f6"
+      },
+      {
+        "path": "src/liblzma/delta/delta_decoder.h",
+        "sha256": "dc7d74496b0ef6c356f477466aef1878650f7ffb6c0c7d2bcfbe7afc4e2db74a"
+      },
+      {
+        "path": "src/liblzma/delta/delta_encoder.h",
+        "sha256": "50385170aa5614cb4a1365a478bd5af00f87601c76c1c48161c983c96b1017ee"
+      },
+      {
+        "path": "src/liblzma/delta/delta_private.h",
+        "sha256": "4d9d23392c6beee1108c9714ab7f9d04a1c7b7411bb3db6097f1ae33ba977263"
+      },
+      {
+        "path": "src/liblzma/lz/lz_decoder.h",
+        "sha256": "971a37a5f73d6a734c491d456654edf85f29d0336c9bff18f694f34fd6c4e7dd"
+      },
+      {
+        "path": "src/liblzma/lz/lz_encoder.h",
+        "sha256": "c7cfbf52e688dc374a3e1b829bb345cd877dbd47154a9512eadb7e9ce46fe141"
+      },
+      {
+        "path": "src/liblzma/lz/lz_encoder_hash.h",
+        "sha256": "893d58fc12cc5d63672977a499e38d0f52ef80fdc5b6346e63f4d3d641637343"
+      },
+      {
+        "path": "src/liblzma/lz/lz_encoder_hash_table.h",
+        "sha256": "acef220f380898686bd8ee13a440aedbe7dbb8c26a0cd4478a9f01888278828a"
+      },
+      {
+        "path": "src/liblzma/lzma/fastpos.h",
+        "sha256": "3a7e6922a3c2fd3a1354498b7c52731cf81f4d414069205a4e12851d3b2f5dd6"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma2_decoder.h",
+        "sha256": "bcad963819c0f7a072cd32befc393f6464d9c49d56fdb6d4ba094821ca1ad5bc"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma2_encoder.h",
+        "sha256": "b0949155832ac3fe9e5d637bb4bc7c1920b79322008c9be8e88ac048cb933838"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_common.h",
+        "sha256": "60a804ecd4bcc827bdfabc480b24b9f2667545d55e8e2b2d205078a573e38498"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_decoder.h",
+        "sha256": "1d24433e7ab756c1303f2bb9c0c7c800d2483d6645666e3df357c0355a8c066a"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_encoder.h",
+        "sha256": "4f3a31eb5f460f1d4d2084ff274e207b0bd49c5462e67d0453e34f4735153cf5"
+      },
+      {
+        "path": "src/liblzma/lzma/lzma_encoder_private.h",
+        "sha256": "1ad8d7d0f66a990da1f4b5eb3bf2ca1552eb1020cb87fc37b2f662e37765b294"
+      },
+      {
+        "path": "src/liblzma/rangecoder/price.h",
+        "sha256": "4b711c7915bdff68ea38678defedc1c8e80b58261cec38ba5af43d1b774df910"
+      },
+      {
+        "path": "src/liblzma/rangecoder/range_common.h",
+        "sha256": "6a1d3dafa9379bb5f3f4a6240f4e549ef52a70171b211ee1d75807345afa5b3f"
+      },
+      {
+        "path": "src/liblzma/rangecoder/range_decoder.h",
+        "sha256": "3dd500dac216195a08d3cdf26d3d4f521d762b11097141f4d3f76005a976ceaf"
+      },
+      {
+        "path": "src/liblzma/rangecoder/range_encoder.h",
+        "sha256": "2c6432779afb415b18c17df78425a8a72e1630a28163c25b2167cb04498b9bbc"
+      },
+      {
+        "path": "src/liblzma/simple/simple_coder.h",
+        "sha256": "89289cfaf117baaa8de8a16a5a9d28db9a0d71f06a94d29689a476d28cfb4a63"
+      },
+      {
+        "path": "src/liblzma/simple/simple_decoder.h",
+        "sha256": "98c6f9036107a8707951a8a259b51ff43f33077a9940833eb538441a9d876e9a"
+      },
+      {
+        "path": "src/liblzma/simple/simple_encoder.h",
+        "sha256": "69e0f1326178d3501182fa3606299a1784d15afab47b913bf609fe020ff930b5"
+      },
+      {
+        "path": "src/liblzma/simple/simple_private.h",
+        "sha256": "d5729548bf869781647622da6feb06848407f1b7565330efbb519ddac3884b7c"
+      }
+    ],
+    "maxArchiveBytes": 8388608,
+    "maxEntries": 4096,
+    "maxExtractedBytes": 67108864,
+    "allowSafeSymlinks": false
+  },
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "0BSD",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "COPYING.0BSD",
+        "sha256": "0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1"
+      },
+      {
+        "path": "COPYING",
+        "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "codec",
+      "target": "arken::external_liblzma_v1",
+      "kind": "static",
+      "includeDirectories": [
+        "src/liblzma/common",
+        "src/liblzma/check",
+        "src/liblzma/lz",
+        "src/liblzma/rangecoder",
+        "src/liblzma/lzma",
+        "src/liblzma/delta",
+        "src/liblzma/simple",
+        "src/common"
+      ],
+      "systemIncludeDirectories": [
+        "src/liblzma/api"
+      ],
+      "sources": [
+        "src/liblzma/check/check.c",
+        "src/liblzma/check/crc32_fast.c",
+        "src/liblzma/check/crc64_fast.c",
+        "src/liblzma/check/sha256.c",
+        "src/liblzma/common/alone_decoder.c",
+        "src/liblzma/common/alone_encoder.c",
+        "src/liblzma/common/block_decoder.c",
+        "src/liblzma/common/block_encoder.c",
+        "src/liblzma/common/block_header_decoder.c",
+        "src/liblzma/common/block_header_encoder.c",
+        "src/liblzma/common/block_util.c",
+        "src/liblzma/common/common.c",
+        "src/liblzma/common/easy_preset.c",
+        "src/liblzma/common/filter_common.c",
+        "src/liblzma/common/filter_decoder.c",
+        "src/liblzma/common/filter_encoder.c",
+        "src/liblzma/common/filter_flags_decoder.c",
+        "src/liblzma/common/filter_flags_encoder.c",
+        "src/liblzma/common/index.c",
+        "src/liblzma/common/index_encoder.c",
+        "src/liblzma/common/index_hash.c",
+        "src/liblzma/common/stream_decoder.c",
+        "src/liblzma/common/stream_encoder.c",
+        "src/liblzma/common/stream_flags_common.c",
+        "src/liblzma/common/stream_flags_decoder.c",
+        "src/liblzma/common/stream_flags_encoder.c",
+        "src/liblzma/common/vli_decoder.c",
+        "src/liblzma/common/vli_encoder.c",
+        "src/liblzma/common/vli_size.c",
+        "src/liblzma/delta/delta_common.c",
+        "src/liblzma/delta/delta_decoder.c",
+        "src/liblzma/lz/lz_decoder.c",
+        "src/liblzma/lz/lz_encoder.c",
+        "src/liblzma/lz/lz_encoder_mf.c",
+        "src/liblzma/lzma/fastpos_table.c",
+        "src/liblzma/lzma/lzma2_decoder.c",
+        "src/liblzma/lzma/lzma2_encoder.c",
+        "src/liblzma/lzma/lzma_decoder.c",
+        "src/liblzma/lzma/lzma_encoder.c",
+        "src/liblzma/lzma/lzma_encoder_optimum_fast.c",
+        "src/liblzma/lzma/lzma_encoder_optimum_normal.c",
+        "src/liblzma/lzma/lzma_encoder_presets.c",
+        "src/liblzma/rangecoder/price_table.c",
+        "src/liblzma/simple/arm.c",
+        "src/liblzma/simple/arm64.c",
+        "src/liblzma/simple/armthumb.c",
+        "src/liblzma/simple/ia64.c",
+        "src/liblzma/simple/powerpc.c",
+        "src/liblzma/simple/riscv.c",
+        "src/liblzma/simple/simple_coder.c",
+        "src/liblzma/simple/simple_decoder.c",
+        "src/liblzma/simple/sparc.c",
+        "src/liblzma/simple/x86.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileDefinitions": [
+        "HAVE_STDBOOL_H=1",
+        "HAVE__BOOL=1",
+        "HAVE_STDINT_H=1",
+        "HAVE_INTTYPES_H=1",
+        "HAVE_CHECK_CRC32=1",
+        "HAVE_CHECK_CRC64=1",
+        "HAVE_CHECK_SHA256=1",
+        "HAVE_DECODERS=1",
+        "HAVE_DECODER_LZMA1=1",
+        "HAVE_DECODER_LZMA2=1",
+        "HAVE_DECODER_X86=1",
+        "HAVE_DECODER_ARM=1",
+        "HAVE_DECODER_ARMTHUMB=1",
+        "HAVE_DECODER_ARM64=1",
+        "HAVE_DECODER_POWERPC=1",
+        "HAVE_DECODER_IA64=1",
+        "HAVE_DECODER_SPARC=1",
+        "HAVE_DECODER_RISCV=1",
+        "HAVE_DECODER_DELTA=1",
+        "HAVE_ENCODERS=1",
+        "HAVE_ENCODER_LZMA1=1",
+        "HAVE_ENCODER_LZMA2=1",
+        "HAVE_MF_HC3=1",
+        "HAVE_MF_HC4=1",
+        "HAVE_MF_BT2=1",
+        "HAVE_MF_BT3=1",
+        "HAVE_MF_BT4=1",
+        "LZMA_RANGE_DECODER_CONFIG=0",
+        "LZMA_API_STATIC=1"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ]
+    }
+  ],
+  "dependencies": []
+}
