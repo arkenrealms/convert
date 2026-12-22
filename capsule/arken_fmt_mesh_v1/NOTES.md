@@ -33,12 +33,12 @@ the shortest that reads back as the same `float`.
   elements in any order; LF, CRLF and CR headers. `vertex`: x y z; nx ny nz (or normal_x...); s t, u v,
   texture_u texture_v or texture_s texture_t; red green blue [alpha] (or r g b [a], diffuse_red...) of any
   type. `face`: `vertex_indices` or `vertex_index` of any integer types; `texcoord` per face corner
-  (MeshLab), which splits vertices only at seams. `tristrips` with -1 restarts (Stanford scans). Everything
+  (MeshLab), which splits vertices only at seams; lists that are not two per corner are dropped and counted. `tristrips` with -1 restarts (Stanford scans). Everything
   else is skipped by its declared size and counted.
-- **OFF**: text with the optional prefixes ST, C, N; comments; a missing edge count. Face colours,
+- **OFF**: text with the optional prefixes ST, C, N; comments; an edge count that is missing or on its own line. Face colours,
   colour-map indices and extra vertex values are dropped and counted.
 - Colours without a declared integer type (OBJ, OFF, float PLY) are 0..1, or 0..255 when any value in the
-  file exceeds 1 (`color_scale`). A non-finite normal, texture coordinate or colour component is replaced
+  file is 2 or more (`color_scale`); values just above 1 are clamped. A non-finite normal, texture coordinate or colour component is replaced
   (0, 0 and 255) and counted; out-of-range colours are clamped and counted.
 - PLY and OFF face elements and OBJ faces with fewer than three corners are dropped and counted.
 
@@ -46,9 +46,9 @@ the shortest that reads back as the same `float`.
 
 - **STL**: binary, or text with `ascii=true`. Facet normals are recomputed (0 0 0 when degenerate).
   Always marked lossy. A point cloud is rejected (`no_triangles`).
-- **OBJ**: `o`, `v` (with r g b as 0..1), `vt`, `vn`, `f`. Alpha is dropped and counted.
+- **OBJ**: `o`, `v` (with r g b as 0..1), `vt`, `vn`, `f`. Alpha is dropped and counted; `#` and `\` in the name become `_` (counted).
 - **PLY**: binary little-endian, or text with `ascii=true`. All attributes; the name is dropped.
-- **OFF**: `OFF`, or `COFF` with 0..255 RGBA. Normals and texture coordinates are dropped and reported.
+- **OFF**: `OFF`, or `COFF` with 0..255 RGBA (0..1 fractions when no channel exceeds 1/255, which would be ambiguous). Normals and texture coordinates are dropped and reported.
 
 ## Limits
 
@@ -111,4 +111,5 @@ headers, and comments glued to OFF numbers are now read.
 4. Objects, groups and solids are merged into one mesh.
 5. Double-precision coordinates (geographic data) are reduced to single precision.
 6. UTF-16 OBJ, binary OFF, and free-form OBJ geometry are not read.
-7. The extension `stl` is also used by EBU subtitles; the registry resolves names to the first owner.
+7. OBJ vertices with only two coordinates (some 2-D tools write them) are rejected.
+8. The extension `stl` is also used by EBU subtitles; the registry resolves names to the first owner.

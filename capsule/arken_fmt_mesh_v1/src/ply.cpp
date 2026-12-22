@@ -273,7 +273,7 @@ private:
     Body body_;
     ReadResult result_;
     Skipped skipped_;
-    std::uint64_t replaced_ = 0, polygons_ = 0, smallFaces_ = 0, stitches_ = 0;
+    std::uint64_t replaced_ = 0, polygons_ = 0, smallFaces_ = 0, stitches_ = 0, unmapped_ = 0;
     std::vector<std::uint32_t> triangles_;
     std::vector<Corner> corners_; // one per triangle corner, only when wedge coordinates are read
     std::vector<float> wedges_;
@@ -370,6 +370,7 @@ std::optional<ReadResult> Reader::faces(Element& element) {
         if (size < 3) continue;
         if (size - 2 > limits_.maximumTriangles - triangles_.size() / 3) return tooMany();
         const bool mapped = wedge_ && coordinates.size() == size * 2;
+        unmapped_ += !mapped && !coordinates.empty();
         const std::size_t base = wedges_.size() / 2;
         if (mapped)
             for (const float value : coordinates) wedges_.push_back(Attribute(value, replaced_));
@@ -509,6 +510,7 @@ ReadResult Reader::run() {
     AddCount(report, "unknown_header_lines_ignored", header_.unknown);
     AddCount(report, "polygons_triangulated", polygons_);
     AddCount(report, "faces_below_three_corners_dropped", smallFaces_);
+    AddCount(report, "faces_with_unusable_texture_coordinates", unmapped_); // not two per corner
     AddCount(report, "strip_stitches_skipped", stitches_);
     AddCount(report, "vertex_properties_skipped", skipped_.vertex);
     AddCount(report, "face_properties_skipped", skipped_.face);
