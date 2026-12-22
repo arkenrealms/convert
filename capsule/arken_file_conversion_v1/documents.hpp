@@ -50,6 +50,8 @@ struct DocumentResult {
     std::vector<std::byte> bytes;
     explicit operator bool() const noexcept { return error == Error::none; }
 };
+// Adds what the model holds to the block counts of `result`.
+void CountDocumentBlocks(const document::Document&, DocumentResult& result) noexcept;
 [[nodiscard]] document::ConvertOptions StandaloneDocumentOptions() noexcept;
 [[nodiscard]] document::TextDocumentOptions StandaloneTextDocumentOptions(bool includeNotes) noexcept;
 [[nodiscard]] DocumentResult ConvertStandaloneDocument(const DocumentOptions&, std::span<const std::byte>) noexcept;
