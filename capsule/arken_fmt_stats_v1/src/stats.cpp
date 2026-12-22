@@ -117,10 +117,14 @@ std::string FromWindows1252(std::string_view text) {
     }
     return out;
 }
-// Shortest text that reads back as the same binary64 value.
+// Shortest text that reads back as the same binary64 value: plain digits in the everyday range
+// (100000, not 1e+05), scientific notation outside it.
 std::string NumberText(double value) {
     char text[64];
-    const auto end = std::to_chars(text, text + sizeof(text), value).ptr;
+    const double size = std::fabs(value);
+    const bool plain = size == 0 || (size >= 1e-4 && size < 1e15);
+    const auto end = (plain ? std::to_chars(text, text + sizeof(text), value, std::chars_format::fixed)
+                            : std::to_chars(text, text + sizeof(text), value)).ptr;
     return {text, end};
 }
 
@@ -144,6 +148,8 @@ struct Collector {
     std::unordered_set<std::string> labelSets;
     std::string weight;
     bool encodingDeclared = false;
+    const Source* source = nullptr;
+    std::uint64_t lastRowEnd = 0; // source position after the newest stored row
 
     int fail(Error value) {
         if (error == Error::none) error = value;
@@ -258,6 +264,7 @@ struct Collector {
             if (!rows.empty() && rows.back().size() != columns.size()) return fail(Error::malformed);
             if (!shape(rows.size() + 1, columns.size())) return READSTAT_HANDLER_ABORT;
             rows.emplace_back().reserve(columns.size());
+            lastRowEnd = this->source->at;
         }
         if (rows.empty() || rows.back().size() != index) return fail(Error::malformed);
         TableCell cell;
@@ -275,7 +282,10 @@ struct Collector {
             }
         } else {
             const double number = Collector::number(source);
-            if (std::isnan(number)) ++report.systemMissing;
+            // Stata up to format 105 stores a missing double as 2^333, which ReadStat passes on.
+            const bool oldMissing = format == Format::dta && report.formatVersion <= 105
+                && source.type == READSTAT_TYPE_DOUBLE && number == 0x1p333;
+            if (std::isnan(number) || oldMissing) ++report.systemMissing;
             else if (std::isinf(number)) {
                 ++report.nonFinite;
                 cell.kind = CellKind::text;
@@ -315,7 +325,7 @@ struct Collector {
         if (!text(label, shown)) return READSTAT_HANDLER_ABORT;
         if (key.type == READSTAT_TYPE_STRING) {
             if (!text(key.v.string_value, code)) return READSTAT_HANDLER_ABORT;
-        } else code = NumberText(number(key));
+        } else code = NumberText(number(key) + 0.0); // + 0.0: a key of -0 is 0
         labels[set].insert_or_assign(std::move(code), std::move(shown));
         return READSTAT_HANDLER_OK;
     }
@@ -327,7 +337,9 @@ struct Collector {
             if (set == labels.end()) continue;
             for (auto& row : rows) {
                 auto& cell = row[c];
-                const auto found = cell.kind == CellKind::empty ? set->second.end() : set->second.find(cell.Display());
+                const bool negativeZero = !columns[c].text && cell.Display() == "-0"; // equals the key 0
+                const auto found = cell.kind == CellKind::empty ? set->second.end()
+                    : set->second.find(negativeZero ? std::string("0") : cell.Display());
                 if (found == set->second.end() || found->second.empty()) continue;
                 textBytes -= cell.value.size() + cell.formatted.size();
                 std::string code = cell.Display();
@@ -398,6 +410,21 @@ bool SasMagicAlternative(std::string_view text) {
     return text.size() >= 32 && std::all_of(text.begin(), text.begin() + 28, [](char c) { return c == 0; })
         && std::memcmp(text.data() + 28, sasMagic + 28, 4) == 0;
 }
+// The header states how many pages follow it. ReadStat stops at the last row, so without this
+// a file cut in a page after it would pass.
+bool SasPagesMissing(std::string_view text) {
+    if (text.size() < 224) return true;
+    const bool wide = text[32] == '3', little = text[37] == 1;
+    const std::size_t at = text[35] == '3' ? 200 : 196;
+    const auto read = [&](std::size_t from, int bytes) {
+        std::uint64_t value = 0;
+        for (int i = 0; i < bytes; ++i)
+            value = value << 8 | static_cast<unsigned char>(text[from + static_cast<std::size_t>(little ? bytes - 1 - i : i)]);
+        return value;
+    };
+    const auto header = read(at, 4), page = read(at + 4, 4), pages = read(at + 8, wide ? 8 : 4);
+    return header > text.size() || (page != 0 && pages > (text.size() - header) / page);
+}
 constexpr std::string_view xptLibrary = "HEADER RECORD*******LIBRARY HEADER RECORD!!!!!!!";
 constexpr std::string_view xptLibrary8 = "HEADER RECORD*******LIBV8   HEADER RECORD!!!!!!!";
 constexpr std::string_view xptMember = "HEADER RECORD*******MEMBER  HEADER RECORD!!!!!!!";
@@ -410,6 +437,15 @@ std::vector<std::size_t> Members(std::string_view text) {
     for (std::size_t at = 240; at + 80 <= text.size(); at += 80)
         if (StartsWith(text.substr(at, 80), eight ? xptMember8 : xptMember)) found.push_back(at);
     return found;
+}
+// A version 8 member may state its row count; then none of its rows is taken for padding.
+bool StatesRows(std::string_view member) {
+    for (std::size_t at = 0; at + 80 <= member.size(); at += 80) {
+        const auto record = member.substr(at, 80);
+        if (StartsWith(record, "HEADER RECORD*******OBSV8   HEADER RECORD!!!!!!!"))
+            return record.substr(48, 15).find_first_of("123456789") != std::string_view::npos;
+    }
+    return false;
 }
 struct ParserFree { void operator()(readstat_parser_t* p) const noexcept { readstat_parser_free(p); } };
 }
@@ -459,11 +495,14 @@ static DecodeResult DecodeOnce(Format format, Bytes bytes, const Options& option
         collector.limits = &limits;
         Source source;
         source.body = text;
+        collector.source = &source;
+        if (format == Format::sas7bdat && SasPagesMissing(text)) return fail(Error::truncated);
         if (format == Format::xpt) {
             if (text.size() < 240) return fail(Error::truncated);
             const auto members = Members(text);
             if (members.empty()) return fail(text.size() < 320 ? Error::truncated : Error::no_variables);
             if (members.front() != 240) return fail(Error::malformed);
+            if (text.size() % 80 != 0) return fail(Error::truncated); // the format consists of whole 80-byte records
             if (options.dataset > members.size()) return fail(Error::dataset_not_found);
             const auto begin = members[options.dataset - 1];
             const auto end = options.dataset < members.size() ? members[options.dataset] : text.size();
@@ -512,10 +551,13 @@ static DecodeResult DecodeOnce(Format format, Bytes bytes, const Options& option
             else if (format == Format::sas7bdat) report.encoding = "WINDOWS-1252"; // the file names none
             else if (format == Format::dta) report.encoding = report.formatVersion < 118 ? "WINDOWS-1252" : "UTF-8";
         }
-        if (format == Format::xpt && collector.recordBytes != 0 && collector.recordBytes < 80) {
+        if (format == Format::xpt && collector.recordBytes != 0 && collector.recordBytes < 80
+            && !StatesRows(source.body)) {
             // Padding is shorter than one 80-byte record: any more blanks were rows of blanks.
+            // The blanks that end the last stored row are not among them.
             const auto last = source.body.find_last_not_of(' ');
-            const std::uint64_t blanks = source.body.size() - (last == std::string_view::npos ? 0 : last + 1);
+            const std::uint64_t blanks = collector.rows.empty()
+                ? source.body.size() - (last == std::string_view::npos ? 0 : last + 1) : source.size() - collector.lastRowEnd;
             if (blanks >= 80) report.blankTailRows = blanks / collector.recordBytes;
         }
         if (options.valueLabels && !collector.applyLabels()) return fail(collector.error);
