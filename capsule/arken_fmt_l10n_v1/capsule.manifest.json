@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_l10n_v1",
+  "name": "Arken Format: Localisation files",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only gettext PO/MO, XLIFF 1.x/2.x, .NET RESX, Apple .strings, Android strings.xml and ARB over the table model with a fixed column layout, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
