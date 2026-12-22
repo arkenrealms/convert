@@ -181,7 +181,7 @@
     },
     {
       "path": "patches/generated/woff2-1.0.2/src/woff2_dec.cc",
-      "sha256": "b81fef521a7cfc704d6eef6a7398a2589ff5a3898ff6addd403ee4c1cc2eeafc",
+      "sha256": "c2ca3e95b6b1bd60077407eac159cbda4386694c5dcd7da41fa3b42e97a946a3",
       "replacementPath": "src/woff2_dec.cc",
       "expectedSourceSha256": "d1d6390075cf6fdfabfc90bccc0feafcc9a64f36f1e1bfbdc48df80e919ee873"
     },
