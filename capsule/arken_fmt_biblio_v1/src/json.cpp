@@ -246,6 +246,7 @@ private:
         static constexpr char digits[] = "0123456789abcdef";
         out += '"';
         for (const char c : s) {
+            CheckOutput(context_, out.size());
             if (c == '"' || c == '\\') {
                 out += '\\';
                 out += c;

@@ -36,7 +36,7 @@ public:
             }
         out_.append("@").append(entry).append("{").append(key);
         const auto mapped = BibtexToCslType(entry);
-        if (mapped != type && !(mapped.empty() && type == "document")) put("csl-type", std::string(type));
+        if (mapped != type && !(mapped.empty() && type == "document")) put("csl-type", KnownType(type) ? std::string(type) : encoded(type));
         names("author", "author");
         names("editor", "editor");
         names("translator", "translator");
@@ -67,11 +67,14 @@ public:
         text("event-place", "venue");
         date("event-date", "eventdate");
         date("original-date", "origdate");
+        text("original-title", "origtitle");
+        text("original-publisher", "origpublisher");
+        text("original-publisher-place", "origlocation");
         if ((entry == "phdthesis" && genre == "PhD thesis") || (entry == "mastersthesis" && genre == "Master's thesis")) done_.insert("genre");
         text("genre", "type");
         text("version", "version");
         text("status", "pubstate");
-        text("language", "language");
+        text("language", custom && Find(*custom, "bibtex:language") ? "langid" : "language");
         verbatim("DOI", "doi");
         verbatim("URL", "url");
         date("accessed", "urldate");

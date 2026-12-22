@@ -93,7 +93,7 @@ struct DatePart {
     bool hasYear = false;
 };
 struct Date {
-    std::vector<DatePart> parts; // one date or a range of two
+    std::vector<DatePart> parts; // one date or a range of two; a second year 0 leaves the range open
     bool circa = false;
     std::string literal; // when it could not be parsed
     [[nodiscard]] bool empty() const { return parts.empty() && literal.empty(); }
