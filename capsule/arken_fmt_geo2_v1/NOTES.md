@@ -13,7 +13,9 @@ values along a line in `coordinateProperties`, times under `times`). Third-party
 | `topojson` | `.topojson` | `application/topo+json` | TopoJSON 1.0 | - |
 | `wkt` | `.wkt` | `text/plain` | WKT and EWKT, one geometry per line | WKT, EWKT |
 
-Option: `flatten_points` (all readers), as in the geo capsule.
+Option: `flatten_points` (all readers), as in the geo capsule. The rows have no place for collection members
+(TCX `metadata`, WKT `crs`, TopoJSON `bbox`), which are counted. The writers also count what they do to a value
+that is not a collection yet (`rows_as_points`, `wrapped_geometry`, `nested_values_as_json`, ...).
 
 The capsule links `arken_fmt_geo_v1` and reuses its bounded XML and JSON readers, model builders,
 validator and row flattening through that capsule's `src/internal.hpp`, included in one place
@@ -96,7 +98,7 @@ TopoJSON collections, one ZIP member below 2 GiB.
 
 ## Evidence
 
-- `tests/geo2_tests.cpp`: 40,706 checks: exact mappings, round trips, every rejection, truncation at every
+- `tests/geo2_tests.cpp`: 40,720 checks: exact mappings, round trips, every rejection, truncation at every
   byte, 4,000 seeded mutations of each sample (FIT with repaired checksums) to all five writers with
   every output read back, budget boundaries by bisection, determinism, registry routes. Clean under
   AddressSanitizer and UndefinedBehaviorSanitizer with libstdc++ assertions, as are the 114 FIT, TCX and KMZ corpus files.
