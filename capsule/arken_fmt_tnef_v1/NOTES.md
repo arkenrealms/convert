@@ -25,7 +25,7 @@ because the id `eml` belongs to another capsule.
   inside multi-value properties. `PT_NULL`, `PT_UNSPECIFIED` and undefined types are rejected, since
   their size is unknown. A list that ends exactly before its declared count is accepted (a real
   Outlook file does this) and counted.
-- Attachment data: `PR_ATTACH_DATA_BIN` or `PR_ATTACH_DATA_OBJ`, else `attAttachData`. The interface
+- Attachment data: `PR_ATTACH_DATA_BIN` (unless empty) or `PR_ATTACH_DATA_OBJ`, else `attAttachData`. The interface
   identifier in front of embedded messages and OLE storages is removed. Attachments by reference
   are counted, not carried. An attachment with properties but no data is an empty file (counted).
 - Names: `PR_ATTACH_LONG_FILENAME`, transport name, `attAttachTitle`, `PR_ATTACH_FILENAME`,
@@ -49,7 +49,7 @@ because the id `eml` belongs to another capsule.
 
 | option | default | effect |
 | --- | --- | --- |
-| `lossy` | `false` | replaces undecodable text with U+FFFD (counted) instead of failing |
+| `lossy` | `false` | replaces undecodable text with U+FFFD (counted; the report then says `lossy_output`) instead of failing |
 | `verify_checksums` | `true` | `false` counts wrong checksums, and a last checksum that is cut off |
 | `expand_embedded` | `false` | archive only: opens embedded messages into directories |
 
@@ -68,7 +68,7 @@ A decimal byte count padded with blanks, LF or CRLF, exactly that many bytes of 
 starting with a header field, then an XML property list. The archive holds `message.eml` and
 `metadata.plist`, byte for byte. The list is checked for well-formedness and vocabulary (depth 64, no
 internal DTD subset). Reported: flags (the number and the well-attested bits), attachment count,
-`date-received` (also the time of `message.eml`) and `date-last-viewed`. A `.partial.emlx` keeps
+`date-received` (also the time of `message.eml`) and `date-last-viewed`; of a repeated key, the last value. A `.partial.emlx` keeps
 large parts in other files; the number of such parts is reported.
 
 Rejections: `missing_byte_count`, `truncated`, `invalid_message`, `unsupported_property_list`

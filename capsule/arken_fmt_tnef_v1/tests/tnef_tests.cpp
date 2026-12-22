@@ -88,6 +88,15 @@ void Attachments() {
     result = tnef::ReadTnefArchive(Stream().attachment().title("p.bin").data("old").attachmentProperties(One(0x102, 0x3701, Raw("abc"))).bytes());
     Holds(result, "p.bin=abc;", "data property beside other data");
     Check(Get(result.report, "placeholder_data_not_carried") == "1", "replaced data not reported");
+    result = tnef::ReadTnefArchive(Stream().attachment().title("t").data("content").attachmentProperties(One(0x102, 0x3701, {})).bytes());
+    Holds(result, "t=content;", "an empty data property must not hide the data attribute");
+    // The last value of a list may lack its padding, also when it is only two bytes wide.
+    auto unpadded = Properties().variable(0x1e, 0x3707, Text("n.txt")).fixed(2, 0x3710, 1, 2).bytes();
+    unpadded.resize(unpadded.size() - 2);
+    Holds(tnef::ReadTnefArchive(Stream().attachment().data("a").attribute(2, 0x00069005, unpadded).bytes()), "n.txt=a;", "unpadded last property");
+    result = tnef::ReadTnefArchive(Stream(949).attachment().title("\xb0\xa1.txt").data("a").bytes(), {.lossy = true});
+    Check(bool(result) && Get(result.report, "lossy_output") == "true", "replaced characters must mark the output lossy");
+    Check(Get(tnef::ReadTnefArchive(Stream().attachment().title("t").data("a").bytes()).report, "lossy_output").empty(), "exact output marked lossy");
     result = tnef::ReadTnefArchive(Stream().attachment().title("e.txt").attachmentProperties(One(0x1e, 0x3707, Text("empty.txt"))).bytes());
     Holds(result, "empty.txt=;", "attachment without data");
     Check(Get(result.report, "attachments_without_data") == "1", "missing data not reported");
@@ -297,6 +306,17 @@ void Bodies() {
     tnef::Limits limits;
     limits.maximumModelBytes = 1'000'000;
     Fails(tnef::ReadTnefDocument(Stream().properties(One(0x102, 0x1013, Raw(many))).bytes(), {}, limits), "model_limit", "repeated link");
+    // So is every run, however little text it holds.
+    many.clear();
+    for (int i = 0; i < 100'000; ++i) many += "<a>x";
+    Fails(tnef::ReadTnefDocument(Stream().properties(One(0x102, 0x1013, Raw(many))).bytes(), {}, limits), "model_limit", "tiny runs");
+    // A UTF-16LE body keeps the zero byte that ends its last character and loses only its terminator.
+    auto wide = Wide(u"<p>\u4e2dz</p>\n");
+    const auto utf16 = Stream().properties(Properties().variable(0x102, 0x1013, wide).fixed(3, 0x3fde, 1200, 4)).bytes();
+    wide.resize(wide.size() - 2);
+    Holds(tnef::ReadTnefArchive(utf16), "body.html=" + std::string(AsText(wide)) + ";", "UTF-16 HTML bytes");
+    got = blocks(Properties().variable(0x102, 0x1013, wide).fixed(3, 0x3fde, 1200, 4));
+    Check(got == "html:0/0<\u4e2dz>", "UTF-16 HTML body: " + got);
 }
 void StreamRejections() {
     const auto good = Stream().subject("s").attachment().title("x").data("y").bytes();
@@ -355,6 +375,10 @@ void AppleMail() {
         && Get(result.report, "flag_attachment_count") == "5" && Get(result.report, "flag_not_junk") == "true"
         && Get(result.report, "parts_stored_outside_the_message") == "2" && Get(result.report, "property_list_values") == "4", "emlx report");
     Check(!result.value.entries[0].hasModified, "a fractional date is not taken");
+    std::string repeated;
+    for (int i = 0; i < 1000; ++i) repeated += "<key>flags</key><integer>" + std::to_string(i) + "</integer>";
+    result = tnef::ReadEmlx(Emlx(mail, Plist(repeated)));
+    Check(bool(result) && result.report.size() < 20 && Get(result.report, "flags") == "999", "repeated keys are reported once, with the last value");
     Check(tnef::LooksLikeEmlx(Emlx(mail, list)), "emlx sniff");
     Succeeds(tnef::ReadEmlx(Raw("  " + std::to_string(mail.size()) + "  \r\n" + mail + "\n" + list)), "padded size line");
     const auto rejected = [&](const Buffer& bytes, std::string_view code, const std::string& what) { Fails(tnef::ReadEmlx(bytes), code, what); };

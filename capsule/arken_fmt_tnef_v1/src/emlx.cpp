@@ -249,7 +249,11 @@ ArchiveResult ReadEmlx(Bytes source, const Limits& limits) {
         report.push_back({"message_bytes", std::to_string(parts.message.size())});
         report.push_back({"property_list_bytes", std::to_string(parts.propertyList.size())});
         report.push_back({"property_list_values", std::to_string(scalars.size())});
-        for (const auto& [name, text] : scalars) {
+        // A repeated key counts once, with its last value, as property-list readers do.
+        for (const std::string_view name : {"flags", "date-received", "date-last-viewed"}) {
+            const auto found = std::find_if(scalars.rbegin(), scalars.rend(), [&](const auto& item) { return item.first == name; });
+            if (found == scalars.rend()) continue;
+            const auto& text = found->second;
             const auto number = Integer(text);
             if (!number) continue;
             if (name == "flags") {

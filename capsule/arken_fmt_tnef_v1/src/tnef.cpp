@@ -77,7 +77,13 @@ Bodies ReadBodies(const Message& message, const Texts& texts, std::uint64_t maxi
     if (!bodies.text && message.body) keep(bodies.text, texts.narrow(*message.body));
     const auto page = list.integer(property::internetCodePage).value_or(message.codePage);
     if (const auto* bytes = list.find(property::bodyHtml, type::binary)) {
-        keep(bodies.html, std::string(AsText(bytes->value)));
+        if (page != 1200) {
+            keep(bodies.html, std::string(AsText(bytes->value)));
+        } else { // UTF-16LE: a zero byte alone is the upper half of a character
+            auto text = AsText(bytes->value);
+            while (text.size() >= 2 && text.size() % 2 == 0 && text.ends_with(std::string_view("\0\0", 2))) text.remove_suffix(2);
+            if (!text.empty()) bodies.html = std::string(text);
+        }
         bodies.htmlCodePage = page;
     } else if (auto text = texts.property(list, property::bodyHtml)) {
         keep(bodies.html, std::move(*text));
@@ -201,7 +207,8 @@ std::vector<Item> ReadItems(const Message& message, const Texts& texts, Counts& 
                 ++counts["objects_of_unknown_interface"];
             }
             if (attachment.data && !attachment.data->empty()) ++counts["placeholder_data_not_carried"];
-        } else if (const auto* bytes = list.find(property::attachData, type::binary)) {
+        } else if (const auto* bytes = list.find(property::attachData, type::binary);
+                   bytes && !(bytes->value.empty() && attachment.data && !attachment.data->empty())) {
             item.data = bytes->value;
             if (attachment.data && !std::equal(attachment.data->begin(), attachment.data->end(), item.data.begin(), item.data.end()))
                 ++counts["placeholder_data_not_carried"];
@@ -266,6 +273,7 @@ void Merge(Counts& into, const Counts& from) {
 void Append(registry::Report& report, const Counts& counts) {
     for (const auto& [name, count] : counts)
         if (count || name == "attachments") report.push_back({name, std::to_string(count)});
+    if (counts.contains("characters_replaced") || counts.contains("texts_in_unsupported_code_page")) report.push_back({"lossy_output", "true"});
 }
 void DescribeCodePage(registry::Report& report, const Message& message) {
     report.push_back({"code_page", std::to_string(message.codePage)});

@@ -87,8 +87,9 @@ private:
     }
     void endRun() {
         if (text_.empty()) return;
-        // A link that spans many blocks is repeated in each of them, so count it every time.
-        const std::uint64_t size = text_.size() + link_.size();
+        // A link that spans many blocks is repeated in each of them, so count it every time. The run
+        // itself counts too: "<a>x" costs four source bytes but a whole run.
+        const std::uint64_t size = text_.size() + link_.size() + sizeof(document::Run);
         if (size > bytesLeft_) Fail("model_limit", "The message body is larger than this conversion admits.");
         bytesLeft_ -= size;
         document::Run run;

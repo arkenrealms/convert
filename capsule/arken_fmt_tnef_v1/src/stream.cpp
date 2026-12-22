@@ -54,10 +54,12 @@ void ReadProperties(Reader& in, PropertyList& list, Counts& counts, std::uint64_
         }
         const auto size = FixedSize(item.type);
         std::uint32_t values = 1;
-        if (item.multiple || size == 0) values = in.u32();
+        const bool counted = item.multiple || size == 0;
+        if (counted) values = in.u32();
         if (!item.multiple && values > 1) Fail("malformed_properties", "A single-value MAPI property declares several values.");
-        // Every value takes at least four bytes, so this bounds the loop by the source.
-        if (values > in.remaining() / 4) Fail("truncated", "A MAPI property declares more values than the message holds.");
+        // Every value takes at least four bytes (the padding of the last may be missing), so this
+        // bounds the loop by the source.
+        if (counted && values > (std::uint64_t(in.remaining()) + 3) / 4) Fail("truncated", "A MAPI property declares more values than the message holds.");
         for (std::uint32_t v = 0; v < values; ++v) {
             Bytes value;
             if (size == 0) {
