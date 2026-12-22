@@ -128,6 +128,7 @@ void Operators() {
     Expect(text("72 700 Td 4 Tc (LETTER) Tj"), "LETTER\n\n", "character spacing is not a word gap");
     Expect(text("72 700 Td [(T)-160(R)-160(A)-160(C)-160(K)-300(T)-160(W)-160(O)] TJ"), "TRACK TWO\n\n", "letterspacing through TJ");
     Expect(text("72 700 Td -2.78 Tw (a b) Tj"), "ab\n\n", "a cancelled space is not visible");
+    Expect(text("72 700 Td --5 -+-3 4-2 .-1 1.2.3 (x) Tj"), "x\n\n", "malformed numbers");
     Expect(text("72 700 Td 3 Tr (ocr) Tj"), "ocr\n\n", "invisible text is kept");
     Expect(text("72 700 Td (Bold) Tj 1 0 0 1 72.3 700 Tm (Bold) Tj"), "Bold\n\n", "double strike dropped");
     Expect(text("72 700 Td <48 65 6C6c 6F> Tj"), "Hello\n\n", "hex string");
@@ -472,10 +473,12 @@ void LayoutAndOptions() {
 void Sweeps() {
     std::vector<std::string> seeds = {Assemble(Page(StreamObject(kHello))), Compressed(), FromBase64(kSealed[3].base64), FromBase64(kSealed[5].base64)};
     unsigned accepted = 0;
+    std::size_t seedNumber = 0;
     for (const auto& seed : seeds) {
+        ++seedNumber;
         const auto full = Plain(Decode(seed).document);
         Check(!full.empty() && Plain(Decode(seed).document) == full, "determinism");
-        for (std::size_t cut = 0; cut < seed.size(); ++cut) {
+        for (std::size_t cut = 0; cut < seed.size(); cut += seedNumber > 3 ? 7 : 1) {
             const auto partial = Decode(seed.substr(0, cut));
             // A cut that leaves every object in place is repaired; nothing else may succeed.
             Check(partial ? Plain(partial.document) == full : partial.document.blocks.empty(), "truncation at " + std::to_string(cut));
@@ -484,6 +487,7 @@ void Sweeps() {
         const auto random = [&] { state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state; };
         for (int round = 0; round < 1500; ++round) {
             auto mutated = seed;
+            if (seedNumber > 2 && round >= 300) break; // the AES-256 key derivation is slow by design
             for (unsigned n = 1 + random() % 6; n > 0; --n) {
                 const std::size_t at = random() % mutated.size();
                 switch (random() % 4) {

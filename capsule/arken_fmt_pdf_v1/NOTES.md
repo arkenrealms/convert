@@ -83,7 +83,20 @@ When not zero: every counter named above, plus `control_characters_dropped`, `fo
 runs of letters and digits after NFKC, CJK characters count one by one, compared as multisets, so
 reading order is not measured. Reproduce with `arken-fmt-pdf-pdf_tests --extract FILE`.
 
-@@TABLE@@
+All 1133 files finish without a crash or time-out; the slowest took under 2 s on a loaded machine.
+690 yield text, 361 are `no_text`, 56 `text_unmapped`, 12 `damaged_structure`, 10 `encrypted`,
+2 `unsupported_filter`, 1 `corrupt_stream`, 1 `wrong_magic`. poppler finds words in 706 files; 36 of
+those fail here (25 `text_unmapped`, 8 `no_text`, 1 each `wrong_magic`, `corrupt_stream`,
+`encrypted`) and are not in the table, which covers the 670 files both read:
+
+| per-file score | files | mean | median | 10th pct | 5th pct | >= 0.99 | >= 0.95 | < 0.5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| recall, all | 670 | 0.946 | 1.000 | 0.974 | 0.500 | 598 | 608 | 31 |
+| precision, all | 670 | 0.951 | 1.000 | 0.990 | 0.591 | 602 | 616 | 29 |
+| recall, 20 or more words | 185 | 0.936 | 1.000 | 0.772 | 0.440 | 151 | 161 | 11 |
+| precision, 20 or more words | 185 | 0.954 | 1.000 | 0.899 | 0.688 | 151 | 165 | 7 |
+
+Over all words of those files: recall 0.957, precision 0.978.
 
 Causes of low scores, from reading the worst files: poppler prints raw codes for text without a mapping where this
 capsule writes U+FFFD, fails, or uses the font's table (`TAMReview`, `ThuluthFeatures`,
@@ -92,7 +105,9 @@ capsule writes U+FFFD, fails, or uses the font's table (`TAMReview`, `ThuluthFea
 without an appearance stream (poppler synthesises one), text inside tiling patterns and soft masks,
 fonts whose only mapping is a predefined CJK CMap.
 
-@@ASAN@@
+Under AddressSanitizer and UBSan: the test suite, the whole corpus, and about 8500 seeded mutations
+and truncations of corpus files ran clean after one fix (a number starting with two signs looped
+forever; found by this mutation run and now a test).
 
 ## Known gaps
 
