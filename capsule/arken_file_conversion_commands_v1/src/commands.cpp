@@ -161,7 +161,7 @@ constexpr const char* markupDescription=
 // so these descriptions never enumerate formats.
 constexpr const char* convertFileDescription=
  "Convert a file between any two registered formats; list_formats says which pairs exist and which options each accepts. "
- "input_format and output_format are format ids; when omitted they come from the file names. Without input_format the content is checked too: when it matches exactly one format and that is not the one the name suggests, the content decides; a source name without a known extension is identified by its content alone (rejected when no format or several match). An explicit input_format is always obeyed. "
+ "input_format and output_format are format ids; when omitted they come from the file names. Without input_format the content is checked too: when the format the name suggests has a content signature that is missing and the content matches exactly one other format, the content decides; a name whose format has no signature (such as csv or txt) is kept; a source name without a known extension is identified by its content alone (rejected when no format or several match). An explicit input_format is always obeyed. "
  "options is text holding one JSON object whose values are strings, numbers or booleans, for example {\"jpeg_quality\":80}; an option that no step of the conversion declares is rejected. "
  "The result names the route, whether writing was lossy (the output format cannot reproduce everything that was read) and report, text holding a JSON object of what was read, selected, dropped or approximated; reading may already select or round, for example one frame of several (source_frames). "
  "report always holds input_format_source (argument, name or content), name_format when the content overruled the source name, and output_extension_format when the output name has the extension of another format than output_format. "
@@ -427,13 +427,14 @@ struct Session::Impl {
   const auto matches=R::SniffFormats(registry,source.bytes);
   const char* inputSource=v.input_format?"argument":"name";
   if(!v.input_format) {
-   // One content signature beats the name; none or several leave the name in charge.
-   if(matches.size()==1&&(!named||matches.front()!=named->id)){input=registry.format(matches.front());inputSource="content";}
+   // One content signature beats a name whose own signature is missing; none or several leave the name in charge,
+   // and so does a format without a signature (csv, txt), which the content cannot contradict.
+   if(matches.size()==1&&(!named||(named->sniff&&matches.front()!=named->id))){input=registry.format(matches.front());inputSource="content";}
    if(!input)return matches.empty()
     ?rejected(id,{"unknown_input_format","Neither the file name nor the content identifies the source format; set input_format."})
     :rejected(id,{"ambiguous_input_format","The content matches several formats ("+joined(matches)+"); set input_format."});
    if(!registry.canConvert(input->id,output->id))
-    return unavailable(named&&input!=named?" The content is "+input->id+" although the file name suggests "+named->id+".":"");
+    return unavailable(named&&input!=named?" The content is "+input->id+" although the file name suggests "+named->id+".":contentHint(*input,matches));
    const auto admitted=R::FamilyLimits(input->family).maximumSourceBytes;
    if(source.bytes.size()>admitted)return unreadable(id,"RangeError",admitted);
   }

@@ -61,9 +61,10 @@ Discover with `tools/list`, then call a tool with relative paths. For example:
 
 - `convert_file` converts between any two formats in [docs/FORMATS.md](docs/FORMATS.md).
   `input_format` and `output_format` are format ids; when omitted they come from the file
-  names. Without `input_format` the content is checked too: when it matches exactly one
-  format and that is not the one the name suggests, the content decides (a PNG named
-  `photo.jpg` is read as PNG). A source without a known extension is identified by its
+  names. Without `input_format` the content is checked too: when the format the name
+  suggests has a content signature that is missing and the content matches exactly one other
+  format, the content decides (a PNG named `photo.jpg` is read as PNG). A name whose format
+  has no signature (`csv`, `txt`, `json` and the like) is never overruled. A source without a known extension is identified by its
   content alone (rejected when nothing or more than one format matches). An explicit
   `input_format` is always obeyed. When a conversion fails and the content looks like
   another format, the message says which. `options` is text holding a JSON object

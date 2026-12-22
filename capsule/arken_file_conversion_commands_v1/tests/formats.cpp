@@ -164,7 +164,7 @@ void prepare(const fs::path& root) {
   if(from.empty()||to.empty())continue;
   inferredFrom.insert(pair.from);
   const auto& bytes=r.samples()[pair.sample].bytes;const auto input="inputs/inferred-"+pair.from+"."+from;write(root/"files"/input,bytes);
-  if(const auto matches=R::SniffFormats(r,bytes);matches.size()==1&&matches.front()!=pair.from) {
+  if(const auto matches=R::SniffFormats(r,bytes);r.format(pair.from)->sniff&&matches.size()==1&&matches.front()!=pair.from) {
    notes+="content of "+pair.from+" named ."+from+" is taken for "+matches.front()+"\n";continue;
   }
   const auto label="name-inferred "+pair.from+" to "+pair.to;
@@ -214,14 +214,27 @@ void prepare(const fs::path& root) {
  converted({{"source_path","inputs/really-png.jpg"},{"output_path","outputs/argument.bmp"},{"input_format","png"}},"png","bmp",bmp,"a PNG named .jpg with input_format");
  converted({{"source_path","inputs/right.png"},{"output_path","outputs/other-extension.jpg"},{"output_format","bmp"}},"png","bmp",bmp,"BMP written to a .jpg name");
  rejected({{"source_path","inputs/right.png"},{"output_path","outputs/c1.bmp"},{"input_format","jpeg"}},"an explicit wrong input_format is obeyed","The content looks like png, not jpeg. (");
- rejected({{"source_path","inputs/really-png.csv"},{"output_path","outputs/c2.tsv"}},"content without a conversion","The content is png although the file name suggests csv. (conversion_unavailable)");
+ rejected({{"source_path","inputs/really-png.csv"},{"output_path","outputs/c2.tsv"}},"a PNG named .csv","The content looks like png, not csv. (");
+ write(root/"files/inputs/really-png.docx",png);
+ rejected({{"source_path","inputs/really-png.docx"},{"output_path","outputs/c6.txt"}},"content without a conversion","The content is png although the file name suggests docx. (conversion_unavailable)");
+ rejected({{"source_path","inputs/really-png.csv"},{"output_path","outputs/c7.png"}},"a PNG named .csv to an image","No conversion is registered from csv to png. The content looks like png, not csv. (conversion_unavailable)");
+ // A format without a signature keeps its name, whatever the content looks like.
+ const auto kept=[&](const char* from,const char* to,const char* other,std::string_view text) {
+  const auto bytes=std::as_bytes(std::span(text));const auto label=std::string(other)+"-like content named ."+from;
+  check(!r.format(from)->sniff&&R::SniffFormats(r,bytes)==std::vector<std::string>{other},label+" is not a useful case");
+  const auto input=std::string("inputs/kept.")+from;write(root/"files"/input,bytes);
+  const auto reference=convert(from,to,bytes,{},label);check(bool(reference),label+" does not convert");
+  converted({{"source_path",input},{"output_path",std::string("outputs/kept-")+from+"."+to}},from,to,reference,label);
+ };
+ kept("csv","tsv","mp3","ID3,name\n1,a\n");
+ kept("txt","html","html","<!DOCTYPE html>\n<html><body><p>a</p></body></html>\n");
  write(root/"files/inputs/text.png",std::as_bytes(std::span("plain text",10)));
  rejected({{"source_path","inputs/text.png"},{"output_path","outputs/c3.bmp"}},"a text file named .png","The content has no png signature and matches no other registered format. (");
  auto both=png;for(const char c:std::string_view("TRUEVISION-XFILE.\0",18))both.push_back(std::byte(c));
  write(root/"files/inputs/two-signatures.bmp",both);
  rejected({{"source_path","inputs/two-signatures.bmp"},{"output_path","outputs/c5.png"}},"several signatures leave the name in charge","The content looks like png, tga, not bmp. (");
  auto large=png;large.resize(R::FamilyLimits("image").maximumSourceBytes+1);write(root/"files/inputs/large.png",large);
- rejected({{"source_path","inputs/large.png"},{"output_path","outputs/c4.bmp"}},"an image above its family limit","no larger than 8 MiB.","RangeError");
+ rejected({{"source_path","inputs/large.png"},{"output_path","outputs/c4.bmp"}},"an image above its family limit","no larger than "+std::to_string(R::FamilyLimits("image").maximumSourceBytes/(1024*1024))+" MiB.","RangeError");
 
  // Rejections: nothing below may create a file.
  check(!pairs.empty(),"no sample converts to anything");
