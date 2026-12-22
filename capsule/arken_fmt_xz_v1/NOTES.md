@@ -59,6 +59,8 @@ and saves memory in the reader; the bytes therefore differ from the xz command's
   small budgets) plus 1 MiB of decoder state. It comes on top of the expanded bytes, so peak memory is
   about twice the model budget plus the source. Writing uses a smaller dictionary to stay below it:
   at the converter's 512 MiB archive budget, preset 9 on more than 32 MiB of data gets 32 MiB.
+- The largest dictionary is kept across blocks and streams, so a file of empty blocks with changing
+  dictionary sizes costs CPU time in proportion to its size (64 MiB: seconds, not a minute).
 - `maximumItems` bounds the stream count (`entry_limit`) and the tar entries.
 
 ## Proof
