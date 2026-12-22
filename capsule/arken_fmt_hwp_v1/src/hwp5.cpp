@@ -152,7 +152,7 @@ private:
         std::optional<Bytes> text;
         std::vector<Shape> shapes;
         std::vector<std::size_t> controls;
-        bool memo = false;
+        bool memo = false, list = false;
         for (auto i = at + 1; i < end; i = records_.after(i, end)) {
             if (records_[i].level != level) Fail(Error::corrupt_record, "Record levels are inconsistent.");
             const auto data = records_.data(i);
@@ -168,11 +168,14 @@ private:
                 controls.push_back(i);
             } else if (tag == tagMemoList) {
                 ++context_.stats.memosDropped; // its list and paragraphs follow at this level
-                memo = true;
+                memo = list = true;
             } else if (tag == tagListHeader) { // otherwise a list here is a master page of the last page
                 if (!memo) ++context_.stats.masterPagesDropped;
                 memo = false;
-            } else if (tag != tagParaLineSeg && tag != tagParaRangeTag && tag != tagParaHeader && tag != tagCtrlData) {
+                list = true;
+            } else if (tag == tagParaHeader) {
+                if (!list) Fail(Error::corrupt_record, "A nested paragraph belongs to no list.");
+            } else if (tag != tagParaLineSeg && tag != tagParaRangeTag && tag != tagCtrlData) {
                 ++context_.stats.unknownObjects;
             }
         }
@@ -189,13 +192,13 @@ private:
     // Format in effect: bold, italic and link target.
     struct Format {
         bool bold = false, italic = false;
-        std::string link;
+        Link link;
     };
     void characters(Bytes text, const std::vector<Shape>& shapes, const std::vector<std::size_t>& controls, std::size_t& control,
                     std::size_t end, Paragraph& out) {
         const auto units = text.size() / 2;
         Format format;
-        std::vector<std::string> fields; // link target per open field, "" for other fields
+        std::vector<Link> fields; // per open field; others inherit the enclosing link
         std::size_t shape = 0;
         std::string pending;
         Utf16Decoder decoder(pending, context_.stats);
@@ -247,7 +250,7 @@ private:
             if (code == 4) { // field end
                 flush();
                 if (!fields.empty()) fields.pop_back();
-                format.link = fields.empty() ? std::string() : fields.back();
+                format.link = fields.empty() ? Link() : fields.back();
                 continue;
             }
             if (code == 8) continue; // title mark
@@ -269,7 +272,7 @@ private:
             if (!matches) Fail(Error::corrupt_text, "A control does not match its definition.");
             flush();
             if (code == 3) {
-                fields.push_back(defined == Id("%hlk") ? hyperlink(header) : fields.empty() ? std::string() : fields.back());
+                fields.push_back(defined == Id("%hlk") ? hyperlink(header) : fields.empty() ? Link() : fields.back());
                 format.link = fields.back();
                 continue;
             }
@@ -278,11 +281,11 @@ private:
         flush();
     }
 
-    std::string hyperlink(Bytes header) {
+    Link hyperlink(Bytes header) {
         std::size_t at = 9; // id, attributes, one more attribute byte
         auto target = LinkTarget(DecodeUtf16(CountedText(header, at, Error::corrupt_record), context_.stats));
         if (!target.empty()) ++context_.stats.links;
-        return target;
+        return MakeLink(std::move(target));
     }
 
     void object(std::uint32_t id, std::size_t at, std::size_t end, Paragraph& out, const Format& format) {
@@ -343,7 +346,7 @@ private:
 
     void equation(std::size_t at, std::size_t end, Paragraph& out, const Format& format) {
         bool found = false;
-        for (auto i = at + 1; i < end; ++i) {
+        for (auto i = at + 1; i < end; i = records_.after(i, end)) { // not the equations inside its caption
             if (records_[i].tag != tagEquation) continue;
             std::size_t offset = 4;
             out.text(DecodeUtf16(CountedText(records_.data(i), offset, Error::corrupt_record), context_.stats), format.bold, format.italic, format.link);
@@ -440,7 +443,7 @@ private:
 
 class Reader {
 public:
-    Reader(const cfb::File& file, const Limits& limits) : file_(file), expandable_(limits.maximumExpandedBytes) {}
+    Reader(const cfb::File& file, const Limits& limits) : file_(file), expandable_(limits.maximumExpandedBytes), unread_(2 * file.sourceBytes()) {}
     void compressed(bool value) { compressed_ = value; }
     std::vector<std::byte> stream(std::string_view path) {
         auto raw = this->raw(path);
@@ -461,18 +464,21 @@ public:
         }
         return std::move(inflated.bytes);
     }
-    std::vector<std::byte> raw(std::string_view path) const {
+    std::vector<std::byte> raw(std::string_view path) {
         auto read = file_.read(path);
         if (read.error == cfb::Error::allocation_failed) Fail(Error::allocation_failed);
         if (read.error == cfb::Error::not_found || read.error == cfb::Error::not_a_stream) Fail(Error::missing_stream);
         if (read.error == cfb::Error::stream_limit) Fail(Error::source_limit);
         if (!read) Fail(Error::invalid_container, cfb::ErrorMessage(read.error));
+        if (read.bytes.size() > unread_) Fail(Error::invalid_container, "Streams of the compound file overlap.");
+        unread_ -= read.bytes.size();
         return std::move(read.bytes);
     }
 
 private:
     const cfb::File& file_;
     std::uint64_t expandable_;
+    std::uint64_t unread_; // stored bytes still admitted: distinct streams do not share sectors
     bool compressed_ = false;
 };
 
@@ -567,6 +573,7 @@ Result DecodeHwp(Bytes source, const Limits& limits, const Options& options) noe
             result.bodyError = stop.error;
         }
         ReadPreview(reader, limits, result);
+        if (result.document.blocks.empty()) return fail(result.bodyError, "The document is damaged and its preview holds no text.");
         return result;
     } catch (const Stop& stop) {
         return fail(stop.error, stop.detail);
