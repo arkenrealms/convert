@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "readstat-1.1.9-v1",
+  "packageId": "readstat",
+  "upstreamVersion": "1.1.9",
+  "dependencyClass": "tracked-source",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "tracked-source",
+    "root": "sdk",
+    "path": "third_party/readstat",
+    "commit": "104ba03a8da116eb8c094abc18bc2530b733eda9",
+    "treeSha256": "cce96b94e513ee8e78269ee46233691101488639f37eacfdb0c6ef39f2b8961a",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "416b611ef9448b3c7c71f584b1ebf78baff8f553b4b5368f2af732255ca19a3e"
+      },
+      {
+        "path": "src/CKHashTable.c",
+        "sha256": "804cdbba41ed4d489f473c0642b916979e7bcbecec3debacd53a001f1d07e757"
+      },
+      {
+        "path": "src/CKHashTable.h",
+        "sha256": "aa0113f66578286ab3d2e68a4500ae793303f43a24e2a4d8078ee858ed2ae67f"
+      },
+      {
+        "path": "src/readstat.h",
+        "sha256": "ee7b567eb1a0aef25fe8a8db9cc411c74a1de4debe26d496480ff5affc1a84bb"
+      },
+      {
+        "path": "src/readstat_bits.c",
+        "sha256": "f548531d08ef91430fb7257a27986e3c72604019ec747650b688eff4d68031cc"
+      },
+      {
+        "path": "src/readstat_bits.h",
+        "sha256": "116439abeaf1cad72bc7a162ff34d49a504528e568b917519f2bdd1341f808ec"
+      },
+      {
+        "path": "src/readstat_convert.c",
+        "sha256": "da336723f1263ac8e8464471bd4c236a3287f3af83f6bce51b818e4ad85cfec6"
+      },
+      {
+        "path": "src/readstat_convert.h",
+        "sha256": "25aa59d53c275e2c746afcd242fb520ed16287dd94b61326d5d60805083f9dcd"
+      },
+      {
+        "path": "src/readstat_error.c",
+        "sha256": "7876e7deea38527ccf6d0005cb78c409e2c6d7ac95bb472ce54aa24d384a49ee"
+      },
+      {
+        "path": "src/readstat_iconv.h",
+        "sha256": "0534e7de341c258d38826d62ae5d9969cf72fa83f64e68477d981217f4f0899a"
+      },
+      {
+        "path": "src/readstat_malloc.c",
+        "sha256": "135a79cd405647f6548eaea545b13fd6116c569e3aa17401f4ebbe6325cddcb3"
+      },
+      {
+        "path": "src/readstat_malloc.h",
+        "sha256": "2e83d9603544195b7ffc0dddced111352411da7bc1c8f1dcf30623ee1e58ad69"
+      },
+      {
+        "path": "src/readstat_parser.c",
+        "sha256": "d27e1c401b9a15facd307c79b377ed33349931f20390fb4e7443894ccac22ab7"
+      },
+      {
+        "path": "src/readstat_strings.h",
+        "sha256": "fd95a5a2c206c41e0c30dded98a89a83cb5a686da23ba5b341356ff89650faa0"
+      },
+      {
+        "path": "src/sas/readstat_sas.c",
+        "sha256": "1a297203f4fc448b71960b76cf3185f2e6a60eee521ba88b95056683e82d1540"
+      },
+      {
+        "path": "src/sas/readstat_sas.h",
+        "sha256": "91c00a55d424a868300c4aa270563e3f14a2c3dfa2023e151a4464e66f922e29"
+      },
+      {
+        "path": "src/sas/readstat_sas7bdat_read.c",
+        "sha256": "0cd62f5f7053a3d10b9da9a2342cf8a73a8f3b6d9829f6cf0e7a71a350f6f94b"
+      },
+      {
+        "path": "src/sas/readstat_sas_rdc.c",
+        "sha256": "5bd60c458ec0fa53bc586640b204639d2ead3c989accdf64d88df0678a9831c7"
+      },
+      {
+        "path": "src/sas/readstat_sas_rdc.h",
+        "sha256": "8f96e9d146a92b7b4e2b10b80a1a4bf0fc61eba921fb50f37e12773cff79544c"
+      },
+      {
+        "path": "src/sas/readstat_sas_rle.c",
+        "sha256": "3e828767ac2dec0a111689234cce079c4dbe0b5063099588d07303e9ee5b4536"
+      },
+      {
+        "path": "src/sas/readstat_sas_rle.h",
+        "sha256": "469cd5f1768b0315651a3d881651cfed399a1369cd3460e4adcd9cc2742995b0"
+      },
+      {
+        "path": "src/sas/readstat_xport.c",
+        "sha256": "3020c9999cf000e88e8b9bd7ae567c4a59fd87a2dedd635f6c93212c1c6a2967"
+      },
+      {
+        "path": "src/sas/readstat_xport.h",
+        "sha256": "77908c6d4435ec7349f84a7b2c09b080de4988cea19b0991faba438f3f56f235"
+      },
+      {
+        "path": "src/sas/readstat_xport_read.c",
+        "sha256": "37ede3b1eef67a29eca837ef9c892fc069e3a72ebce9bcd3fe9f2abeb1f816d6"
+      },
+      {
+        "path": "src/spss/readstat_por.c",
+        "sha256": "b65ef710dcc0cf899b9bdc40373f6391b190bf571c27aae04d34414d21bc557e"
+      },
+      {
+        "path": "src/spss/readstat_por.h",
+        "sha256": "ed827a4e3a4d1a636d47a279a385805857d8bb9a59bdc0d671dc1c5add6ff668"
+      },
+      {
+        "path": "src/spss/readstat_por_parse.c",
+        "sha256": "a12b9a72ac322b7f9957732d1b6a4c07fe877e608942868bfe3a5801771b3342"
+      },
+      {
+        "path": "src/spss/readstat_por_parse.h",
+        "sha256": "c1d2473f9153d6a374d0e4657648e28ed0f332d68eba32f711a45bdfa738aa96"
+      },
+      {
+        "path": "src/spss/readstat_por_read.c",
+        "sha256": "f5b9e91c9432f93f27b3ce5465076f7c883f2d05e9b498aa595125320ccfc16b"
+      },
+      {
+        "path": "src/spss/readstat_sav.c",
+        "sha256": "125c569e1ffeb6659c0358bee4f15f950319b3fe058e9fa12e5b953f2a36d8ac"
+      },
+      {
+        "path": "src/spss/readstat_sav.h",
+        "sha256": "9f680c20f2061ce366f28378dbff5925009d3f0bb781a5408297ebd18d7dbe0b"
+      },
+      {
+        "path": "src/spss/readstat_sav_compress.c",
+        "sha256": "654d0722bb0580a0ca2c675f63937a245b058c575831f8eb01108d3aae6eb083"
+      },
+      {
+        "path": "src/spss/readstat_sav_compress.h",
+        "sha256": "6b6f21bdc59121eb79aa16334254f89a8d122e52a5ceb90a774a2f0d176bad4b"
+      },
+      {
+        "path": "src/spss/readstat_sav_parse.c",
+        "sha256": "38e23e7b14d17a41c1fc29241f007068e0e4cb1978a8e3a455a709c799e5c169"
+      },
+      {
+        "path": "src/spss/readstat_sav_parse.h",
+        "sha256": "34275035c8240076f654d494109ee97287810c65df3a334cce529a38321cef70"
+      },
+      {
+        "path": "src/spss/readstat_sav_read.c",
+        "sha256": "24b5e07c7dc8f69f88a59b55c0f9ba7d69829ce7d9c1a0653e31b15aa9ab8727"
+      },
+      {
+        "path": "src/spss/readstat_spss.c",
+        "sha256": "2ab743aba73496b7dd07b7f98277fd5c28f4a9fa973e969000ecaf1e6330e6e7"
+      },
+      {
+        "path": "src/spss/readstat_spss.h",
+        "sha256": "3e7a611ce0ad49716768793eddb7443e33ee6854d38ce46fd09cd2c5fb77422d"
+      },
+      {
+        "path": "src/stata/readstat_dta.c",
+        "sha256": "ddfbb9b1fbed10a1505aba364d542948299d15b432d9e90e646d85b564085168"
+      },
+      {
+        "path": "src/stata/readstat_dta.h",
+        "sha256": "fe47c5b4bc1a1fe6cb75fa27cc65b3432463ef538a09f36797047280a5359a92"
+      },
+      {
+        "path": "src/stata/readstat_dta_read.c",
+        "sha256": "fd6d3213e4751d80853da9d0a081662c5eac0c5b6fa8ab807e4990f76a4b089b"
+      }
+    ]
+  },
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "MIT",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "416b611ef9448b3c7c71f584b1ebf78baff8f553b4b5368f2af732255ca19a3e"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "reader",
+      "target": "arken::external_readstat_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "src"
+      ],
+      "sources": [
+        "src/CKHashTable.c",
+        "src/readstat_bits.c",
+        "src/readstat_convert.c",
+        "src/readstat_error.c",
+        "src/readstat_malloc.c",
+        "src/readstat_parser.c",
+        "src/sas/readstat_sas.c",
+        "src/sas/readstat_sas7bdat_read.c",
+        "src/sas/readstat_sas_rdc.c",
+        "src/sas/readstat_sas_rle.c",
+        "src/sas/readstat_xport.c",
+        "src/sas/readstat_xport_read.c",
+        "src/spss/readstat_por.c",
+        "src/spss/readstat_por_parse.c",
+        "src/spss/readstat_por_read.c",
+        "src/spss/readstat_sav.c",
+        "src/spss/readstat_sav_compress.c",
+        "src/spss/readstat_sav_parse.c",
+        "src/spss/readstat_sav_read.c",
+        "src/spss/readstat_spss.c",
+        "src/stata/readstat_dta.c",
+        "src/stata/readstat_dta_read.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileDefinitions": [
+        "_GNU_SOURCE=1"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ],
+      "linkLibraries": [
+        "$<$<NOT:$<PLATFORM_ID:Windows>>:m>"
+      ]
+    }
+  ],
+  "dependencies": []
+}
