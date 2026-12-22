@@ -1028,10 +1028,9 @@ DecodeResult DecodeTcx(registry::Bytes source, const registry::Limits& limits, c
 EncodeResult EncodeTcx(const models::Value& value, const registry::Limits& limits) noexcept {
     return detail::Guard<EncodeResult>([&](EncodeResult& result) {
         using namespace detail;
-        Counts counts, ignored;
-        Shape shape;
+        Counts counts;
         Value storage;
-        const auto& collection = EncoderInput(value, storage, limits, ignored, shape);
+        const auto& collection = EncoderInput(value, storage, limits, counts);
         RequireWgs84(collection);
         Output out(limits.maximumOutputBytes);
         TcxWriter(counts, out).run(collection);
