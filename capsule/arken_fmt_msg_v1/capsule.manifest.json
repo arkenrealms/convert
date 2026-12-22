@@ -1,0 +1,16 @@
+{
+  "key": "arken_fmt_msg_v1",
+  "name": "Arken Format: Outlook message (MSG)",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only reader for Outlook .msg files (MAPI property streams in a compound file) to the document model (subject, header table, body, attachment table) and to the archive model (attachments plus body.txt), with code-page, HTML and compressed RTF body decoding, registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1",
+    "arken_fmt_cfb_v1",
+    "arken_markup_conversion_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

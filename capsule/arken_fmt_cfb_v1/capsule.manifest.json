@@ -1,0 +1,12 @@
+{
+  "key": "arken_fmt_cfb_v1",
+  "name": "Arken Format: Microsoft Compound File Binary (OLE2)",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only reader for Microsoft Compound File Binary (OLE2 structured storage) containers, versions 3 and 4, with a small stream-by-path API for the legacy Office, MSG and MSI formats and a decoder to the archive model registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

@@ -1,0 +1,12 @@
+{
+  "key": "arken_fmt_vcard_v1",
+  "name": "Arken Format: vCard contacts and iCalendar",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only vCard 2.1/3.0/4.0 and iCalendar 2.0 decode and encode over the ordered data model (arrays of flat rows), registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

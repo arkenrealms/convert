@@ -66,7 +66,7 @@ EncodeResult EncodeImage(Format format,std::uint32_t width,std::uint32_t height,
     if(!detail::ValidProfile(options.resourceProfile,format)
         ||!options.maximumOutputBytes||options.maximumOutputBytes>detail::EncodeByteCeiling(options.resourceProfile)
         ||!options.maximumPixels||options.maximumPixels>detail::EncodePixelCeiling(options.resourceProfile,format)
-        ||!options.maximumDimension||options.maximumDimension>8192
+        ||!options.maximumDimension||options.maximumDimension>detail::DimensionCeiling(options.resourceProfile)
         ||options.jpegQuality<1||options.jpegQuality>100
         ||options.avifQuality<1||options.avifQuality>100
         ||(options.alphaPolicy!=AlphaPolicy::preserve&&options.alphaPolicy!=AlphaPolicy::flatten_white)
@@ -74,6 +74,8 @@ EncodeResult EncodeImage(Format format,std::uint32_t width,std::uint32_t height,
     const auto pixels=std::uint64_t(width)*height;
     if(!width||!height||width>options.maximumDimension||height>options.maximumDimension||pixels>options.maximumPixels)return failure(EncodeError::invalid_dimensions);
     if(format==Format::ico&&(width>maximumIconDimension||height>maximumIconDimension))return failure(EncodeError::invalid_dimensions);
+    if(format==Format::webp&&(width>maximumWebpDimension||height>maximumWebpDimension))return failure(EncodeError::invalid_dimensions);
+    if(format==Format::avif&&(width>maximumAvifDimension||height>maximumAvifDimension))return failure(EncodeError::invalid_dimensions);
     if(rgba.size()!=pixels*4)return failure(EncodeError::invalid_extent);
     bool alpha=false;for(std::size_t i=3;i<rgba.size();i+=4)if(rgba[i]!=255){alpha=true;break;}
     if(format==Format::jpeg&&alpha&&options.alphaPolicy!=AlphaPolicy::flatten_white)return failure(EncodeError::alpha_requires_matte);
@@ -136,7 +138,8 @@ EncodeResult EncodeScalarPng16(std::uint32_t width,std::uint32_t height,
             put(static_cast<std::uint32_t>(data.size()));std::uint32_t crc=0xffffffffu;
             const auto append_crc=[&](unsigned char v){bytes.push_back(std::byte(v));crc=(crc>>8)^crc_table[(crc^v)&255u];};
             for(unsigned i=0;i<4;++i)append_crc(static_cast<unsigned char>(type[i]));
-            for(const auto v:data)append_crc(v);put(crc^0xffffffffu);
+            for(const auto v:data)append_crc(v);
+            put(crc^0xffffffffu);
         };
         for(const auto v:std::array<unsigned char,8>{137,80,78,71,13,10,26,10})bytes.push_back(std::byte(v));
         std::array<unsigned char,13> header{};

@@ -1,4 +1,4 @@
-#include "detail.hpp"
+#include "arken_markup_conversion_v1/text_support.hpp"
 #include <map>
 #include <memory>
 

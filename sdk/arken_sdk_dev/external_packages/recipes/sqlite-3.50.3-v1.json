@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "sqlite-3.50.3-v1",
+  "packageId": "sqlite",
+  "upstreamVersion": "3.50.3",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": ["macos", "linux", "web"],
+  "source": {
+    "kind": "archive",
+    "urls": [
+      "https://storage.googleapis.com/mirror.tensorflow.org/www.sqlite.org/2025/sqlite-amalgamation-3500300.zip",
+      "https://www.sqlite.org/2025/sqlite-amalgamation-3500300.zip"
+    ],
+    "sha256": "9ad6d16cbc1df7cd55c8b55127c82a9bca5e9f287818de6dc87e04e73599d754",
+    "subdirectory": "sqlite-amalgamation-3500300",
+    "files": [
+      {"path": "sqlite3.c", "sha256": "4946267f79081e3abbca035ec48a6ad95edab6a59c3c300224226e2689b852fe"},
+      {"path": "sqlite3.h", "sha256": "cca50ac4a1326697f34a4f99835374d326db17b5890cfab7cf5704d46ca6cc87"},
+      {"path": "sqlite3ext.h", "sha256": "9a91de0d5e5ccc04ec59041275c67972d6f8894f7543a10033e387b69987beb5"}
+    ],
+    "maxArchiveBytes": 4194304,
+    "maxEntries": 16,
+    "maxExtractedBytes": 16777216,
+    "allowSafeSymlinks": false
+  },
+  "adapter": {"kind": "selected-sources", "version": 1},
+  "license": {
+    "spdx": "blessing",
+    "distribution": "redistributable",
+    "files": [{"path": "sqlite3ext.h", "sha256": "9a91de0d5e5ccc04ec59041275c67972d6f8894f7543a10033e387b69987beb5"}]
+  },
+  "components": [
+    {
+      "name": "engine",
+      "target": "arken::external_sqlite_v1",
+      "kind": "static",
+      "systemIncludeDirectories": ["."],
+      "sources": ["sqlite3.c"],
+      "compileFeatures": ["c_std_99"],
+      "compileDefinitions": [
+        "SQLITE_OS_OTHER=1",
+        "SQLITE_THREADSAFE=0",
+        "SQLITE_TEMP_STORE=3",
+        "SQLITE_DEFAULT_MEMSTATUS=1",
+        "SQLITE_DEFAULT_MMAP_SIZE=0",
+        "SQLITE_MAX_MMAP_SIZE=0",
+        "SQLITE_MAX_ATTACHED=0",
+        "SQLITE_MAX_WORKER_THREADS=0",
+        "SQLITE_OMIT_LOAD_EXTENSION=1",
+        "SQLITE_OMIT_DEPRECATED=1",
+        "SQLITE_OMIT_SHARED_CACHE=1",
+        "SQLITE_ENABLE_MATH_FUNCTIONS=1"
+      ],
+      "compileOptions": ["-ffp-contract=off"],
+      "linkLibraries": ["$<$<NOT:$<PLATFORM_ID:Windows>>:m>"]
+    }
+  ],
+  "dependencies": []
+}

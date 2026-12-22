@@ -1,0 +1,14 @@
+{
+  "key": "arken_fmt_radiance_v1",
+  "name": "Arken Format: Radiance HDR picture",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only Radiance RGBE/XYZE picture decode (explicit tone mapping to 8-bit sRGB) and run-length encoded RGBE encode over the canonical RGBA8 image model, registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_image_codecs_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

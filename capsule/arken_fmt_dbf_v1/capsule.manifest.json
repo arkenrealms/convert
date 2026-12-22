@@ -1,0 +1,14 @@
+{
+  "key": "arken_fmt_dbf_v1",
+  "name": "Arken Format: dBASE table",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only dBASE II, III, IV, 7 and FoxPro .dbf decode and dBASE III encode over the canonical table model, registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

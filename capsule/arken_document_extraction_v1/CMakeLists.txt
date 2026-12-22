@@ -8,6 +8,7 @@ endif()
 if(NOT TARGET arken_document_extraction_v1)
     add_library(arken_document_extraction_v1 STATIC
         src/api.cpp src/docx.cpp src/inflate.cpp src/rtf.cpp src/serialize.cpp src/xml.cpp src/zip.cpp)
+    target_link_libraries(arken_document_extraction_v1 PRIVATE arken_format_contract_v1)
     # Tabular conversion (tabular.hpp): CSV/TSV/JSON core, XLSX and ODS readers.
     target_sources(arken_document_extraction_v1 PRIVATE src/tabular.cpp src/xlsx.cpp src/ods.cpp)
     add_library(arken::document_extraction_v1 ALIAS arken_document_extraction_v1)
@@ -26,4 +27,12 @@ if(NOT arken_document_text_documents_added)
     target_sources(arken_document_extraction_v1 PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src/text_documents.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/pptx.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/odf_text.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/epub.cpp")
+endif()
+# Document kit (kit.hpp): public ZIP/deflate/XML helpers and the deterministic
+# ZIP writer for format capsules. Added once per build.
+get_property(arken_document_kit_added GLOBAL PROPERTY ARKEN_DOCUMENT_EXTRACTION_KIT)
+if(NOT arken_document_kit_added)
+    set_property(GLOBAL PROPERTY ARKEN_DOCUMENT_EXTRACTION_KIT TRUE)
+    target_sources(arken_document_extraction_v1 PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/kit.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/kit_deflate.cpp")
 endif()

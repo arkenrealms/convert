@@ -1,6 +1,8 @@
 # Arken Convert
 
-Fifty-four MCP tools for image, audio, document, table and markup conversion:
+Fifty-seven MCP tools: `convert_file`, `list_formats` and `identify_file` cover every
+registered format ([docs/FORMATS.md](docs/FORMATS.md)), and fifty-four typed tools cover
+a smaller set of image, audio, document, table and markup conversions with typed arguments:
 images between common formats; WAV, FLAC and AIFF losslessly; Ogg Vorbis, Ogg
 Opus and MP3 as explicitly lossy formats; DOCX, RTF, PPTX,
 ODT, ODP and EPUB to text or Markdown; CSV, TSV, JSON, XLSX and ODS to CSV, TSV or
@@ -26,6 +28,22 @@ archives are listed and extracted with a UTF-8 locale when the host has none.
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
+```
+
+By default this also builds and runs the tests of each selected format capsule
+(`capsule/arken_fmt_*_v1`). To build the server with only its own and the registry-level
+checks, switch them off:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DARKEN_FORMAT_CAPSULE_TESTS=OFF
+```
+
+One format capsule is built and tested alone through its own project (here `au`):
+
+```sh
+cmake -S capsule/arken_fmt_au_v1/tests -B build-fmt -DCMAKE_BUILD_TYPE=Release
+cmake --build build-fmt --parallel 2
+ctest --test-dir build-fmt --output-on-failure
 ```
 
 The codec capsules also have standalone qualification projects, configured,
@@ -55,7 +73,171 @@ Discover with `tools/list`, then call a tool with relative paths. For example:
 {"name":"png_to_jpeg","arguments":{"source_path":"photo.png","output_path":"photo.jpg","jpeg_quality":95,"alpha_policy":"flatten_white"}}
 ```
 
+## Any format
+
+- `convert_file` converts between any two formats for which
+  [docs/FORMATS.md](docs/FORMATS.md) lists a conversion.
+  `input_format` and `output_format` are format ids; when omitted they come from the file
+  names. For shared suffixes such as `.pot`, content must distinguish the possible input
+  formats. Specify the format explicitly when the choice is ambiguous. PDF page operations
+  fail if the selection is invalid and never fall back to text extraction.
+  Without `input_format` the content is checked too: when the format the name
+  suggests has a content signature that is missing and the content matches exactly one other
+  format, the content decides (a PNG named `photo.jpg` is read as PNG). A name whose format
+  has no signature (`csv`, `txt`, `json` and the like) is never overruled. A source without a known extension is identified by its
+  content alone (rejected when nothing or more than one format matches). An explicit
+  `input_format` is always obeyed. When a conversion fails and the content looks like
+  another format, the message says which. `options` is text holding a JSON object
+  of strings, numbers or booleans; an option the conversion does not declare is rejected.
+  The result adds `input_format`, `output_format`, `route`, `lossy` and `report` (text
+  holding a JSON object of counts, selections and drops) to the usual path, media type,
+  size, SHA-256 and `durable`. Rejections end with a stable code in parentheses.
+- `report` always holds `input_format_source` (`argument`, `name` or `content`). It holds
+  `name_format` when the content overruled the source name, and `output_extension_format`
+  when the output name has the extension of another format than the output format; the
+  conversion still runs. The type of every other value follows from its name: whole numbers
+  and `true`/`false` are JSON numbers and booleans under the count and flag names of the
+  built-in formats (`rows`, `columns`, `width`, `height`, `frames`, `channels`,
+  `sample_rate`, `bits_per_sample`, `lossy_output` and the like; the list is `scalarNames` in
+  `format_catalogue.cpp`) and under names ending in `_dropped` or `_count`. Anything else is
+  a JSON string, so a sheet named `42` stays text. A repeated name becomes an array.
+- `list_formats` (optional `family`) returns the registry as JSON text: every format, what it
+  converts to, and the options and profile of every step. It reads no files.
+- `identify_file` returns the formats a file's content and name match, its size and SHA-256.
+
+```json
+{"name":"convert_file","arguments":{"source_path":"photo.png","output_path":"photo.webp","options":"{\"webp_lossless\":false,\"webp_quality\":80}"}}
+```
+
+To find a conversion and its options, call `list_formats`, with `family` set to one of the
+families below to keep the reply short. Its steps carry the option names, value ranges and
+defaults, and `notes` that state what each step reads, writes, drops and rejects. The same
+text is in [docs/FORMATS.md](docs/FORMATS.md).
+
+### Formats by family
+
+Format ids, grouped by what the server can do with them. Names, extensions, media types,
+options and the reachable outputs of each are in [docs/FORMATS.md](docs/FORMATS.md);
+[docs/CAPSULES.md](docs/CAPSULES.md) says which capsule owns which format and links to its
+profile. "Read" and "write" mean the variants that profile names, not every file with that
+extension.
+
+| Family | Maximum source | Read and write | Read only | Write only |
+| --- | --- | --- | --- | --- |
+| archive | 256 MiB | `brotli`, `bzip2`, `gzip`, `lz4`, `lzma`, `sevenzip`, `tar`, `xz`, `zip`, `zstd` | `ar`, `cab`, `cfb`, `cpio`, `iso`, `lha`, `rar` | – |
+| audio | 64 MiB | `aiff`, `alac`, `amr`, `au`, `caf`, `flac`, `mp3`, `opus`, `raw`, `rf64`, `vorbis`, `w64`, `wav`, `wavpack` | `awb`, `m4a`, `mka`, `mp1`, `mp2` | – |
+| bibliography | 64 MiB | `bibtex`, `csljson`, `ris` | `endnotexml`, `medline` | – |
+| calendar | 64 MiB | `ical` | – | – |
+| code | 64 MiB | – | – | `py` |
+| contacts | 64 MiB | `vcard` | – | – |
+| data | 64 MiB | `bson`, `cbor`, `env`, `ini`, `json`, `json5`, `jsonc`, `msgpack`, `ndjson`, `plist`, `properties`, `toml`, `xml`, `yaml` | `avro`, `sqlite` | – |
+| document | 32 MiB | `docx`, `odt`, `pdf`, `pptx`, `rtf`, `txt` | `doc`, `docm`, `dotm`, `dotx`, `fodp`, `fodt`, `hwp`, `hwpx`, `ipynb`, `odp`, `otp`, `ott`, `oxps`, `potm`, `potx`, `ppsm`, `ppsx`, `ppt`, `pptm`, `xps` | – |
+| ebook | 32 MiB | `cbz`, `epub`, `fb2` | `azw3`, `cbt`, `mobi` | – |
+| email | 64 MiB | – | `eml`, `emlx`, `mbox`, `msg`, `tnef` | – |
+| encoding | 64 MiB | `ascii85`, `base32`, `base64`, `bin`, `der`, `hex`, `pem`, `uue` | – | – |
+| font | 32 MiB | `otf`, `ttc`, `ttf`, `woff`, `woff2` | – | – |
+| geo | 64 MiB | `geojson`, `gpx`, `kml`, `tcx`, `wkt` | `fit`, `kmz`, `shapezip`, `shp`, `topojson` | – |
+| image | 64 MiB | `bmp`, `farbfeld`, `gif`, `hdr`, `icns`, `ico`, `j2k`, `jp2`, `jpeg`, `pam`, `pbm`, `pfm`, `pgm`, `png`, `pnm`, `ppm`, `qoi`, `ras`, `sgi`, `tga`, `tiff`, `wbmp`, `webp`, `xbm`, `xpm` | `cur`, `dds`, `exr`, `jpx`, `kra`, `ora`, `psb`, `psd`, `svg`, `svgz`, `xcf` | – |
+| localisation | 64 MiB | `androidxml`, `arb`, `po`, `resx`, `strings`, `xliff` | `mo` | – |
+| markup | 8 MiB | `asciidoc`, `html`, `markdown`, `mediawiki`, `org`, `rst`, `textile` | – | `bbcode`, `docbook`, `dokuwiki`, `jira`, `latex`, `man`, `typst` |
+| model | 64 MiB | `amf`, `glb`, `gltf`, `obj`, `off`, `ply`, `stl`, `threemf` | `dae` | – |
+| playlist | 64 MiB | `asx`, `cue`, `m3u`, `pls`, `wpl`, `xspf` | – | – |
+| subtitle | 8 MiB | `ass`, `lrc`, `microdvd`, `sami`, `sbv`, `scc`, `srt`, `subviewer`, `ttml`, `vtt`, `ytjson` | `ebustl`, `ytxml` | – |
+| table | 32 MiB | `csv`, `dbf`, `ods`, `sql`, `tsv`, `xlsx` | `dta`, `fods`, `ots`, `parquet`, `por`, `sas7bdat`, `sav`, `xls`, `xlsb`, `xlsm`, `xltm`, `xltx`, `xpt` | – |
+| video | 64 MiB | – | `avi`, `flv`, `mkv`, `mov`, `mp4`, `mpegps`, `mpegts`, `threegp`, `webm` | – |
+
+A format's own limits (pixels, samples, cells, pages, nesting) are in its capsule's `NOTES.md`
+and can be lower. For images the family also bounds the decoded pixels; see
+[Image profile](#image-profile).
+
+### Not supported
+
+- **Video.** No video is decoded, encoded or transcoded. From MP4, M4V, MOV, 3GP, MKV, WebM, AVI,
+  FLV and MPEG-TS/PS files only an audio track is read, where that format is listed above.
+- **PDF page rendering.** PDF support
+  extracts text, writes new files from documents and images and selects, rotates and rewrites pages.
+  Pages are never drawn, so PDF to PNG or any other image is not available, and scanned pages are
+  not read (no OCR).
+- **Camera RAW** files (CR2, NEF, ARW, DNG and similar).
+- **WMA, AC-3, E-AC-3 and DTS audio**, alone or inside a container; DSD.
+- **Protected files.** DRM-protected books and media and password-protected or encrypted documents,
+  archives and databases are rejected; there is no way to give a password.
+  A PDF that opens with an empty user password is read.
+- **Animation.** GIF, WebP and PNG output is one still picture. An animated source gives its first
+  frame, or the composited first frame, and the report says how many frames were left out.
+- **Layers, macros, scripts, formulas.** Layered images are flattened, macros are never read or run,
+  formulas are never evaluated (cached results are used), and nothing is fetched from a network.
+- **More than 8 bits per image channel, and floating-point audio.** Such sources are reduced and the
+  report says so, or they are rejected (10-bit HEIC and AVIF, floating-point WavPack and MP4 audio).
+- **Old binary formats**: Word 95 and earlier, PowerPoint 95 and earlier, HWP 3.
+- **Legacy East Asian text encodings** in many formats (e-mail, DBF, TNEF, SAMI, playlists); `txt` to
+  `txt` converts them first where the source is plain text.
+- **Split archives**, sparse TAR members, absolute paths, parent references and internal dot
+  segments. TAR input accepts leading `./` and checks normalized paths for duplicates.
+- **JPEG XL**.
+- **Some JPEG 2000 files**: CMYK, CIELab and multi-image JPX files, and JPEG 2000 pictures inside ICNS.
+- **SVG text and filters.** SVG is drawn to a bitmap without any font, so text elements are left out, and filters
+  are ignored; both are counted in the report. SVG cannot be written.
+- **In the optional FDK build, AAC outside `.aac` and MP4-family files**: AAC in AVI, FLV, MPEG-TS and Matroska is rejected by name, as are
+  LATM, ADIF and xHE-AAC. HE-AAC and multichannel AAC are read, not written. The AAC codec's licence grants no
+  patent licence; see the audit in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Some RAR, CAB, LHA and ISO files**: solid RAR 4 archives, RAR 1.5 and 2.x compression, Quantum cabinets,
+  LHA methods lh1 to lh4 and UDF-only images. None of these formats can be written.
+
+Each capsule's `NOTES.md` ends with its own list of known gaps.
+
+### What has been tested
+
+- Each format capsule has its own test programs: exact expected values, rejections, truncated and
+  mutated input, and limits at their boundary.
+- A separate review with AddressSanitizer and UndefinedBehaviorSanitizer (GCC 13) is part of the
+  merge procedure for a capsule. Not every `NOTES.md` records that run, and some record findings that
+  were left in place inside pinned libraries (libvorbis and libFLAC in `arken_fmt_matroska_v1`).
+- Most were compared with other software and with public files. The comparison, the file counts and the
+  differences found are in the capsule's `NOTES.md`; where no independent reader existed, it says so.
+- The registry suite attempts sample conversions and verifies each successful result through
+  the stdio server. Some listed pairs require different inputs or specific options.
+
+These were run on Linux. No claim is made about files outside the stated profiles, about other
+platforms beyond [Build](#build), or about performance on large files.
+
+Images through `convert_file` may hold 67,108,864 pixels and 16,384 pixels per side, with
+256 MiB of output; the typed image tools keep the smaller limits under
+[Image profile](#image-profile). Smaller bounds of a format are named in the rejection: WebP
+16,383 pixels per side, AVIF 8,192 per coded image, ICO output 256×256. Formats added as
+capsules set their own, sometimes smaller, bounds: farbfeld, Sun raster, SGI, WBMP, XBM and XPM
+stop at 8,388,608 pixels. An uncompressed BMP or
+TIFF of a full 64 megapixels exceeds the output limit by its header.
+
+With the optional HEIF build, HEIC/HEIF (`heic`, read only) and AVIF (`avif`, read and written) are available through
+`convert_file` only. The primary still image is converted, 8 bits per channel, SDR;
+`top_level_images` in the report counts the images of a file that holds several. 10-bit and
+HDR images and image sequences are rejected. AVIF output is lossless by default;
+`avif_lossless: false` writes lossy 4:2:0 at `avif_quality` (1–100, default 60). AVIF encoding
+runs on one thread without SIMD: about 25 s for a 12-megapixel photograph on the test machine.
+
+`docs/FORMATS.md` is generated, and a test compares it with the binary. After adding or
+changing a format, regenerate it:
+
+```sh
+build/bin/arken-convert-commands --formats-markdown > docs/FORMATS.md
+```
+
+### Adding a format
+
+Create `capsule/arken_fmt_<id>_v1`, declare its dependencies, review its licence and
+add its key to the root manifest's private dependencies. Regenerate the default catalogue. See
+[FORMAT_CAPSULES.md](capsule/arken_file_conversion_v1/FORMAT_CAPSULES.md).
+
 ## Tools
+
+The typed tools below cover fewer formats than `convert_file`. The profile sections after them
+describe the built-in readers and writers that these tools use. `convert_file` uses the same
+ones and, where they reject a variant, a format capsule may read it: for example
+floating-point, G.711 and ADPCM WAV and AIFF-C through
+[`arken_fmt_pcm_v1`](capsule/arken_fmt_pcm_v1/NOTES.md). `convert_file` also resamples, mixes down
+or rounds where Opus, MP3, Vorbis or AMR cannot take the source's sample rate, channels or depth, and reports it
+([`arken_fmt_audioauto_v1`](capsule/arken_fmt_audioauto_v1/NOTES.md)); the typed tools never do.
 
 Images:
 
@@ -117,9 +299,11 @@ held, so a partial conversion is never silent:
 - WebP: lossy and lossless stills, and the first frame of an animation composited
   on a transparent canvas. An embedded ICC profile is applied; Exif and XMP are ignored.
 - TIFF: the first page. Classic and BigTIFF, strips or tiles, chunky or planar;
-  none, LZW, Deflate, PackBits and new-style JPEG compression; orientation applied.
-  Gray, palette, RGB, CMYK and YCbCr, with ICC profiles applied. CCITT,
-  old-style JPEG, floating-point and Lab TIFF are rejected.
+  none, LZW, Deflate, PackBits, new-style JPEG and CCITT (Modified Huffman, Group 3 and
+  Group 4) compression, and old-style JPEG where the file holds one complete JPEG stream;
+  orientation applied. Gray, palette, RGB, CMYK and YCbCr, with ICC profiles applied.
+  Floating-point and Lab TIFF are rejected. Details:
+  [TIFF_NOTES.md](capsule/arken_image_codecs_v1/TIFF_NOTES.md).
 - ICO/CUR: the largest rendition (largest area, then deepest colour). AND masks
   become transparency; cursor hotspots are ignored.
 - JPEG: Exif orientation and an embedded ICC profile are applied; Adobe CMYK/YCCK
@@ -143,7 +327,8 @@ Options are accepted only for their own output; anything else is an invalid requ
   with a horizontal predictor.
 - ICO: one PNG-backed rendition of at most 256×256, never resized.
 
-Limits: 8 MiB input and output, 1,048,576 pixels and 4096 pixels per dimension.
+Limits of the typed image tools: 8 MiB input and output, 1,048,576 pixels and 4096 pixels per
+dimension. `convert_file` admits larger images; see [Any format](#any-format).
 
 ## Audio profile
 
@@ -451,6 +636,7 @@ error message. A rare finalization failure after publication explicitly reports
 that the output exists: inspect its path and digest before retrying.
 
 The stdio server uses MCP 2025-11-25. `--catalog` prints its generated catalogue;
+`--formats-markdown` prints the format catalogue;
 `--version` exits without opening a folder. Hosted upload/download, payments,
 Cloudflare, revenue and aggregate services are separate monorepo integrations.
 
@@ -458,16 +644,19 @@ Waygate preserves selected source history. Its native refresh derives dependenci
 from the build and independently qualifies updates before applying them. Third-party
 notices remain with their owners; this package grants no new first-party licence.
 
-## HEIC and AVIF development prerequisites
+## HEIC and AVIF build and qualification
 
-HEIC/HEIF and AVIF are compiled for development qualification only. They are not
-admitted: no tool, format value or conversion profile accepts them.
+The default build excludes HEIC/AVIF and FDK AAC. The experimental HEIC/AVIF build
+requires `-DARKEN_IMAGE_CODECS_V1_HEIF=ON`. Review the outstanding decoder sanitizer
+report, memory budget and [distribution checklist](LGPL_COMPLIANCE.md) before using it.
+FDK AAC requires a separate rights review, `-DARKEN_CONVERT_FDK_AAC=ON` and
+`-DARKEN_EXTERNAL_PACKAGES_ALLOW_RESTRICTED=ON`.
+Use `list_formats` for the capabilities of a specific binary.
 
-The root build compiles the memory-only HEIC decoder wrapper and the still-AVIF
+The optional HEIF build compiles the memory-only HEIC decoder wrapper and the still-AVIF
 decode/encode wrapper (`ARKEN_IMAGE_CODECS_V1_HEIF`) against one combined libheif
 1.23.7 instance with libde265 1.1.3 (HEVC) and libaom 3.15.3 (AV1), and runs their
-native qualifications (`ArkenImageCodecsV1.Heif`, `ArkenImageCodecsV1.Avif`). They
-are reachable only in-process through the codec library. The single-codec
+native qualifications (`ArkenImageCodecsV1.Heif`, `ArkenImageCodecsV1.Avif`). The single-codec
 dependency qualifications remain separate projects:
 
 ```sh
@@ -484,19 +673,21 @@ pins, decoder selection, normative deblocking/SAO and memory-only browser patche
 are preserved. Portable exact-file replacements live under
 `sdk/arken_sdk_dev/external_packages/recipes/patches/generated/`;
 the small original diffs remain as authoring references. Each replacement source
-directory includes the exact upstream `COPYING` notices. Actual platform and
-product-format qualification must precede advertising HEIC or AVIF support.
+directory includes the exact upstream `COPYING` notices. `convert_file` with HEIC and AVIF has
+been exercised on Linux only; see
+[HEIF_NOTES.md](capsule/arken_image_codecs_v1/HEIF_NOTES.md) for the evidence and its gaps.
 
 ## Third-party notices
 
-The server binary compiles in stb, skcms, libwebp, libFLAC, libogg, libvorbis, Opus,
-minimp3, LAME, nlohmann/json, libheif, libde265 and libaom, each pinned to an exact
-upstream archive or commit by the SDK package graph
+The server binary compiles in third-party libraries for codecs, compression and parsing, each
+pinned to an exact upstream archive or commit by the SDK package graph
 (`sdk/arken_sdk_dev/external_packages/recipes/`), which verifies archive digests and
-declared licence files (nlohmann/json by `ArkenPinnedNlohmannJson.cmake`). Their licences apply to their code; this package grants no new
-first-party licence. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists every
-component with its version, digests, modifications and verbatim licence texts.
-libheif, libde265 (LGPL-3.0-or-later) and LAME (LGPL-2.0-or-later) are statically
-linked; [`LGPL_COMPLIANCE.md`](LGPL_COMPLIANCE.md) is the checklist of what
+declared licence files (nlohmann/json by `ArkenPinnedNlohmannJson.cmake`). Their licences
+apply to their code; this package grants no new first-party licence.
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) begins with a licence audit of everything
+that is not plainly permissive, then lists every component with its version, digests,
+modifications and licence texts. The default build links LAME statically.
+The optional HEIF build also links libheif and libde265 statically.
+[`LGPL_COMPLIANCE.md`](LGPL_COMPLIANCE.md) is the checklist of what
 distributing the binary requires, what this repository already provides, and how to
 build without them. It is not legal advice and the obligations are not yet settled.

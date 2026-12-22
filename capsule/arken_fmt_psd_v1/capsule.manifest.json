@@ -1,0 +1,23 @@
+{
+  "key": "arken_fmt_psd_v1",
+  "name": "Arken Format: Photoshop document (flattened composite)",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only Photoshop PSD and PSB reader. Decodes the flattened composite image (never layers) to straight-alpha sRGB RGBA8 and registers it with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_image_codecs_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "skcms-f0bbebb-v1",
+      "scope": "private",
+      "components": [
+        "colour"
+      ],
+      "reason": "Pinned portable ICC to sRGB conversion for embedded RGB, gray and CMYK profiles."
+    }
+  ]
+}

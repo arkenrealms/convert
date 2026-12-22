@@ -1,0 +1,23 @@
+{
+  "key": "arken_fmt_threemf_v1",
+  "name": "Arken Format: 3D printing packages (3MF, AMF)",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only 3MF (OPC ZIP package, core specification with production-extension parts) and AMF (plain and ZIP-compressed XML) decode and encode over the indexed triangle mesh model, registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_fmt_mesh_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "stb-image-2.30-v1",
+      "scope": "private",
+      "components": [
+        "image"
+      ],
+      "reason": "Pinned memory-only inflate and deflate of ZIP package members."
+    }
+  ]
+}

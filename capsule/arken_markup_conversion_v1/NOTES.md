@@ -45,7 +45,7 @@ failed result always has empty text.
 ```
 src/detail.hpp           UTF-8 decode/validate, input preparation, Output budget, URL helpers, Failure/Guard
 src/entities.cpp         named/numeric character-reference table shared by all three converters
-src/html_tree.hpp/.cpp   HTML tokenizer + tree builder           <- swap boundary
+html_tree.hpp and src/html_tree.cpp   HTML tokenizer + tree builder           <- swap boundary
 src/html_to_markdown.cpp element tree -> Markdown mapping
 src/markdown_to_html.cpp CommonMark block parser, inline parser, HTML renderer
 src/subtitles.cpp        SRT/WebVTT readers and writers over one cue model
@@ -53,7 +53,7 @@ src/api.cpp              option validation, noexcept boundary, error codes/messa
 ```
 
 **Boundary.** The HTML tokenizer and tree builder sit behind one internal
-interface in `src/html_tree.hpp`: `html::ParseHtml(bytes, TreeLimits,
+interface in `html_tree.hpp`: `html::ParseHtml(bytes, TreeLimits,
 TreeStats&) -> html::Tree` (bytes in, element tree out). The Markdown mapping
 depends only on `html::Tree`/`html::Node`. The Markdown to HTML renderer and
 the subtitle converters do not depend on it at all. The monorepo's

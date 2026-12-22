@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1, "key": "arken_fmt_texw_qualification",
+  "public_dependencies": [], "private_dependencies": ["arken_document_extraction_v1", "arken_fmt_texw_v1"], "test_dependencies": [],
+  "external_dependencies": []
+}

@@ -1,0 +1,23 @@
+{
+  "key": "arken_fmt_jxl_v1",
+  "name": "Arken Format: JPEG XL image",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only JPEG XL still-image decode (bare codestream and container, colour managed to sRGB RGBA8) and deterministic lossless or lossy encode over the canonical image model, registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_image_codecs_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "libjxl-0.11.2-v1",
+      "scope": "private",
+      "components": [
+        "codec"
+      ],
+      "reason": "Pinned BSD-3-Clause JPEG XL reference codec (library only, single-threaded, fixed portable SIMD target), with highway, brotli and skcms from their own recipes."
+    }
+  ]
+}

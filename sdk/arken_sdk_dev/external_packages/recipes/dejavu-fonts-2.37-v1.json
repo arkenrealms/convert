@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "dejavu-fonts-2.37-v1",
+  "packageId": "dejavu-fonts",
+  "upstreamVersion": "2.37",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": ["macos", "linux", "windows", "android", "ios", "web"],
+  "source": {
+    "kind": "archive",
+    "urls": ["https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2"],
+    "sha256": "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7",
+    "subdirectory": "dejavu-fonts-ttf-2.37",
+    "files": [
+      {"path": "ttf/DejaVuSans.ttf", "sha256": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954"},
+      {"path": "ttf/DejaVuSans-Bold.ttf", "sha256": "e6476c1b80502924294eed40894c5b18e06c181444ca953e5334262df9c27724"},
+      {"path": "ttf/DejaVuSansMono.ttf", "sha256": "b4a6c3e4faab8773f4ff761d56451646409f29abedd68f05d38c2df667d3c582"},
+      {"path": "LICENSE", "sha256": "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93"}
+    ],
+    "maxArchiveBytes": 16777216,
+    "maxEntries": 256,
+    "maxExtractedBytes": 33554432,
+    "allowSafeSymlinks": false
+  },
+  "adapter": {"kind": "header-only", "version": 1},
+  "license": {"spdx": "Bitstream-Vera AND LicenseRef-Arev", "distribution": "redistributable", "files": [{"path": "LICENSE", "sha256": "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93"}]},
+  "components": [{"name": "fonts", "target": "arken::external_dejavu_fonts_v1", "kind": "interface", "systemIncludeDirectories": ["ttf"]}],
+  "dependencies": []
+}

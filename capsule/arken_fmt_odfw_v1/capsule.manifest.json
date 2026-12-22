@@ -1,0 +1,23 @@
+{
+  "key": "arken_fmt_odfw_v1",
+  "name": "Arken Format: OpenDocument writers",
+  "version": "1.0.0",
+  "description": "Format capsule: deterministic memory-only OpenDocument 1.3 writers, ODT from the document model and ODS from the table model, registered as encoders of the built-in odt and ods formats.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "stb-image-2.30-v1",
+      "scope": "private",
+      "components": [
+        "image"
+      ],
+      "reason": "Required by the linked arken_document_extraction_v1 document kit, whose ZIP writer deflates package members."
+    }
+  ]
+}

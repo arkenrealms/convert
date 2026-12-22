@@ -4,13 +4,17 @@
 #include <string_view>
 int main(int argc,char** argv) {
  for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--version"){
-  std::cout<<"arken-convert-commands r6262\n";return 0;
+  std::cout<<"arken-convert-commands r8538\n";return 0;
  }
  try {
   namespace C=arken::file_conversion::commands::v1;
   if(argc==2&&std::string_view(argv[1])=="--catalog"){std::cout<<C::catalog()<<'\n';return 0;}
+  if(argc==2&&std::string_view(argv[1])=="--formats-markdown") {
+   try{std::cout<<C::formatsMarkdown();return 0;}
+   catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 2;}
+  }
   if(argc!=4||std::string_view(argv[1])!="--stdio"||std::string_view(argv[2])!="--root"){
-   std::cerr<<"Use --stdio --root /absolute/physical/folder, --catalog or --version.\n";return 2;
+   std::cerr<<"Use --stdio --root /absolute/physical/folder, --catalog, --formats-markdown or --version.\n";return 2;
   }
   std::string error;auto session=C::Session::open(argv[3],error);
   if(!session){std::cerr<<error<<'\n';return 2;}

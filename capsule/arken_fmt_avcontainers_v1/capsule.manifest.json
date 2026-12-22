@@ -1,0 +1,23 @@
+{
+  "key": "arken_fmt_avcontainers_v1",
+  "name": "Arken Format: audio from legacy video containers",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only demultiplexing of AVI, Flash Video, MPEG transport streams and MPEG program streams, decoding one audio track (PCM, ADPCM, G.711, LPCM, MPEG audio Layers I-III) to the canonical integer PCM audio model, registered with the standalone converter's format registry. Video is never decoded.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_audio_codecs_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "minimp3-ea99364-v1",
+      "scope": "private",
+      "components": [
+        "decoder"
+      ],
+      "reason": "Pinned CC0 minimp3 header (Layers I-III, no SIMD), instantiated privately under renamed symbols for bounded MPEG audio decoding."
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-#include "detail.hpp"
+#include "arken_markup_conversion_v1/text_support.hpp"
 #include <array>
 
 // Supported named character references: the 252 HTML 4.01 / XHTML 1.0 entities

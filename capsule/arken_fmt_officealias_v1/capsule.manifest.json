@@ -1,0 +1,23 @@
+{
+  "key": "arken_fmt_officealias_v1",
+  "name": "Arken Format: Office package variants",
+  "version": "1.0.0",
+  "description": "Format capsule: macro-enabled and template OOXML packages (docm, dotx, dotm, xlsm, xltx, xltm, pptm, ppsx, ppsm, potx, potm), OpenDocument templates (ott, ots, otp) and flat OpenDocument XML (fodt, fods, fodp), adapted in memory for the built-in extractors. Macros are never read or executed.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "stb-image-2.30-v1",
+      "scope": "private",
+      "components": [
+        "image"
+      ],
+      "reason": "Pinned memory-only raw-deflate inflation of the [Content_Types].xml member into a fixed, declared-size buffer."
+    }
+  ]
+}

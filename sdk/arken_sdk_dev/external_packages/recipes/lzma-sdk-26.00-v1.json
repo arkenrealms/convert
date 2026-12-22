@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "lzma-sdk-26.00-v1",
+  "packageId": "lzma-sdk",
+  "upstreamVersion": "26.00",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "archive",
+    "urls": [
+      "https://github.com/ip7z/7zip/releases/download/26.00/7z2600-src.tar.xz"
+    ],
+    "sha256": "3e596155744af055a77fc433c703d54e3ea9212246287b5b1436a6beac060f16",
+    "files": [
+      {
+        "path": "DOC/License.txt",
+        "sha256": "9ac2b4a97ab5d523965534d8b2d5868e511b39096d51fff458ab72c38b80fccc"
+      },
+      {
+        "path": "C/7zArcIn.c",
+        "sha256": "df22c29253eb783404c90ee4d96076db822a902cdb3c490ba404f159c94cfc82"
+      },
+      {
+        "path": "C/7zBuf.c",
+        "sha256": "34f1bbf82091c59663c2b14c0d6d3321d4bb189098f6e597e849d0a824a61e04"
+      },
+      {
+        "path": "C/7zCrc.c",
+        "sha256": "d13ee23c3e66e0b7dbdaa91cdfa8a154145847421c1ab5ea131f536ab45e420b"
+      },
+      {
+        "path": "C/7zCrcOpt.c",
+        "sha256": "1489340e2441a6b9828ed444832ec95bfaac730ca19654f7dabd01355e8b3efd"
+      },
+      {
+        "path": "C/7zDec.c",
+        "sha256": "768ed5585528ff7e333fefbc601ddb0155fa6e2a87ff0ed3d7adcfce4868f4f9"
+      },
+      {
+        "path": "C/7zStream.c",
+        "sha256": "b387e633a5ec9ff80f4585b88f995a4f3ca1c9714a7457cf3eb28b56f33f27f3"
+      },
+      {
+        "path": "C/Bcj2.c",
+        "sha256": "ab3cd1db08e40406676200150d37a5176f8bfc1f51ba78d43fbffb626b3d54f8"
+      },
+      {
+        "path": "C/Bra.c",
+        "sha256": "d95436aa03d08bf898538b082ce0b036cf7a49390489fc5bdc3072637617b2ce"
+      },
+      {
+        "path": "C/Bra86.c",
+        "sha256": "513bd33ab1efd5b51d699dfe9ec7dc9f6b09e885c2d5317eff3cdc7b54193295"
+      },
+      {
+        "path": "C/BraIA64.c",
+        "sha256": "fea2763de6989761acb79cef3d3ba5a203be73a877ea6799b9adef5f39fcc6f4"
+      },
+      {
+        "path": "C/Delta.c",
+        "sha256": "c16f15ccad543c2ef7659641d69553de4e28ff3413db3d22417f6b36fac4b876"
+      },
+      {
+        "path": "C/LzFind.c",
+        "sha256": "546a2732ef38443ff308f52fb48f9d910886de2a5331622657894617f17efd35"
+      },
+      {
+        "path": "C/Lzma2Dec.c",
+        "sha256": "18c2fff9594dc9ab523087963f0a740ab5ffaea457746385c86771f32c8ef4a2"
+      },
+      {
+        "path": "C/Lzma2Enc.c",
+        "sha256": "9f2060d00d93677f331f295d8345be503953e1f0409ff1ea63f558c7647e9398"
+      },
+      {
+        "path": "C/LzmaDec.c",
+        "sha256": "0b938edae2aec133d144e2ff3493ac2b82850b3bbf8a79d1e925409124d39933"
+      },
+      {
+        "path": "C/LzmaEnc.c",
+        "sha256": "4d4e3c4b9ad173515727a171c3d0f2fa9a22b27315cac1a206a44a1b664aff59"
+      },
+      {
+        "path": "C/Ppmd7.c",
+        "sha256": "07dcecf2616a8731c41bb219a44a13881b87aec34ef880226c5ebb668c17b3bd"
+      },
+      {
+        "path": "C/Ppmd7Dec.c",
+        "sha256": "79190f3575984bed0f5ddc827ca2b99a25f6e5704c3946bad8556cb7f742b5d7"
+      },
+      {
+        "path": "C/7z.h",
+        "sha256": "efbe9391f40ff82547e71e75bab0d3f9650391ee01b60dcefa13291c76bb2417"
+      },
+      {
+        "path": "C/7zBuf.h",
+        "sha256": "88e9233f4acae553bb835e667b3aca271975eff8c6fb280e28cfd190500277bc"
+      },
+      {
+        "path": "C/7zCrc.h",
+        "sha256": "39931db69404c46c018f5241845c02ab161f166de1dada882df87db5b3581b7f"
+      },
+      {
+        "path": "C/7zTypes.h",
+        "sha256": "7123a497c26b6d3ab5bc1b95909cab3965efba2a09c6afbb197736543cb011c8"
+      },
+      {
+        "path": "C/7zVersion.h",
+        "sha256": "a5b86630b0dc86864db6fc465af05e9a59e5808a90e74d60c0cef109c434f437"
+      },
+      {
+        "path": "C/7zWindows.h",
+        "sha256": "228be01470e87c8cee44ee2e6c1cc2a431ed26ec3a325edfbaa166b7ef4f492e"
+      },
+      {
+        "path": "C/Bcj2.h",
+        "sha256": "02d4cec99b5f682edce072ee281e4f4b5b3f393df8ffca75e78e276aefc21982"
+      },
+      {
+        "path": "C/Bra.h",
+        "sha256": "ee0ddc7215e6f2639909070face1102f734aa0386c211fa169b3d719e7fd8f0f"
+      },
+      {
+        "path": "C/Compiler.h",
+        "sha256": "f6a87109b7eb1a7d3974b37361f39bb52e4ba06fac6602c1b79bf7866fe64bdf"
+      },
+      {
+        "path": "C/CpuArch.h",
+        "sha256": "6cf095ba37b4c553c6bd2c4aa758e1dd8a7d8c3490c60a4112ee3d55676141f8"
+      },
+      {
+        "path": "C/Delta.h",
+        "sha256": "b09eae281931648ee79153516208093a454fe9c46e8d8ea7afd1cb72fd39873a"
+      },
+      {
+        "path": "C/LzFind.h",
+        "sha256": "8851874557d312f0ead5d499fe19d72fe93f020028f1ff8ad9690d166329b1e4"
+      },
+      {
+        "path": "C/LzHash.h",
+        "sha256": "0b62b556951fe8448963dc8facc0f3c9ae9e0d00141e23133017c18a40a622f4"
+      },
+      {
+        "path": "C/Lzma2Dec.h",
+        "sha256": "9f91dc1124b0767ceb77dd084259899bd4bcf88182dba906cdd182ab674fe31c"
+      },
+      {
+        "path": "C/Lzma2Enc.h",
+        "sha256": "525df865592a974e249810eb23e63ab9ae7a6a4a0f4d583fb97849fb0c983ac5"
+      },
+      {
+        "path": "C/LzmaDec.h",
+        "sha256": "3a3b0ece1ba58601a8265a421a91b9720b39ee92ce898fadecb22f052bc3011f"
+      },
+      {
+        "path": "C/LzmaEnc.h",
+        "sha256": "07735dae37dd441c4a65dd4747fe3b8ec2606978494c90547703feb031bc49fc"
+      },
+      {
+        "path": "C/Ppmd.h",
+        "sha256": "0356e2eb0258e3723bf49355d97e52a712a9abfdda60f177410a406353e056dd"
+      },
+      {
+        "path": "C/Ppmd7.h",
+        "sha256": "dbb8572208a5670dd01be9121c3a65870ccc50d82b47dd959f5f811be7f0e459"
+      },
+      {
+        "path": "C/Precomp.h",
+        "sha256": "391517fb8c2a9a112237ba5c5a68e2f241ea2616b5c9eaba058b36d7d3676343"
+      },
+      {
+        "path": "C/RotateDefs.h",
+        "sha256": "7592940d5dff6d0e0f2003fcd48040909819e2129d401d5aa56811b300b1624d"
+      }
+    ],
+    "maxArchiveBytes": 4194304,
+    "maxEntries": 4096,
+    "maxExtractedBytes": 33554432,
+    "allowSafeSymlinks": false
+  },
+  "patches": [
+    {
+      "path": "patches/generated/lzma-sdk-26.00/C/CpuArch.h",
+      "sha256": "81ebb3acdc94585b84548a1b08e58a4dc198a25690de3e1a9aa14d49493215ec",
+      "replacementPath": "C/CpuArch.h",
+      "expectedSourceSha256": "6cf095ba37b4c553c6bd2c4aa758e1dd8a7d8c3490c60a4112ee3d55676141f8"
+    }
+  ],
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "LicenseRef-LZMA-SDK-Public-Domain",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "C/7zVersion.h",
+        "sha256": "a5b86630b0dc86864db6fc465af05e9a59e5808a90e74d60c0cef109c434f437"
+      },
+      {
+        "path": "DOC/License.txt",
+        "sha256": "9ac2b4a97ab5d523965534d8b2d5868e511b39096d51fff458ab72c38b80fccc"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "codec",
+      "target": "arken::external_lzma_sdk_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "C"
+      ],
+      "sources": [
+        "C/7zArcIn.c",
+        "C/7zBuf.c",
+        "C/7zCrc.c",
+        "C/7zCrcOpt.c",
+        "C/7zDec.c",
+        "C/7zStream.c",
+        "C/Bcj2.c",
+        "C/Bra.c",
+        "C/Bra86.c",
+        "C/BraIA64.c",
+        "C/Delta.c",
+        "C/LzFind.c",
+        "C/Lzma2Dec.c",
+        "C/Lzma2Enc.c",
+        "C/LzmaDec.c",
+        "C/LzmaEnc.c",
+        "C/Ppmd7.c",
+        "C/Ppmd7Dec.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileDefinitions": [
+        "Z7_ST",
+        "Z7_PPMD_SUPPORT"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off",
+        "$<$<COMPILE_LANG_AND_ID:C,AppleClang,Clang,GNU>:-U__ARM_FEATURE_CRC32>"
+      ]
+    }
+  ],
+  "dependencies": []
+}

@@ -36,7 +36,7 @@
     },
     "standalone": {
       "cmake": "cmake/Standalone.cmake",
-      "public_dependencies": ["arken_image_codecs_v1", "arken_audio_codecs_v1", "arken_document_extraction_v1", "arken_markup_conversion_v1"],
+      "public_dependencies": ["arken_format_contract_v1", "arken_image_codecs_v1", "arken_audio_codecs_v1", "arken_document_extraction_v1", "arken_markup_conversion_v1"],
       "private_dependencies": []
     },
     "contract": {

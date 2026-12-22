@@ -1,0 +1,12 @@
+{
+  "key": "arken_fmt_binenc_v1",
+  "name": "Arken Format: binary-to-text encodings",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only Base64, hex, Base32, Ascii85, uuencode and PEM/DER transcoders with strict decoders that report the offset of the first bad byte, registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
