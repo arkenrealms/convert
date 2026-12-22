@@ -1,4 +1,5 @@
 #include "detail.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -561,7 +562,7 @@ private:
     }
     static std::string format(double v) {
         char buffer[64];
-        const auto result = std::to_chars(buffer, buffer + sizeof buffer, float(v), std::chars_format::general, 9);
+        const auto result = arken::number_text::ToChars(buffer, buffer + sizeof buffer, float(v), std::chars_format::general, 9);
         return std::string(buffer, result.ptr);
     }
     void number(std::string_view name, double v) { AppendAttribute(out_.xml, name, format(v)); }

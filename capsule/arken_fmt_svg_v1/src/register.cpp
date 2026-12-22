@@ -1,4 +1,5 @@
 #include "arken_fmt_svg_v1/svg.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <charconv>
 
@@ -22,7 +23,7 @@ bool ParseOptions(const registry::Options& options, svg::Options& out) {
     out.width = std::uint32_t(width);
     out.height = std::uint32_t(height);
     if (const auto text = options.text("scale")) {
-        const auto result = std::from_chars(text->data(), text->data() + text->size(), out.scale, std::chars_format::fixed);
+        const auto result = arken::number_text::FromChars(text->data(), text->data() + text->size(), out.scale, std::chars_format::fixed);
         if (result.ec != std::errc{} || result.ptr != text->data() + text->size() || !(out.scale >= 0.1 && out.scale <= 16)) return false;
         if (width || height) return false;
     }
@@ -37,7 +38,7 @@ bool ParseOptions(const registry::Options& options, svg::Options& out) {
 }
 std::string Decimal(double value) {
     char buffer[64];
-    const auto result = std::to_chars(buffer, buffer + sizeof buffer, value, std::chars_format::general, 7);
+    const auto result = arken::number_text::ToChars(buffer, buffer + sizeof buffer, value, std::chars_format::general, 7);
     return std::string(buffer, result.ptr);
 }
 registry::Decoded Run(registry::Bytes source, const registry::Options& options, const registry::Limits& limits, bool compressed) {
