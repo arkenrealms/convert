@@ -96,6 +96,8 @@ public:
             // A package without build items is a library of objects: they are placed as stored.
             if (emptyBuild) scene_.roots.push_back({i, {}});
         }
+        const auto cycle = [] { return Fail("component_cycle", "An object of the model contains itself."); };
+        if (scene_.roots.empty() && !scene_.objects.empty()) throw cycle();
         ReadResult result;
         try {
             result.mesh = Merge(scene_, limits_);
@@ -104,6 +106,8 @@ public:
             throw Fail("unsupported_variant", "The model has no triangles of its own, only beams or other shapes that this reader does not support.");
         }
         for (const auto& object : scene_.objects) outside += !object.placed;
+        // In a library only members of a cycle are out of reach.
+        if (emptyBuild && outside) throw cycle();
         auto& report = result.report;
         report = {{"vertices", std::to_string(result.mesh.vertexCount())}, {"triangles", std::to_string(result.mesh.triangleCount())},
             {"unit", unit_}, {"objects", std::to_string(scene_.objects.size())}, {"instances", std::to_string(scene_.instances)}};
@@ -219,7 +223,7 @@ private:
             if (space.empty()) throw Fail("invalid_syntax", "The model requires an extension that it does not declare.");
             bool known = space == coreSpace;
             for (const std::string_view name : {"production/", "material/", "slice/", "beamlattice/", "trianglesets/", "securecontent/"})
-                known = known || space.substr(std::min(family.size(), space.size())).starts_with(name);
+                known = known || (space.starts_with(family) && space.substr(family.size()).starts_with(name));
             if (!known) throw Fail("unsupported_variant", "The model requires an extension that this reader does not support, such as boolean, volumetric or displacement shapes.");
         }
     }

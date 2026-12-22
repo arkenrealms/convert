@@ -129,6 +129,9 @@ void RoundTrips() {
         m = Make(3, 1, 1);
         m.name = "\xff";
         Check(Value(codec.write(m, {}).report, "name_dropped") == "true", "name that is not UTF-8");
+        m.name = "a\xef\xbf\xbf"; // valid UTF-8, but no XML document may hold U+FFFF
+        const auto unnamed = codec.write(m, {});
+        Check(Value(unnamed.report, "name_dropped") == "true" && codec.read(unnamed.bytes, {}).mesh.name.empty(), "name that XML cannot hold");
     }
 }
 
@@ -202,6 +205,10 @@ void ThreeMf() {
     Fails(read, meshed("<vertex x=\"1\" y=\"1\" z=\"1e39\"/>" + v, t), "non_finite_coordinate");
     Fails(read, meshed(v, ""), "no_triangles");
     Fails(read, Simple("", ""), "no_triangles");
+    // A library, too, must not lose the objects of a cycle.
+    const auto loop = Object(2, "<components><component objectid=\"3\"/></components>") + Object(3, "<components><component objectid=\"2\"/></components>");
+    Fails(read, Simple(loop, ""), "component_cycle");
+    Fails(read, Simple(Object(1) + loop, ""), "component_cycle");
     // Everything that is ignored is counted.
     r = Reads(read, Package(Model(" requiredextensions=\"p m b s\"",
         "<metadata name=\"Title\">A &amp; B</metadata><metadata name=\"Designer\">x</metadata><resources>"
@@ -220,6 +227,8 @@ void ThreeMf() {
     Fails(read, Simple(Object(1), "<item objectid=\"1\"/>", " requiredextensions=\"o\""), "unsupported_variant");
     Fails(read, Simple(Object(1), "<item objectid=\"1\"/>", " requiredextensions=\"v\""), "unsupported_variant");
     Fails(read, Simple(Object(1), "<item objectid=\"1\"/>", " requiredextensions=\"q\""), "invalid_syntax");
+    // A foreign name whose tail, behind the length of the 3MF prefix, looks like a known extension.
+    Fails(read, Simple(Object(1), "<item objectid=\"1\"/>", " requiredextensions=\"q\" xmlns:q=\"http://vendor.example/aaaaaaaaaaaaaaaaaaaaaaamaterial/x\""), "unsupported_variant");
     // An extension's elements do not pass for core ones, and core ones may carry a prefix.
     r = Reads(read, Simple(Object(1) + "<v:object id=\"1\"/>", "<item objectid=\"1\"/><v:item objectid=\"9\"/><u:item/>"));
     Check(r.mesh.triangleCount() == 1 && Value(r.report, "extension_elements_ignored") == "3", "vendor elements");
@@ -423,6 +432,10 @@ void Amf() {
              {"curved_edges_ignored", "1"}, {"texture_mapped_triangles", "1"}, {"non_part_volumes_included", "1"}, {"extension_elements_ignored", "1"}, {"lossy_output", "true"}})
         Check(Value(r.report, name) == count, std::string(name) + "=" + Value(r.report, name));
     Check(r.mesh.name == "part", "object name");
+    // The material of a volume is appearance that is lost; one that nothing uses is not.
+    r = Reads(read, amf("<object id=\"1\"><mesh>" + vertices + "<volume materialid=\"5\"><triangle><v1>0</v1><v2>1</v2><v3>2</v3></triangle></volume></mesh></object><material id=\"5\"/>"));
+    Check(Value(r.report, "volumes_with_material") == "1" && Value(r.report, "lossy_output") == "true", "material of a volume");
+    Check(Value(Reads(read, amf(object(1) + "<material id=\"5\"/>")).report, "lossy_output").empty(), "unused material");
     // The compressed form.
     const auto document = amf(object(1));
     r = Reads(read, Zip({{"a/x.AMF", document}, {"thumb.png", "x"}}));

@@ -65,6 +65,7 @@ private:
 // number at all, throws Fail; one too small becomes 0.
 [[nodiscard]] double Number(std::string_view);
 [[nodiscard]] std::uint32_t Index(std::string_view); // 0 .. 2^32 - 2
+// Well-formed UTF-8 without U+FFFE and U+FFFF, which XML does not admit even as references.
 [[nodiscard]] bool ValidUtf8(std::string_view) noexcept;
 // Escapes text for an attribute or element.
 [[nodiscard]] std::string Escape(std::string_view);
