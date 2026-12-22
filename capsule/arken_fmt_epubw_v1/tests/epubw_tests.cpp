@@ -449,7 +449,15 @@ void Content() {
         {"https://h/#a#b", "https://h/#a%23b"}, {"https://h/[1]", "https://h/%5B1%5D"}, {"https://h/\xff\n", "https://h/%FF"}, {"https://h/a\nb", "https://h/a%0Ab"},
         {"javascript:alert(1)", ""}, {"JaVaScRiPt:x", ""}, {"data:text/html,x", ""}, {"file:///etc/passwd", ""}, {"#anchor", ""}, {"page.html", ""},
         {"http:", ""}, {"http://", ""}, {"http:///x", ""}, {"http://a b/", ""}, {"http://h:99999/", ""}, {"http://h:x/", ""}, {"http://[::1/", ""},
-        {"http://h\"onclick/", ""}, {"mailto:", ""}, {"//h/x", ""}, {"java\nscript:x", ""}};
+        {"http://h\"onclick/", ""}, {"mailto:", ""}, {"//h/x", ""}, {"java\nscript:x", ""},
+        // Hosts that are not valid in a URL (EPUBCheck RSC-020).
+        {"http://127.0.0.1/", "http://127.0.0.1/"}, {"http://a.example./", "http://a.example./"}, {"http://[::]/", "http://[::]/"},
+        {"http://[1:2:3:4:5:6:7:8]/", "http://[1:2:3:4:5:6:7:8]/"}, {"http://[::ffff:1.2.3.4]/", "http://[::ffff:1.2.3.4]/"}, {"http://[1::]/", "http://[1::]/"},
+        {"http://b\xc3\xbc" "cher.example/", "http://b\xc3\xbc" "cher.example/"}, {"http://\xe6\x97\xa5\xe6\x9c\xac.example/", "http://\xe6\x97\xa5\xe6\x9c\xac.example/"},
+        {"http://[:::]/", ""}, {"http://[1:2]/", ""}, {"http://[1::2::3]/", ""}, {"http://[1:2:3:4:5:6:7:8:9]/", ""}, {"http://[1:2:3:4:5:6:7:]/", ""},
+        {"http://[::1.2.3]/", ""}, {"http://[]/", ""}, {"http://[12345::]/", ""}, {"http://a..b/", ""}, {"http://./", ""}, {"http://xn--/", ""},
+        {"http://1.2.3.999/", ""}, {"http://1.2.3.4.5/", ""}, {"http://h.1/", ""}, {"http://\xe2\x92\x88/", ""}, {"http://a\xef\xbc\x8f" "b/", ""},
+        {"http://\xcc\x81" "a/", ""}};
     std::uint64_t kept = 0, escaped = 0, dropped = 0;
     d.blocks.clear();
     std::string expected;
@@ -469,6 +477,11 @@ void Content() {
     Check(paragraphs.size() == std::size(links), "one paragraph per link");
     for (std::size_t i = 0; i < paragraphs.size(); ++i)
         Check(Attr(paragraphs[i].Child("a"), "href") == links[i].second && paragraphs[i].DeepText() == "t", std::string("link ") + links[i].first);
+    // A link without text cannot be shown: counted, in a paragraph and in an otherwise empty item or cell.
+    d.blocks = {Make(BlockKind::paragraph, {Run{"a", {}, false, false}, Run{"", "https://h/1", false, false}, Run{"", "https://h/1", true, false}, Run{"b", {}, false, false}}),
+        Make(BlockKind::list_item, {Run{" ", "https://h/2", false, false}})};
+    result = Written(d);
+    Check(result.report.linksDropped == 2 && result.report.links == 0 && result.report.lossy(), "links without text are counted");
 }
 
 void OptionsAndIdentity() {
@@ -502,7 +515,13 @@ void OptionsAndIdentity() {
     }
     rejected("title", [](auto& o) { o.title = std::string(1025, 'x'); });
     rejected("identifier", [](auto& o) { o.identifier = "a b"; });
-    for (const char* v : {"", "e", "en_US", "1a", "en-", "-en", "en--US", "toolonglang", "en US", "x"}) rejected("language", [&](auto& o) { o.language = v; });
+    for (const char* v : {"es-419", "zh-Hant-TW", "zh-cmn-Hans-CN", "de-CH-1996", "sl-rozaj-biske", "en-u-co-phonebk", "de-a-bb-x-y", "x-own", "i-klingon", "sgn-BE-FR", "EN-gb-OED"}) {
+        epubw::Options accepted;
+        accepted.language = v;
+        Check(bool(Written(Document{{P("text")}}, accepted)), std::string("language ") + v);
+    }
+    for (const char* v : {"", "e", "en_US", "1a", "en-", "-en", "en--US", "toolonglang", "en US", "x",
+             "en-a", "en-12", "en-u", "en-x", "en-US-US", "a-b", "i-foo", "en-US-Latn", "en-a-x-b", "de-abcd-efgh"}) rejected("language", [&](auto& o) { o.language = v; });
     for (const char* v : {"", "2024-01-01", "2023-02-29T00:00:00Z", "1900-02-29T00:00:00Z", "2024-13-01T00:00:00Z", "2024-00-01T00:00:00Z", "2024-01-00T00:00:00Z",
              "2024-04-31T00:00:00Z", "2024-01-01T24:00:00Z", "2024-01-01T00:60:00Z", "2024-01-01T00:00:60Z", "2024-01-01T00:00:00+", "0000-01-01T00:00:00Z"})
         rejected("modified", [&](auto& o) { o.modified = v; });

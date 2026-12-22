@@ -82,21 +82,42 @@ bool Visible(std::string_view s) {
 void CheckText(const std::string& value, std::size_t maximum, std::string_view name) {
     if (value.size() > maximum || !Visible(value) || !kit::EscapeXmlText(value)) Throw(Error::invalid_options, std::string(name));
 }
+// RFC 5646 well-formedness: the langtag grammar, private use and the irregular registered tags.
 bool ValidLanguage(std::string_view tag) {
     if (tag.empty() || tag.size() > 64) return false;
-    bool first = true;
+    const auto lowered = Lowered(tag);
+    for (const std::string_view known : {"en-gb-oed", "i-ami", "i-bnn", "i-default", "i-enochian", "i-hak", "i-klingon", "i-lux",
+             "i-mingo", "i-navajo", "i-pwn", "i-tao", "i-tay", "i-tsu", "sgn-be-fr", "sgn-be-nl", "sgn-ch-de"})
+        if (lowered == known) return true;
+    std::vector<std::string_view> parts;
     for (std::size_t start = 0; start <= tag.size();) {
         const auto end = std::min(tag.find('-', start), tag.size());
         const auto part = tag.substr(start, end - start);
         if (part.empty() || part.size() > 8) return false;
         for (const char c : part)
-            if (!Alpha(c) && (first || !Digit(c))) return false;
-        if (first && part.size() == 1 && Lower(part[0]) != 'x' && Lower(part[0]) != 'i') return false;
-        if (first && part.size() == 1 && end == tag.size()) return false;
-        first = false;
+            if (!Alpha(c) && !Digit(c)) return false;
+        parts.push_back(part);
         start = end + 1;
     }
-    return true;
+    const auto letters = [](std::string_view part) { return std::all_of(part.begin(), part.end(), Alpha); };
+    const auto digits = [](std::string_view part) { return std::all_of(part.begin(), part.end(), Digit); };
+    const auto privateUse = [](std::string_view part) { return part == "x" || part == "X"; };
+    std::size_t at = 0;
+    if (!privateUse(parts[0])) {
+        if (parts[0].size() < 2 || !letters(parts[0])) return false;
+        const bool extendable = parts[0].size() <= 3;
+        ++at;
+        for (int i = 0; extendable && i < 3 && at < parts.size() && parts[at].size() == 3 && letters(parts[at]); ++i) ++at;
+        if (at < parts.size() && parts[at].size() == 4 && letters(parts[at])) ++at; // Script.
+        if (at < parts.size() && ((parts[at].size() == 2 && letters(parts[at])) || (parts[at].size() == 3 && digits(parts[at])))) ++at; // Region.
+        while (at < parts.size() && (parts[at].size() >= 5 || (parts[at].size() == 4 && Digit(parts[at][0])))) ++at; // Variants.
+        while (at < parts.size() && parts[at].size() == 1 && !privateUse(parts[at])) { // Extensions.
+            const auto singleton = at++;
+            while (at < parts.size() && parts[at].size() >= 2) ++at;
+            if (at == singleton + 1) return false;
+        }
+    }
+    return at == parts.size() || (privateUse(parts[at]) && at + 1 < parts.size());
 }
 bool ValidTimestamp(std::string_view s) {
     constexpr std::string_view shape = "0000-00-00T00:00:00Z";
@@ -125,31 +146,87 @@ bool RightToLeft(std::string_view language) {
 // An absolute http, https, ftp, mailto or tel reference as a valid URL string, or nothing
 // (relative references, other schemes, invalid hosts). Characters a URL may not contain
 // are percent-encoded.
+bool ValidIpv4(std::string_view host) {
+    int octets = 0;
+    for (std::size_t start = 0; start <= host.size(); ++octets) {
+        const auto end = std::min(host.find('.', start), host.size());
+        const auto part = host.substr(start, end - start);
+        if (part.empty() || part.size() > 3 || (part.size() > 1 && part[0] == '0') || !std::all_of(part.begin(), part.end(), Digit)) return false;
+        if (part.size() == 3 && part > "255") return false;
+        start = end + 1;
+    }
+    return octets == 4;
+}
+bool ValidIpv6(std::string_view host) {
+    int groups = 0;
+    bool compressed = false;
+    std::size_t at = 0;
+    if (host.substr(0, 2) == "::") { compressed = true; at = 2; }
+    while (at < host.size()) {
+        const auto end = std::min(host.find(':', at), host.size());
+        const auto part = host.substr(at, end - at);
+        if (end == host.size() && part.find('.') != std::string_view::npos) {
+            if (!ValidIpv4(part)) return false;
+            groups += 2;
+            break;
+        }
+        if (part.empty() || part.size() > 4 || !std::all_of(part.begin(), part.end(), Hex)) return false;
+        ++groups;
+        if (end == host.size()) break;
+        at = end + 1;
+        if (at == host.size()) return false; // A single trailing colon.
+        if (host[at] == ':') {
+            if (compressed) return false;
+            compressed = true;
+            ++at;
+        }
+    }
+    return compressed ? groups < 8 : groups == 8;
+}
+// Non-ASCII host characters: without the IDNA tables, the blocks of punctuation, symbols and
+// compatibility forms that it disallows or maps to something else are refused.
+bool HostCharacter(std::uint32_t code, bool labelStart) {
+    return code >= 0xc0 && code != 0xd7 && code != 0xf7 && !(labelStart && code >= 0x300 && code <= 0x36f)
+        && !(code >= 0x2000 && code <= 0x25ff) && !(code >= 0x2ff0 && code <= 0x3004) && !(code >= 0x3008 && code <= 0x3020)
+        && !(code >= 0x3200 && code <= 0x33ff) && !(code >= 0xe000 && code <= 0xf8ff) && !(code >= 0xfe00 && code <= 0xffff)
+        && code < 0xe0000;
+}
+bool ValidHost(std::string_view host) {
+    if (!host.empty() && host.back() == '.') host.remove_suffix(1);
+    std::string_view label;
+    for (std::size_t start = 0; start <= host.size();) {
+        const auto end = std::min(host.find('.', start), host.size());
+        label = host.substr(start, end - start);
+        if (label.empty() || Lowered(label) == "xn--") return false;
+        for (std::size_t i = 0; i < label.size();) {
+            std::uint32_t code = 0;
+            const auto length = DecodeUtf8(label, i, code);
+            if (!length || (code >= 0x80 && !HostCharacter(code, i == 0))) return false;
+            if (code < 0x80 && !Alpha(label[i]) && !Digit(label[i]) && label[i] != '-' && label[i] != '_') return false;
+            i += length;
+        }
+        start = end + 1;
+    }
+    // A host whose last label is a number is read as an IPv4 address.
+    const bool number = std::all_of(label.begin(), label.end(), Digit)
+        || (label.size() >= 2 && label[0] == '0' && Lower(label[1]) == 'x' && std::all_of(label.begin() + 2, label.end(), Hex));
+    return !number || ValidIpv4(host);
+}
 bool ValidAuthority(std::string_view authority) {
     if (const auto at = authority.rfind('@'); at != std::string_view::npos) {
         for (const char c : authority.substr(0, at))
             if (!Alpha(c) && !Digit(c) && std::string_view("-._~!$&'()*+,;=:%").find(c) == std::string_view::npos) return false;
         authority.remove_prefix(at + 1);
     }
-    std::string_view host = authority, port;
+    std::string_view port;
     if (!authority.empty() && authority.front() == '[') {
         const auto end = authority.find(']');
-        if (end == std::string_view::npos || end < 3) return false;
-        for (const char c : authority.substr(1, end - 1))
-            if (!Hex(c) && c != ':' && c != '.') return false;
+        if (end == std::string_view::npos || !ValidIpv6(authority.substr(1, end - 1))) return false;
         port = authority.substr(end + 1);
     } else {
         const auto colon = authority.find(':');
-        host = authority.substr(0, colon);
         if (colon != std::string_view::npos) port = authority.substr(colon);
-        if (host.empty() || host.front() == '.') return false;
-        for (std::size_t i = 0; i < host.size();) {
-            std::uint32_t code = 0;
-            const auto length = DecodeUtf8(host, i, code);
-            if (!length || (code >= 0x80 && !Visible(host.substr(i, length)))) return false;
-            if (code < 0x80 && !Alpha(host[i]) && !Digit(host[i]) && host[i] != '-' && host[i] != '.' && host[i] != '_') return false;
-            i += length;
-        }
+        if (!ValidHost(authority.substr(0, colon))) return false;
     }
     if (port.empty()) return true;
     if (port.front() != ':' || port.size() > 6) return false;
@@ -597,7 +674,11 @@ private:
         return false;
     }
     void Inline(const Runs& runs) {
-        if (!HasText(runs)) return;
+        if (!HasText(runs)) {
+            for (std::size_t i = 0; i < runs.size(); ++i)
+                if (!runs[i].link.empty() && (i == 0 || runs[i].link != runs[i - 1].link)) ++report_.linksDropped;
+            return;
+        }
         const bool preserve = SignificantSpace(runs);
         if (preserve) { body_ += "<span class=\"ws\">"; ++report_.preservedWhitespace; }
         char previous = 0;
@@ -607,7 +688,11 @@ private:
             auto end = i;
             bool any = false;
             while (end < runs.size() && runs[end].link == target) any = !runs[end++].text.empty() || any;
-            if (!any) { i = end; continue; }
+            if (!any) { // A link without text has nothing to show.
+                if (!target.empty()) ++report_.linksDropped;
+                i = end;
+                continue;
+            }
             std::optional<std::string> url;
             if (!target.empty()) {
                 url = UrlFor(target);

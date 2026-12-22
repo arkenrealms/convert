@@ -51,7 +51,7 @@ EPUB/package.opf               metadata, manifest, spine
 | --- | --- | --- |
 | `title` | text, 1-1024 bytes | first heading, else "Untitled" |
 | `author` | text, 1-1024 bytes | none |
-| `language` | BCP 47 tag | `en` |
+| `language` | BCP 47 tag, well-formed by RFC 5646 | `en` |
 | `identifier` | text, 1-256 bytes, no white space | from the content |
 | `modified` | `CCYY-MM-DDThh:mm:ssZ` | `2000-01-01T00:00:00Z` |
 | `split_level` | 1-3 | 1 |
@@ -62,7 +62,9 @@ EPUB/package.opf               metadata, manifest, spine
 
 `links_dropped`: the text stays, the target does not. Only absolute http, https, ftp, mailto and tel
 targets with a valid host are written, so relative targets, anchors, `javascript:`, `data:` and
-`file:` are dropped. `links_escaped`: characters a URL may not contain were percent-encoded.
+`file:` are dropped, and so are links without text. Hosts that a URL parser refuses are not valid:
+empty labels, malformed IPv6, a numeric last label unless the host is four decimal octets, and
+non-ASCII punctuation, compatibility forms and (at a label start) combining marks. `links_escaped`: characters a URL may not contain were percent-encoded.
 `replaced_characters`: invalid UTF-8 bytes and characters XML cannot carry became U+FFFD.
 `code_languages_dropped`: labels with white space, over 256 bytes or not valid text. Any of these
 four marks the result `lossy_output`. Also reported: `empty_blocks_dropped`, `list_level_gaps`,
@@ -90,6 +92,9 @@ linear in the model; there is no recursion.
 - `Fmt.epubw.Oracle` (`tests/epub_oracle.py`): about 200 books through Python `zipfile`, expat and
   `html.parser` (the HTML reading must nest and read like the XML one), `unzip -t` and `7z t`.
 - Both pass under AddressSanitizer and UBSan.
+- EPUBCheck 5.4.0 (not run by the tests, it needs Java): no error or warning in the 196 books of
+  `--emit`, 55 edge-case books (hosts, language tags, odd characters, tables, files past 1 MiB)
+  and 54 books made from epub3-samples, mammoth.js, python-docx and ebooklib files.
 - Corpus (shallow clones, not committed), read by the built-in extractors, written, validated, read
   back equal, then checked by the Python oracle (`--corpus`, `--check`):
 
@@ -102,8 +107,8 @@ linear in the model; there is no recursion.
 
 ## Known gaps
 
-1. Not checked with EPUBCheck: installing Java and running its release was not permitted where this
-   was written. Conformance rests on the two validators above; run EPUBCheck when it is available.
+1. Non-ASCII link hosts are filtered by character block, not by the full IDNA tables, so an unusual
+   host that IDNA disallows can still be written.
 2. The model has no images, footnotes, covers or cell spans, so books have none.
 3. Chapters are not split at level 2 when a document has no level-1 heading; use `split_level`.
 4. A single list or table larger than 1 MiB stays in one file, which some reading devices load slowly.
