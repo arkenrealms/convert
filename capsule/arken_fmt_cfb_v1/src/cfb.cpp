@@ -167,13 +167,18 @@ struct File::Parser {
         if (sectors.size() != declaredFat) ++f.anomalies_;
         if (sectors.empty()) return Error::corrupt_fat;
         f.fat_.reserve(static_cast<std::size_t>(std::min<std::uint64_t>(f.sectorCount_, std::uint64_t(sectors.size()) * perSector)));
+        std::vector<bool> used(static_cast<std::size_t>(f.sectorCount_));
         for (const auto sector : sectors) {
             if (f.fat_.size() >= f.sectorCount_) break; // the rest describes sectors past the end of the file
+            if (used[sector]) return Error::corrupt_fat; // a repeat maps streams to the wrong sectors
+            used[sector] = true;
             if (!whole(sector)) return Error::truncated;
             for (std::uint32_t i = 0; i < perSector && f.fat_.size() < f.sectorCount_; ++i)
                 f.fat_.push_back(Le32(source, offset(sector) + std::uint64_t(i) * 4));
-            if (sector < f.fat_.size() && f.fat_[sector] != fatSector) ++f.anomalies_;
         }
+        // Checked once the table is complete: a FAT sector is often described by a later one.
+        for (const auto sector : sectors)
+            if (sector < f.fat_.size() && f.fat_[sector] != fatSector) ++f.anomalies_;
         return Error::none;
     }
 
@@ -481,6 +486,7 @@ ArchiveResult ToArchive(const File& file, std::uint64_t maximumBytes) noexcept {
             }
             if (entry.modified) {
                 out.hasModified = true;
+                if (entry.modified % 10'000'000) ++result.timestampsRounded;
                 out.modifiedUnixSeconds = static_cast<std::int64_t>(entry.modified / 10'000'000) - 11'644'473'600;
             }
             result.archive.entries.push_back(std::move(out));

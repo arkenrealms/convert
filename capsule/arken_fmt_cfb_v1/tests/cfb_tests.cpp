@@ -251,7 +251,7 @@ void Structures() {
                 Is(file.read(cfb::noEntry).error, cfb::Error::not_found, "missing index");
                 Is(file.read("").error, cfb::Error::not_a_stream, "root read");
                 const auto archive = cfb::ToArchive(file, 1 << 24);
-                Check(bool(archive) && archive.streams == 68 && archive.storages == 4 && archive.namesEscaped == 2, "archive counts");
+                Check(bool(archive) && archive.streams == 68 && archive.storages == 4 && archive.namesEscaped == 2 && archive.timestampsRounded == 0, "archive counts");
                 bool escaped = false, dated = false;
                 for (const auto& entry : archive.archive.entries) {
                     escaped |= entry.path == "50%25%3Aa%5Cb";
@@ -358,10 +358,34 @@ void Rejections() {
     anomalies(56, 512, 4);
     anomalies(44, 99, 4);
     anomalies(64, 77, 4);
+    // The first FAT sector is described by a later one: its marker is still checked.
+    Check(built.fatSectors.size() > 1 && built.fatSectors[0] >= 128, "test file needs a FAT sector past the first table part");
+    anomalies(built.at(built.fatSectors[built.fatSectors[0] / 128]) + built.fatSectors[0] % 128 * 4, endMark, 4);
+    // A FAT sector listed twice would map streams to the wrong sectors without any broken link.
+    {
+        const std::vector<Node> two{Stream(u"a", Pattern(80'000, 1)), Stream(u"b", Pattern(9'000, 2))};
+        auto repeated = Build(two);
+        // Move the directory to sector 0 (the start of "a", emptied) so that it stays readable.
+        std::copy_n(repeated.bytes.begin() + static_cast<std::ptrdiff_t>(repeated.at(repeated.directory[0])), 512, repeated.bytes.begin() + 512);
+        Put(repeated.bytes, 48, 0, 4);
+        Put(repeated.bytes, repeated.at(repeated.fatSectors[0]), endMark, 4);
+        Put(repeated.bytes, 512 + 128 + 120, 0, 4);
+        {
+            const auto moved = cfb::Open(repeated.bytes);
+            Check(moved.file.read("b").bytes == two[1].data, "moved directory");
+        }
+        Put(repeated.bytes, 80, repeated.fatSectors[0], 4);
+        Is(cfb::Open(repeated.bytes).error, cfb::Error::corrupt_fat, "FAT sector listed twice");
+    }
     // Orphans, repaired names, duplicates.
     const auto cut = with(built.slot(top) + 68, freeMark, 4);
     const auto orphan = cfb::Open(cut);
     Check(bool(orphan) && orphan.file.orphanEntries() > 0, "orphans not counted");
+    auto fraction = Storage(u"f", {});
+    fraction.modified = 116444736000000000ull + 15'000'000; // 1970-01-01 00:00:01.5
+    const auto fractionBytes = Build({fraction}).bytes;
+    const auto rounded = cfb::ToArchive(cfb::Open(fractionBytes).file, 1 << 20);
+    Check(bool(rounded) && rounded.timestampsRounded == 1 && rounded.archive.entries[0].modifiedUnixSeconds == 1, "rounded time not counted");
     const auto odd = Build({Stream(u"a\xd800" u"b", {})});
     const auto repaired = cfb::Open(odd.bytes);
     Check(bool(repaired) && repaired.file.entries()[1].name == "a\xef\xbf\xbd" "b" && repaired.file.entries()[1].nameRepaired, "surrogate");
