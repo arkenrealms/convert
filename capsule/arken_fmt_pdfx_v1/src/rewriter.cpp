@@ -1,4 +1,5 @@
 #include "rewriter.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include "arken_fmt_pdf_v1/src/crypto.hpp"
 #include <algorithm>
 #include <array>
@@ -33,7 +34,7 @@ std::string Real(double value) {
     if (size >= 1) decimals = std::max(1, 11 - static_cast<int>(std::floor(std::log10(size))));
     else if (size > 0) decimals = std::min(15, 11 - static_cast<int>(std::floor(std::log10(size))));
     std::array<char, 512> buffer{};
-    const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::fixed, decimals);
+    const auto result = arken::number_text::ToChars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::fixed, decimals);
     if (result.ec != std::errc{}) return "0";
     std::string out(buffer.data(), result.ptr);
     while (out.size() > 2 && out.back() == '0' && out[out.size() - 2] != '.') out.pop_back();
