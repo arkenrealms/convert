@@ -28,10 +28,15 @@ def dump(path, out):
     db = sqlite3.connect("file:%s?mode=ro&immutable=1" % path, uri=True)
     collations(db)
     db.text_factory = lambda raw: raw.decode("utf-8", "replace")
-    names = [n for n, sql in db.execute("SELECT name, sql FROM sqlite_schema WHERE type='table' ORDER BY rowid")
+    names = [(n, sql) for n, sql in db.execute("SELECT name, sql FROM sqlite_schema WHERE type='table' ORDER BY rowid")
              if not n.lower().startswith("sqlite_") and not sql.lower().startswith("create virtual")]
-    for name in names:
-        cursor = db.execute('SELECT * FROM "%s" NOT INDEXED' % name.replace('"', '""'))
+    for name, sql in names:
+        scan = "NOT INDEXED"
+        if "without rowid" in sql.lower():  # before SQLite 3.51 NOT INDEXED may still scan a covering index
+            key = db.execute("SELECT name FROM pragma_index_list(?) WHERE origin='pk'", (name,)).fetchone()
+            if key:
+                scan = 'INDEXED BY "%s"' % key[0].replace('"', '""')
+        cursor = db.execute('SELECT * FROM "%s" %s' % (name.replace('"', '""'), scan))
         columns = [c[0] for c in cursor.description]
         rows = cursor.fetchall()
         out.write("T %s %d %s\n" % (name.encode().hex(), len(rows), " ".join(c.encode().hex() for c in columns)))
