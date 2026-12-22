@@ -51,6 +51,7 @@ struct Stats {
     // Other stories, not returned.
     std::uint64_t footnoteCharacters = 0, headerCharacters = 0, macroCharacters = 0, annotationCharacters = 0,
         endnoteCharacters = 0, textBoxCharacters = 0, headerTextBoxCharacters = 0;
+    std::uint64_t unassignedCharacters = 0; // stored after the last declared story: the header is probably damaged
     // Dropped or approximated in the main story.
     std::uint64_t pictures = 0, drawings = 0, noteReferences = 0, annotationReferences = 0;
     std::uint64_t deletedCharacters = 0, hiddenCharacters = 0; // hidden text is kept
