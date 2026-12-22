@@ -286,6 +286,7 @@ private:
             if (decoded.dangling) context_.defect("damaged_base64_parts", "corrupt_encoding", "A base64 part is damaged (option lossy=true keeps what can be decoded).");
             if (decoded.missingPadding) context_.count("base64_padding_missing");
             context_.count("base64_characters_ignored", decoded.ignored);
+            context_.count("base64_pieces_joined", decoded.joined);
             part.data = std::move(decoded.bytes);
         } else if (encoding == "quoted-printable" || encoding == "quoted printable" || encoding == "quoted_printable" || encoding == "quotedprintable") {
             auto decoded = DecodeQuotedPrintable(body);

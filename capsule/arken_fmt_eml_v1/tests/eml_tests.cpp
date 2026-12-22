@@ -175,7 +175,11 @@ void Encodings() {
     Equal(Body(b64, "aGVs\nbG8 gd29ybGQ=\n"), "hello world", "base64");
     Equal(Body(b64, "aGVs*bG8=\n-- \nlist footer"), "hello", "base64 with noise");
     Equal(Report(Arc(WithBody(b64, "aGVs*bG8=\n-- \nlist footer")).report, "base64_characters_ignored"), "13", "ignored characters are counted");
+    Equal(Body(b64, "aGVsbG8=\nIHdvcmxk\nIQ==\nIQ==\n"), "hello world!!", "separately padded base64 pieces");
+    Equal(Report(Arc(WithBody(b64, "aGVsbG8=\nIHdvcmxk\nIQ==\nIQ==\n")).report, "base64_pieces_joined"), "2", "joined pieces are counted");
+    Equal(Body(b64, "aGVsbG8=\nIHdvcmxk\nIQ="), "hello", "an incomplete remainder is not data");
     Equal(Body("Content-Transfer-Encoding: x-uuencode\n", "begin 644 a.txt\n#0V%T\n`\nend\n"), "Cat", "uuencode");
+    Equal(Code(WithBody("Content-Transfer-Encoding: x-uuencode\n", "begin 644 a\n#0V%T\n`\nend\nbegin 644 b\n#0V%T\n`\nend\n")), "truncated", "a second uuencoded file is not lost silently");
     Equal(Body("Content-Transfer-Encoding: 8bit\n", "a\r\nb\r\n"), "a\nb\n", "8bit");
     Equal(Code(WithBody("Content-Transfer-Encoding: rot13\n", "x")), "unsupported_transfer_encoding", "unknown encoding");
     Equal(Body("Content-Transfer-Encoding: rot13\n", "x", true), "x", "unknown encoding, lossy");
@@ -295,6 +299,8 @@ void Html() {
         {"<pre>a\n  b</pre>", "p:a\n  b\n"}, {"&lt;&amp;&eacute;&copy&#8364;&#x80;&#0;&bogus;&nbsp;x &", "p:<&\xc3\xa9\xc2\xa9\xe2\x82\xac\xe2\x82\xac\xef\xbf\xbd&bogus;\xc2\xa0x &\n"},
         {"a<!-- <p>no</p> -->b<!DOCTYPE x>c<?php ?>d", "p:abcd\n"}, {"1 < 2 <3", "p:1 < 2 <3\n"}, {"<p>&nbsp;</p><p> </p>x", "p:x\n"},
         {"<img src=x alt='A cat'>!", "p:A cat!\n"}, {"x<a href=\"unfinished", "p:x\n"}, {"x<script>never", "p:x\n"}, {"x<!-- never", "p:x\n"}, {"</b></ul></blockquote>x", "p:x\n"},
+        {"<a href='?a=1&copy=2&reg=x&amp;b&eacute;'>t</a>", "p:[t](?a=1&copy=2&reg=x&b\xc3\xa9)\n"},
+        {"<a href=u>a<b></b>b</a><a href=u>c</a><a href=v>d</a>e", "p:[abc](u)[d](v)e\n"},
         {"<a title='>' href=http://e.com/>t</a>", "p:[t](http://e.com/)\n"}};
     for (const auto& [in, out] : cases) Equal(html(in), out, std::string("html ") + in);
     Equal(Report(Doc("Subject: s\nContent-Type: text/html\n\nx<img src=a>y<a href=\"cut").report, "html_images_not_shown"), "1", "image count");
@@ -321,6 +327,11 @@ void Mailboxes() {
     Check(Report(r.report, "messages") == "4" && Report(r.report, "from_lines_unescaped") == "2" && Report(r.report, "unescaped_from_lines_kept") == "1", "mailbox report");
     Check(Entry(eml::ReadMbox(In(box), false), "0001.eml").find("\n>From y\n>>From z\n") != std::string::npos, "unescape_from=false ignored");
     Equal(eml::ReadMbox(In("Subject: x\n\n")).failure->code, "not_mbox", "not a mailbox");
+    for (const char* prose : {"From here to eternity\nis a film.\n", "From \n", "From a@example.com\n"}) {
+        const auto r = eml::ReadMbox(In(prose));
+        Check(r.failure && r.failure->code == "not_mbox", std::string("prose read as a mailbox: ") + prose);
+    }
+    Check(bool(eml::ReadMbox(In("From a@example.com\nSubject: x\n\ny\n"))), "undated first separator");
     eml::Limits limits;
     limits.maximumMessages = 4;
     Check(bool(eml::ReadMbox(In(box), true, limits)), "message limit too tight");
@@ -395,6 +406,10 @@ void Bounds() {
     std::string bomb = "Subject: s\nContent-Type: text/html\n\n<a href='http://" + std::string(100000, 'x') + "'>";
     for (int i = 0; i < 100000; ++i) bomb += "<b>a</b>b";
     Equal(Doc(bomb).failure->code, "model_limit", "link amplification");
+    // One long link over many style changes that start no run is not compared at each of them.
+    std::string restyled = "Subject: s\nContent-Type: text/html\n\n<a href='http://" + std::string(4'000'000, 'x') + "'>";
+    for (int i = 0; i < 1'000'000; ++i) restyled += "x<b></b>";
+    Check(Outline(Doc(restyled).document, 1).size() > 5'000'000, "long link over many style changes");
     // Shapes that would be quadratic in a careless reader.
     for (const char* unit : {"=?", "=?a?q?", "(", "\"", ";a*=", "<!--", "<a ", "<a b=\"", "</", "&", "&#", "<script>", "<ul>", "<b>", "<br>", "\\", "--b\n", "a:\n", "<td>", "From \n"}) {
         std::string many;
@@ -406,7 +421,7 @@ void Bounds() {
         (void)Doc("Subject: s\nContent-Type: text/html\n\n" + many, true);
         (void)Doc("Subject: s\nContent-Type: multipart/mixed; boundary=b\n\n" + many, true);
         (void)Arc(many);
-        (void)eml::ReadMbox(In("From \n" + many));
+        (void)eml::ReadMbox(In("From a\nSubject: x\n\n" + many));
         ++checks;
     }
 }
