@@ -47,6 +47,7 @@ std::vector<IndexEntry> ReadIndex(const Database& db, const Header& h, std::uint
         tags.push_back(Tag{U8(table, p), U8(table, p + 1), U8(table, p + 2), U8(table, p + 3) == 1});
 
     std::vector<IndexEntry> entries;
+    // Tags and values together: a tag may hold no value at all and still takes memory.
     std::uint64_t valueBudget = limits.maximumItems > 1u << 24 ? std::uint64_t(1) << 26 : limits.maximumItems * 4;
     for (std::uint32_t r = 1; r <= recordCount; ++r) {
         const auto record = db.records[h.base + at + r];
@@ -76,9 +77,12 @@ std::vector<IndexEntry> ReadIndex(const Database& db, const Header& h, std::uint
                 else pending.push_back({&tag, value >> std::countr_zero(tag.mask), 0});
             }
             for (const auto& item : pending) {
+                if (valueBudget == 0) Fail(Error::item_limit);
+                --valueBudget;
                 std::vector<std::uint32_t> values;
                 const auto read = [&] {
-                    if (valueBudget-- == 0) Fail(Error::item_limit);
+                    if (valueBudget == 0) Fail(Error::item_limit);
+                    --valueBudget;
                     values.push_back(Varint(raw, p));
                 };
                 if (item.count) {
@@ -108,13 +112,16 @@ std::uint64_t Decimal(std::string_view digits) {
 }
 
 // An insertion point inside a tag is moved behind it (some books have such offsets).
-std::size_t OutsideTag(const std::string& text, std::size_t at) {
+// Adds the bytes it looked at to `searched`.
+std::size_t OutsideTag(const std::string& text, std::size_t at, std::uint64_t& searched) {
     constexpr std::size_t window = 4096;
     const std::string_view view(text);
     const auto from = at > window ? at - window : 0;
     const auto open = view.substr(from, at - from).find_last_of("<>");
+    searched += at - from - (open == std::string_view::npos ? 0 : open);
     if (open == std::string_view::npos || view[from + open] != '<') return at;
     const auto close = view.substr(at, window).find_first_of("<>");
+    searched += close == std::string_view::npos ? window : close;
     if (close == std::string_view::npos || view[at + close] != '>') return at;
     return at + close + 1;
 }
@@ -136,7 +143,8 @@ Kf8Text ReassembleKf8(const Database& db, const Header& h, const std::string& te
             for (std::uint32_t i = 0; i < count; ++i) {
                 const std::uint64_t start = Be32(record, table + 8 * std::size_t(i), bad), end = Be32(record, table + 8 * std::size_t(i) + 4, bad);
                 if (start != previous || end < start || end > text.size()) Fail(bad);
-                if (i == 0) flow = flow.substr(0, static_cast<std::size_t>(end));
+                // Text behind the end of the last flow belongs to that flow.
+                if (i == 0 && count > 1) flow = flow.substr(0, static_cast<std::size_t>(end));
                 previous = end;
             }
             result.otherFlows = count - 1;
@@ -172,7 +180,7 @@ Kf8Text ReassembleKf8(const Database& db, const Header& h, const std::string& te
             if (insert < position || insert - position > part.size()) Fail(bad);
             const auto piece = Slice(flow, cursor, size, bad);
             auto at = static_cast<std::size_t>(insert - position);
-            const auto outside = OutsideTag(part, at);
+            const auto outside = OutsideTag(part, at, moved);
             if (outside != at) ++result.relocated;
             at = outside;
             moved += part.size() - at;
