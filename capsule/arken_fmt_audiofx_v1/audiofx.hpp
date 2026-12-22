@@ -21,6 +21,9 @@ inline constexpr double stopbandAttenuationDb = 115.0;
 
 inline constexpr std::uint32_t minimumTargetRate = 8000, maximumTargetRate = 384000;
 inline constexpr std::uint32_t maximumSourceRate = 768000; // only when resampling
+// A result above freeResultSamples (frames * channels) may hold at most maximumExpansion times
+// the source frames: a tiny file that declares 1 Hz cannot demand minutes of filtering.
+inline constexpr std::uint64_t maximumExpansion = 96, freeResultSamples = 4ull * 1024 * 1024;
 
 enum class Error : std::uint32_t {
     none, invalid_audio, invalid_option, channel_limit, sample_rate_limit, sample_limit,

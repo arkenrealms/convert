@@ -72,7 +72,8 @@ may have 4 to 32 bits.
 
 `tpdf` adds triangular noise of +/- 1 output step (RMS 0.41) from a counter-based generator with a
 fixed seed: it depends only on channel and frame, so output is reproducible and channels are
-uncorrelated. It is skipped (`dither: not_needed`) when every result is exact. Silent speakers
+uncorrelated. It is skipped (`dither: not_needed`) when every result is exact (widening, or stereo to
+mono into a wider depth). Silent speakers
 created by a mono mapping stay silent. No noise shaping.
 
 ## Report
@@ -90,6 +91,7 @@ created by a mono mapping stay silent. No noise shaping.
 | `unsupported_channel_mapping` | any other channel change (5.1 to mono, stereo to 5.1, ...) |
 | `unsupported_channel_layout` | a declared mask that the mapping does not cover (7.1 wide, ...) |
 | `sample_limit` | source or result above `maximumModelBytes / 4` samples, checked before allocating |
+| `sample_limit` | result above 4 Mi samples and more than 96 times the source length (a tiny file declaring 1 Hz would otherwise cost a minute of filtering); sources of 4000 Hz and up never reach this |
 | `sample_rate_limit` | rate 0, or resampling a source above 768000 Hz |
 | `channel_limit` | 0 or more than 64 source channels |
 | `audio_too_short` | the result would round to zero frames |
