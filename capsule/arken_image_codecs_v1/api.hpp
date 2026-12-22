@@ -42,7 +42,8 @@ struct DecodeResult {
     explicit operator bool() const noexcept {return issue.code==DecodeError::none;}
 };
 // One image per call; Image::frameCount reports how many the source holds.
-// GIF: first frame only (frameCount = image descriptors). ICO/CUR: frameIndex selects a
+// GIF: first frame only (frameCount = image descriptors); pixels it leaves undrawn are
+// transparent. ICO/CUR: frameIndex selects a
 // rendition in preference order, largest area first; AND masks become alpha. WebP: VP8/VP8L stills and the first
 // animation frame (frameIndex 0 only) composited on a transparent canvas; ICC applied,
 // Exif/XMP ignored.
@@ -50,9 +51,12 @@ struct DecodeResult {
 // planar, none/LZW/Deflate/PackBits/new-style JPEG, orientation applied; gray, palette,
 // RGB, CMYK and YCbCr with ICC applied. 16-bit TIFF/PNG decode only with
 // allowPng16BitRenderingDerivative (rounded to RGBA8, sourceBitsPerChannel=16).
-// JPEG: Exif orientation, ICC and Adobe CMYK/YCCK applied; arithmetic, lossless and
-// 12-bit JPEG reject. PNG: sRGB, iCCP, cHRM/gAMA applied.
-// BMP: OS/2 and V1-V5 headers, RLE4/RLE8, bitfields, calibrated or embedded colour.
+// JPEG: Exif orientation (damaged Exif is ignored), ICC and Adobe CMYK/YCCK applied; bytes
+// after the primary image's EOI (gain maps, MPO images, trailers) are ignored; arithmetic,
+// lossless and 12-bit JPEG reject. PNG: sRGB, iCCP, cHRM/gAMA applied; an APNG decodes as its
+// default image (frameCount = animation frames, plus one for a separate default image).
+// BMP: OS/2 1.x and 2.x and V1-V5 headers, 1-32 bits, RLE4/RLE8, bitfields, calibrated or
+// embedded colour. TGA: colour-mapped, 15/16/24/32-bit, gray and gray+alpha, raw or RLE.
 // HEIF and AVIF: see HEIF_NOTES.md and AVIF_NOTES.md (compiled-in qualification only).
 // Unsupported variants are typed rejections, never partial images.
 [[nodiscard]] DecodeResult DecodeImage(Format format,std::span<const std::byte> bytes,

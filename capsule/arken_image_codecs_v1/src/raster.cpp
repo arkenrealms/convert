@@ -295,7 +295,37 @@ DecodeError png_inflate_shape(Bytes bytes,std::uint32_t width,std::uint32_t heig
     std::vector<char> filtered(static_cast<std::size_t>(extent));
     const auto decoded=stbi_zlib_decode_buffer(filtered.data(),static_cast<int>(extent),
         reinterpret_cast<const char*>(compressed.data()),static_cast<int>(compressed.size()));
-    return decoded==static_cast<int>(extent)?DecodeError::none:DecodeError::invalid_layout;
+    if(decoded!=static_cast<int>(extent))return DecodeError::invalid_layout;
+    // stb expands an index beyond PLTE from an uninitialised table, so the pixels
+    // would differ between runs. Reconstruct the indices of a palette shorter than
+    // the bit depth allows and reject any that has no entry.
+    std::uint32_t colours=0;
+    if(type==3)for(std::size_t at=8;at<bytes.size();at+=std::size_t(be32(bytes,at))+12)
+        if(be32(bytes,at+4)==0x504c5445u)colours=be32(bytes,at)/3;
+    if(type==3&&depth<=8&&colours<(1u<<depth)){
+        auto* row=reinterpret_cast<std::uint8_t*>(filtered.data());
+        for(unsigned pass=0;pass<(interlaced?7u:1u);++pass){
+            const auto w=interlaced?(width>x0[pass]?(width-x0[pass]+dx[pass]-1)/dx[pass]:0):width;
+            const auto h=interlaced?(height>y0[pass]?(height-y0[pass]+dy[pass]-1)/dy[pass]:0):height;
+            if(!w||!h)continue;
+            const auto stride=(std::size_t(w)*depth+7)/8;
+            for(std::uint32_t y=0;y<h;++y,row+=stride+1){
+                const unsigned filter=row[0];
+                if(filter>4)return DecodeError::invalid_layout;
+                auto* line=row+1;const auto* prior=y?line-stride-1:nullptr;
+                for(std::size_t x=0;x<stride;++x){
+                    const int left=x?line[x-1]:0,up=prior?prior[x]:0,corner=prior&&x?prior[x-1]:0;
+                    const int predictor=filter==0?0:filter==1?left:filter==2?up:filter==3?(left+up)/2:stbi__paeth(left,up,corner);
+                    line[x]=static_cast<std::uint8_t>(line[x]+predictor);
+                }
+                for(std::uint32_t x=0;x<w;++x){
+                    const auto bit=std::size_t(x)*depth;
+                    if(((line[bit/8]>>(8-depth-bit%8))&((1u<<depth)-1))>=colours)return DecodeError::invalid_palette;
+                }
+            }
+        }
+    }
+    return DecodeError::none;
 }
 // Walks the complete GIF block structure (bounded sub-block chains, colour
 // tables, extensions and image descriptors) and counts frames. Only the first
@@ -640,13 +670,14 @@ DecodeResult DecodeBmp(Bytes bytes,const DecodeOptions& options){
     if(bytes.size()<2||U8(bytes,0)!='B'||U8(bytes,1)!='M')return Failure(DecodeError::wrong_magic);
     if(bytes.size()<18)return Failure(DecodeError::truncated);
     const auto declaredSize=U32(bytes,2),offset=U32(bytes,10),dib=U32(bytes,14);
-    // bfSize below the pixel offset cannot be a file size: OS/2 writers store the
-    // header size there and others zero. The pixel extent is still checked.
-    const auto fileSize=declaredSize<offset?static_cast<std::uint32_t>(bytes.size()):declaredSize;
+    // A bfSize past the end is a truncation. One that is too small is a writer's
+    // mistake (OS/2 writers store the header size, others zero, GIMP 16 bytes too
+    // few for V5): the pixel extent is checked against the bytes that exist.
+    const auto fileSize=static_cast<std::uint32_t>(bytes.size());
     const bool os2=dib==16||dib==64;
     if(!os2&&dib!=12&&dib!=40&&dib!=52&&dib!=56&&dib!=108&&dib!=124)return Failure(DecodeError::invalid_layout,14);
     if(!Range(bytes,14,dib))return Failure(DecodeError::truncated,14);
-    if(fileSize>bytes.size())return Failure(DecodeError::truncated,2);
+    if(declaredSize>bytes.size())return Failure(DecodeError::truncated,2);
     if(offset<std::uint64_t(14)+dib||offset>fileSize)return Failure(DecodeError::invalid_layout,10);
     const bool core=dib==12;
     std::int64_t width=0,height=0;std::uint32_t planes=0,bits=0,compression=0,used=0;

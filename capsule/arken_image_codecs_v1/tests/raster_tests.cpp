@@ -721,6 +721,19 @@ void PngCorpusTests(){
     image::DecodeOptions wide;wide.allowPng16BitRenderingDerivative=true;
     const auto deep=image::DecodeImage(image::Format::png,rf::WithChunk(rf::Png16(),"acTL",rf::BeWords({2,0})),wide);
     require(deep&&deep.image.frameCount==3&&deep.image.sourceBitsPerChannel==16,"16-bit APNG frame count");
+    // An index beyond PLTE has no colour: rejected at every packed depth, in plain
+    // and Adam7 order; the highest valid index still decodes.
+    for(unsigned depth:{1u,2u,4u,8u})for(bool adam7:{false,true}){
+        const unsigned colours=depth==1?1:3;
+        Bytes palette;for(unsigned i=0;i<colours*3;++i)palette.push_back(std::byte(i+1));
+        std::vector<std::uint8_t> samples(9*5,std::uint8_t(colours-1));
+        const auto valid=Decoded(image::Format::png,rf::SamplePng(9,5,depth,3,adam7,samples,{{"PLTE",palette}}),"PNG short palette");
+        require(valid[0]==colours*3-2&&valid[3]==255&&Rgba(valid.begin()+4,valid.end())==Rgba(valid.begin(),valid.end()-4),"PNG short palette pixels");
+        for(std::size_t at:{std::size_t(0),std::size_t(23),samples.size()-1}){
+            auto outside=samples;outside[at]=std::uint8_t(colours);
+            Expect(image::Format::png,rf::SamplePng(9,5,depth,3,adam7,outside,{{"PLTE",palette}}),image::DecodeError::invalid_palette,"PNG index beyond PLTE admitted");
+        }
+    }
 }
 void GifCorpusTests(){
     // 2x1 screen, background index 1 (red), first frame index 0 transparent then
@@ -760,9 +773,9 @@ void BmpCorpusTests(){
     require(Decoded(image::Format::bmp,rf::MakeBmp(two),"BMP 2-bit")==expected,"BMP 2-bit pixels");
     // bfSize that is zero or only the header size; a larger one is still a truncation.
     auto file=rf::MakeBmp(two);
-    for(std::uint32_t size:{0u,26u}){
+    for(std::uint32_t size:{0u,26u,std::uint32_t(file.size()-16)}){
         rf::PatchLe32(file,2,size);
-        require(Decoded(image::Format::bmp,file,"BMP with a header-sized bfSize")==expected,"BMP bfSize pixels");
+        require(Decoded(image::Format::bmp,file,"BMP with a bfSize that is too small")==expected,"BMP bfSize pixels");
         for(std::size_t length=0;length<file.size();++length)
             require(!image::DecodeImage(image::Format::bmp,std::span<const std::byte>(file).first(length)),"BMP without bfSize: prefix admitted");
     }

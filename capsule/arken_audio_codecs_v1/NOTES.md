@@ -66,6 +66,11 @@ WAV read (`DecodeWav`):
   up to the container width. Padding bits below the valid bits must be zero.
 - The channel mask is kept bit-for-bit (including 0 and bits beyond the
   channel count). WAVE_FORMAT_PCM yields no mask (`std::nullopt`).
+- A stream written to a pipe (RIFF and `data` sizes both `0xFFFFFFFF`, as
+  FFmpeg writes them) is read to the end of the source and sets
+  `DecodeReport::undeclaredLength`: it declares no length, so a cut at a frame
+  boundary cannot be detected. An odd final chunk (WAV and AIFF) may lack its
+  pad byte, or have it outside the RIFF/FORM size.
 - Other chunks (LIST, fact, bext, id3, cue, ...) are skipped within the
   metadata limits and counted in `DecodeReport::skippedChunks`.
 
@@ -209,7 +214,9 @@ restored); `DecodeReport::lossy` labels every lossy source.
     decoder delay (1105 frames for LAME 3.100) and ends with padding.
 - Metadata is never carried and only counted: Vorbis comments and OpusTags
   entries (`droppedComments`, including `METADATA_BLOCK_PICTURE` album art),
-  MP3 ID3v2 (start, repeated), ID3v1 and APEv2 (end) (`skippedTags`). Album
+  MP3 ID3v2 (start, repeated), and ID3v1, APEv2, Lyrics3 v1/v2 and footed
+  ID3v2.4 at the end in any order (`skippedTags`). A Fraunhofer VBRI first frame
+  is a header like Xing/Info, not audio; its delay field is not used. Album
   art, ReplayGain, chapters and cue data are not promised.
 - Ogg demuxing (libogg page sync and CRC, then libogg packet assembly over the
   admitted pages): the first bytes must be a page; every byte must belong to a
@@ -297,9 +304,9 @@ chained or multiplexed Ogg output, seeking/streaming.
 | A-law, mu-law, ADPCM, any other tag or EXTENSIBLE subtype/GUID | `unsupported_encoding` |
 | Container not 8/16/24/32, or fewer than 4 valid bits | `unsupported_bit_depth` |
 | Wrong block align, average bytes/s, cbSize, valid bits 0 or above container, partial frame in `data` | `invalid_header` |
-| Missing/duplicate `fmt `/`data`, `data` before `fmt `, bytes after the RIFF extent, first FLAC block not STREAMINFO | `invalid_layout` |
+| Missing/duplicate `fmt `/`data`, `data` before `fmt `, bytes after the RIFF extent (other than one zero pad byte), first FLAC block not STREAMINFO | `invalid_layout` |
 | Non-zero padding bits below `wValidBitsPerSample` | `invalid_sample_padding` |
-| Declared structure past the end, missing pad byte, truncated metadata | `truncated` |
+| Declared structure past the end, missing pad byte before another chunk, truncated metadata | `truncated` |
 | FLAC CRC/sync/frame parameter errors, out-of-range decoded samples, trailing garbage | `corrupt_stream` |
 | STREAMINFO MD5 disagreement | `checksum_mismatch` |
 | STREAMINFO total disagreeing with decoded frames | `length_mismatch` |
@@ -320,14 +327,14 @@ chained or multiplexed Ogg output, seeking/streaming.
 | Ogg: partial page, missing EOS, partial packet; MP3: partial frame | `truncated` |
 | Opus family 2/3/255/reserved, bad stream counts or table entries | `unsupported_channel_mapping` |
 | OpusHead major version != 0, family 0 with > 2 channels; Vorbis identification header | `invalid_header` |
-| Vorbis comment/setup header, OpusTags lengths, APEv2 size, non-syncsafe ID3v2 size | `invalid_metadata` |
+| Vorbis comment/setup header, OpusTags lengths, APEv2 or Lyrics3 size, ID3v2 footer without its header, non-syncsafe ID3v2 size | `invalid_metadata` |
 | Granule range not covered by decoded audio or end trim too long; Xing frame count mismatch; LAME delay/padding exceeding the stream | `length_mismatch` |
 | Encoding: Opus rate not 8/12/16/24/48 kHz, MP3 rate not a Layer III rate | `resampling_required` |
 | Encoding: a `LossyOptions` control out of range or an illegal MP3 bitrate | `invalid_option` |
 | Encoding: a legal MP3 CBR bitrate whose frames cannot hold the Info/LAME gapless tag (checked before encoding; the tag is never dropped) | `bitrate_too_low_for_gapless_tag` (message names the minimum per rate and channel count) |
 | Encoding lossy with more than 2 channels | `channel_limit` |
 
-Every strict prefix of a valid WAV or AIFF, and a sweep of prefixes of a valid
+Every strict prefix of a valid WAV (other than a piped stream) or AIFF, and a sweep of prefixes of a valid
 FLAC, is rejected by the tests; none decodes as shorter audio.
 
 ## Limits (`Limits`, defaults)
