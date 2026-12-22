@@ -231,6 +231,13 @@ void Fields() {
     const auto s = doc::Decode(build::Build(spec)).stats;
     Check(s.links == 2 && s.internalLinks == 1 && s.unmatchedFieldMarks == 3 && s.fieldsWithoutResult == 1, "field counts");
 
+    // A deleted SYMBOL field stays deleted; a symbol without a Unicode mapping is counted.
+    const std::u16string symbolField = u"\u0013 SYMBOL 183 \\f \"Symbol\" \u0015";
+    spec.paragraphs = {{u"a" + symbolField + u"b\r", 0, {}, {{1, symbolField.size(), Sprm(0x0800, 1)}}}, Par(u"\u0013 SYMBOL 61505 \\f \"Webdings\" \u0015\r")};
+    Expect(spec, "p ab\np \uf041\n", "deleted and unmapped symbol fields");
+    const auto marked = doc::Decode(build::Build(spec)).stats;
+    Check(marked.deletedCharacters == 1 && marked.symbolsUnmapped == 1, "symbol field counts");
+
     doc::Limits limits;
     for (const std::size_t depth : {64u, 65u}) {
         spec.paragraphs = {Par(std::u16string(depth, u'\u0013') + u"\u0014x" + std::u16string(depth, u'\u0015') + u"\r")};
@@ -249,6 +256,10 @@ void Stories() {
     const auto s = doc::Decode(build::Build(spec)).stats;
     Check(s.footnoteCharacters == 5 && s.headerCharacters == 5 && s.annotationCharacters == 6 && s.endnoteCharacters == 4 && s.textBoxCharacters == 4
         && s.continuousSections == 1 && s.pageBreaks == 1 && s.noteReferences == 1 && s.macros && s.nFib == 0xc1 && !s.isTemplate, "story counts");
+    Check(s.unassignedCharacters == 0, "declared stories counted as unassigned");
+    auto undeclared = spec; // the header claims fewer characters than the piece table holds
+    undeclared.storyLengths[3] = 0;
+    Check(doc::Decode(build::Build(undeclared)).stats.unassignedCharacters == 6, "undeclared text not counted");
     spec.flags |= 1;
     Check(doc::Decode(build::Build(spec)).stats.isTemplate, "template flag");
     spec = {};
