@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_tar_v1",
+  "name": "Arken Format: tar archive",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only tar reading (v7, ustar, star, GNU and pax) and deterministic ustar/pax writing over the archive model, plus the shared archive path rules and the single-stream compressor payload helpers other archive capsules link.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

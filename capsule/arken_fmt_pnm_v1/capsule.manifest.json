@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_pnm_v1",
+  "name": "Arken Format: Netpbm pictures",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only Netpbm family (PBM, PGM, PPM, PNM, PAM and PFM) decode and encode over the canonical RGBA8 image model, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}
