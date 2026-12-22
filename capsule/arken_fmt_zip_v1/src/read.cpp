@@ -116,18 +116,20 @@ private:
             || Le32(source_, 0) == descriptorSignature || Le32(source_, 0) == 0x30304b50);
         const Error missing = looksLikeZip ? Error::truncated : Error::not_zip;
         if (source_.size() < 22) return missing;
-        // The end record is the last one whose comment reaches exactly to the end of the file, or
-        // failing that the last complete one: some tools leave a few bytes after the archive.
+        // The end record is the last one whose comment reaches exactly to the end of the file. Failing
+        // that the last one counts, because some tools leave a few bytes after the archive; but when any
+        // candidate's comment is cut short the file is truncated (a comment may embed an older end record).
         constexpr std::uint64_t none = std::numeric_limits<std::uint64_t>::max();
         std::uint64_t end = none;
+        bool cut = false;
         const std::uint64_t highest = source_.size() - 22, lowest = highest > 0xffff ? highest - 0xffff : 0;
         for (std::uint64_t at = highest + 1; at-- > lowest;) {
             if (Le32(source_, at) != endSignature) continue;
-            const std::uint64_t comment = Le16(source_, at + 20), rest = highest - at;
-            if (comment == rest) { end = at; break; }
-            if (comment < rest && end == none) end = at;
+            if (Le16(source_, at + 20) == highest - at) { end = at; break; }
+            cut = cut || Le16(source_, at + 20) > highest - at;
+            if (end == none) end = at;
         }
-        if (end == none) return missing;
+        if (end == none || (cut && Le16(source_, end + 20) != highest - end)) return missing;
         statistics().trailingBytes = highest - end - Le16(source_, end + 20);
         statistics().archiveCommentBytes = Le16(source_, end + 20);
         std::uint64_t disk = Le16(source_, end + 4), startDisk = Le16(source_, end + 6), here = Le16(source_, end + 8), total = Le16(source_, end + 10);
