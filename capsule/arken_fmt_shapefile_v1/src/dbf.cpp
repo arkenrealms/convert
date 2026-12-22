@@ -74,7 +74,7 @@ bool ValidDate(std::string_view text) {
 }
 } // namespace
 
-Dbf::Dbf(Bytes bytes, const std::optional<CodePage>& cpg, Encoding chosen) : bytes_(bytes) {
+Dbf::Dbf(Bytes bytes, const std::optional<CodePage>& cpg, Encoding chosen, const Budget& budget) : bytes_(bytes) {
     if (bytes.size() < 33) Fail("truncated", "The attribute table (.dbf) ends inside its header.");
     const auto version = U8(bytes, 0);
     // The low three bits: 3 for dBASE III to IV and FoxBASE, 5 for dBASE V; dBASE II (2) and
@@ -87,6 +87,12 @@ Dbf::Dbf(Bytes bytes, const std::optional<CodePage>& cpg, Encoding chosen) : byt
     if (first_ < 33 || recordLength_ < 1) Fail("invalid_dbf_header", "The attribute table (.dbf) header is inconsistent.");
     if (first_ > bytes.size()) Fail("truncated", "The attribute table (.dbf) ends inside its header.");
     if (rows_ > (bytes.size() - first_) / recordLength_) Fail("truncated", "The attribute table (.dbf) is shorter than its header declares.");
+    // Each row becomes a feature; checked before any pass over the rows.
+    if (rows_ > budget.remainingNodes() / 4) Fail("item_limit", "The attribute table (.dbf) holds more records than this conversion admits.");
+    // After the rows: the end marker and padding, or rows the header does not count.
+    auto rest = Text(bytes.subspan(static_cast<std::size_t>(first_ + rows_ * recordLength_)));
+    while (!rest.empty() && (rest.back() == '\0' || rest.back() == '\x1a' || rest.back() == ' ')) rest.remove_suffix(1);
+    bytesAfterRows_ = rest.size();
 
     std::uint64_t plain = 1, extended = 1;
     for (std::uint64_t at = 32; at + 1 <= first_ && U8(bytes, at) != 0x0d; at += 32) {
@@ -144,6 +150,10 @@ std::array<std::uint64_t, 4> Dbf::utf8Evidence() const {
     for (const auto& name : rawNames_) test(name, name.size() >= 10);
     for (const auto& field : fields_) {
         if (field.type != 'C') continue;
+        if (field.width == 0) { // no bytes to read, and so no bound on this work from the file size
+            counts[static_cast<std::size_t>(Utf8Evidence::ascii)] += rows_;
+            continue;
+        }
         for (std::uint64_t row = 0; row < rows_; ++row) {
             const auto text = TrimRight(Text(bytes_.subspan(static_cast<std::size_t>(first_ + row * recordLength_ + field.offset), field.width)));
             test(text, text.size() == field.width);

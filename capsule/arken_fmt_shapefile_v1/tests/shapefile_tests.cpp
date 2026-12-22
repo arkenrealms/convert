@@ -420,6 +420,14 @@ void ShpRejections() {
     Equal(CodeOf(bad), "unsupported_shape_type", "unknown record type");
     bad = good; SetBe32(bad, 24, 49);
     Equal(CodeOf(bad), "invalid_header", "short declared length");
+    // The length a writer leaves when it stops before closing the file: never an empty success.
+    bad = good; SetBe32(bad, 24, 50);
+    Equal(CodeOf(bad), "invalid_header", "records behind an empty declared length");
+    bad = Shp(5, {}); bad.resize(200);
+    Equal(CodeOf(bad), "ok", "zeros behind an empty file");
+    bad = Shp(1, {Point(1, 2), Point(3, 4)}); SetBe32(bad, 24, 64);
+    const auto cutShort = shapefile::DecodeShp(bad);
+    Check(bool(cutShort) && Reported(cutShort.report, "features") == "1" && Reported(cutShort.report, "records_after_declared_length") == "1", "records past the declared length not reported");
     bad = good; SetBe32(bad, 104, 1);
     Equal(CodeOf(bad), "invalid_record", "one-word record");
     bad = good; SetBe32(bad, 104, 0xffffffffu);
@@ -450,6 +458,11 @@ void ShpRejections() {
     Equal(CodeOf(point, limits), "ok", "source limit boundary");
     --limits.maximumSourceBytes;
     Equal(CodeOf(point, limits), "source_limit", "source limit");
+    // One-point rings are refused before the ring lists are built.
+    limits.maximumSourceBytes = 1u << 20;
+    limits.maximumNodes = 1000;
+    limits.maximumModelBytes = 100'000;
+    Equal(CodeOf(Shp(5, {Multi(5, std::vector<Line>(5000, Line(1)))}), limits), "item_limit", "tiny rings");
     limits = {};
     limits.maximumModelBytes = 1000;
     Equal(CodeOf(good, limits), "model_limit", "model limit");
@@ -574,6 +587,17 @@ void Attributes() {
     Equal(code(bad), "ok", "other terminator");
     bad = table; SetLe32(bad, 4, 0xffffffffu);
     Equal(code(bad), "truncated", "row count");
+    // Rows the header does not count are reported; padding is not.
+    bad = table; SetLe32(bad, 4, 1);
+    auto partial = shapefile::DecodeZip(ZipOf(Members(bad)));
+    Check(bool(partial) && Reported(partial.report, "attribute_bytes_after_last_record") == "6", "uncounted rows not reported");
+    bad = table; bad.resize(bad.size() + 50);
+    partial = shapefile::DecodeZip(ZipOf(Members(bad)));
+    Check(bool(partial) && Reported(partial.report, "attribute_bytes_after_last_record").empty(), "padding reported");
+    // Fields without width make the work per row independent of the file size.
+    std::vector<Field> hollow(1000, Field{"Z", 'C', 0});
+    Equal(code(DbfOf(hollow, std::vector<std::string>(2'000'000, " "))), "item_limit", "rows of empty fields");
+    Equal(code(DbfOf(hollow, std::vector<std::string>(200'000, " "))), "item_limit", "values of empty fields");
     bad = table; bad[10] = std::byte{0};
     Equal(code(bad), "invalid_dbf_header", "record length");
     bad = table; bad[10] = std::byte{5};
@@ -642,6 +666,14 @@ void Archives() {
     auto result = indexed(shp, changed);
     Equal(shapes(result), "null[3,4]", "removed shape");
     Check(Reported(result.report, "records_outside_index") == "1", "record outside the index");
+    result = indexed(shp, Shx(1, {}));
+    Equal(shapes(result), "[1,2][3,4]", "index without records");
+    Check(Reported(result.report, "index_ignored") == "lists_no_records", "index without records not reported");
+    changed = shp; SetBe32(changed, 24, 50);
+    result = indexed(changed, shx);
+    Equal(shapes(result), "[1,2][3,4]", "good index beside an unfinished header");
+    Check(Reported(result.report, "trailing_bytes_ignored").empty(), "converted records reported as ignored");
+    Equal(shapes(indexed(changed, Shx(1, {}))), "error:invalid_header", "unfinished main and index files");
     Out gap;
     gap.add(File(shp.begin(), shp.begin() + 128)).pad(10).add(File(shp.begin() + 128, shp.end()));
     SetBe32(gap.bytes, 24, static_cast<std::uint32_t>(gap.bytes.size() / 2));
