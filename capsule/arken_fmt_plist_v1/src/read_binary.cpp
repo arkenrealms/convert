@@ -83,11 +83,15 @@ private:
             const auto size = static_cast<std::size_t>(head.count);
             budget_.charge(size, head.at);
             out.assign(reinterpret_cast<const char*>(source_.data()) + head.body, size);
+            bool ascii = true;
             for (std::size_t i = 0; i < size;) {
-                const auto length = static_cast<unsigned char>(out[i]) < 0x80 ? 1 : head.type == 5 ? 0 : SequenceLength(out, i);
+                const auto length = SequenceLength(out, i);
                 if (!length) throw Stop{Error::invalid_text, head.body + i};
+                ascii = ascii && length == 1;
                 i += length;
             }
+            // Some writers store UTF-8 behind the ASCII marker.
+            if (head.type == 5 && !ascii) ++statistics_.mislabelledStrings;
             return out;
         }
         inside(head.body, head.count, 2, head.at);

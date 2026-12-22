@@ -140,7 +140,10 @@ private:
         if (std::isnan(number)) return element(level, "real", "nan");
         if (std::isinf(number)) return element(level, "real", number < 0 ? "-infinity" : "+infinity");
         char text[40];
-        auto* end = std::to_chars(text, text + 36, number).ptr;
+        // Shortest digits that read back exactly; an exponent only where Python's repr has one.
+        const double size = std::fabs(number);
+        const auto form = size == 0 || (size >= 1e-4 && size < 1e16) ? std::chars_format::fixed : std::chars_format::scientific;
+        auto* end = std::to_chars(text, text + 36, number, form).ptr;
         if (std::string_view(text, static_cast<std::size_t>(end - text)).find_first_of(".e") == std::string_view::npos) {
             *end++ = '.';
             *end++ = '0';
@@ -215,8 +218,8 @@ private:
     }
 };
 
-// Object order, sharing and integer widths follow Apple's writer and plistlib: containers before
-// their contents, keys before values, equal scalars stored once, containers and UIDs never shared.
+// Object order and integer widths follow Apple's writer and plistlib: containers before their
+// contents, keys before values. Equal scalars and UIDs are stored once, containers never shared.
 class BinaryWriter : Common {
 public:
     using Common::Common;
@@ -247,7 +250,7 @@ private:
     enum class Kind : std::uint8_t { null, no, yes, integer, large, real, date, text, bytes, uid, array, dictionary };
     struct Item {
         Kind kind = Kind::null;
-        std::uint64_t number = 0;     // integer, real and date bits; first reference of a container
+        std::uint64_t number = 0;     // integer, UID, real and date bits; first reference of a container
         std::uint64_t count = 0;      // elements or members of a container
         std::string_view text;        // text and bytes
     };
@@ -261,6 +264,7 @@ private:
         items_.push_back(item);
         return static_cast<std::uint32_t>(items_.size() - 1);
     }
+    // One object per kind and value.
     std::uint32_t scalar(Kind kind, std::uint64_t number) {
         const auto found = numbers_.find(Key{kind, number});
         if (found != numbers_.end()) return found->second;
@@ -332,7 +336,7 @@ private:
                 if (uid(v, number)) {
                     budget_.node(0);
                     ++result_.uids;
-                    return push(Item{Kind::uid, number, 0, {}});
+                    return scalar(Kind::uid, number);
                 }
                 const auto ordered = members(v);
                 const auto first = references_.size(), count = ordered.size();

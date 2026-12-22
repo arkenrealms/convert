@@ -61,6 +61,18 @@ void FromUtf16(std::string_view source, bool bigEndian, Budget& budget, std::str
     }
 }
 
+void FromUtf32(std::string_view source, bool bigEndian, Budget& budget, std::string& out) {
+    if (source.size() % 4) throw Stop{Error::truncated};
+    budget.charge(source.size(), 0);
+    out.reserve(source.size());
+    for (std::size_t i = 0; i < source.size(); i += 4) {
+        std::uint32_t c = 0;
+        for (std::size_t j = 0; j < 4; ++j) c = (c << 8) | static_cast<unsigned char>(source[i + (bigEndian ? j : 3 - j)]);
+        if (c > 0x10ffff || (c >= 0xd800 && c < 0xe000)) throw Stop{Error::invalid_text};
+        AppendUtf8(out, c);
+    }
+}
+
 // Sets text to the document as UTF-8 without a byte order mark.
 void Transcode(std::string_view source, Budget& budget, ReadStatistics& statistics, std::string& storage, std::string_view& text) {
     const auto wide = [&](bool bigEndian) {
@@ -69,8 +81,15 @@ void Transcode(std::string_view source, Budget& budget, ReadStatistics& statisti
         statistics.encoding = bigEndian ? "utf-16be" : "utf-16le";
     };
     using namespace std::string_view_literals;
-    if (source.starts_with("\xff\xfe\0\0"sv) || source.starts_with("\0\0\xfe\xff"sv) || source.starts_with("<\0\0\0"sv)
-        || source.starts_with("\0\0\0<"sv)) throw Stop{Error::unsupported_encoding};
+    const bool wideMark = source.starts_with("\xff\xfe\0\0"sv) || source.starts_with("\0\0\xfe\xff"sv);
+    if (wideMark || source.starts_with("<\0\0\0"sv) || source.starts_with("\0\0\0<"sv)) {
+        const bool bigEndian = source[0] == '\0';
+        if (wideMark) source.remove_prefix(4);
+        FromUtf32(source, bigEndian, budget, storage);
+        text = storage;
+        statistics.encoding = bigEndian ? "utf-32be" : "utf-32le";
+        return;
+    }
     if (source.starts_with("\xff\xfe") || source.starts_with("\xfe\xff")) {
         const bool bigEndian = source[0] == '\xfe';
         source.remove_prefix(2);
@@ -538,7 +557,7 @@ private:
             else if (c == '+') digit = 62;
             else if (c == '/') digit = 63;
             else if (c == '=') {
-                if (++padding + count > 4 || count < 2) throw Stop{Error::invalid_base64, at};
+                if (++padding > 2) throw Stop{Error::invalid_base64, at};
                 continue;
             } else throw Stop{Error::invalid_base64, at};
             if (padding) throw Stop{Error::invalid_base64, at};
@@ -549,8 +568,9 @@ private:
                 count = 0;
             }
         }
-        // Missing padding is accepted, wrong padding is not.
-        if (count == 1 || (padding && count + padding != 4)) throw Stop{Error::invalid_base64, at};
+        // Padding only marks the end, so a missing or excess '=' loses nothing. Real files have both.
+        if (count == 1) throw Stop{Error::invalid_base64, at};
+        if ((count + padding) % 4) ++statistics_.paddingRepaired;
         if (count >= 2) out.push_back(std::byte((group >> (count * 6 - 8)) & 0xff));
         if (count == 3) out.push_back(std::byte((group >> 2) & 0xff));
         return Value::Bytes(std::move(out));

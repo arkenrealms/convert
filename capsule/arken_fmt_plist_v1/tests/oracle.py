@@ -32,8 +32,13 @@ def batch(jobs):
     return results
 
 
-def dump(v, uid=False):
-    """The same typed text as Dump() in plist_tests.cpp. Dates to the microsecond."""
+def moment(d):
+    """A date as the double a binary property list holds, after rounding to the microsecond."""
+    return f"D{(d - EPOCH).total_seconds()!r}\n"
+
+
+def dump(v):
+    """The same typed text as Dump() in plist_tests.cpp, except for dates."""
     if v is None: return "N\n"
     if v is True: return "T\n"
     if v is False: return "F\n"
@@ -42,18 +47,18 @@ def dump(v, uid=False):
     if isinstance(v, float): return "Rnan\n" if math.isnan(v) else "R" + struct.pack(">d", v).hex() + "\n"
     if isinstance(v, str): return "S" + v.encode().hex() + "\n"
     if isinstance(v, bytes): return "B" + v.hex() + "\n"
-    if isinstance(v, datetime.datetime): return "D" + v.isoformat() + "\n"
+    if isinstance(v, datetime.datetime): return moment(v)
     if isinstance(v, list): return f"[{len(v)}\n" + "".join(map(dump, v))
     return f"{{{len(v)}\n" + "".join("K" + k.encode().hex() + "\n" + dump(x) for k, x in v.items())
 
 
 def normal(text):
-    """Our dump with dates spelt as Python spells them."""
+    """Our dump with dates spelt as dump() spells them."""
     def date(m):
         whole, _, fraction = m[1].partition(".")
         d = datetime.datetime.fromisoformat(whole)
         if fraction: d += datetime.timedelta(microseconds=int((Decimal("0." + fraction) * 1000000).to_integral_value()))
-        return "D" + d.isoformat() + "\n"
+        return moment(d)
     return re.sub(r"^D(.*)Z\n", date, text.decode(), flags=re.M)
 
 
@@ -77,6 +82,7 @@ def corpus():
         value, error = python(data)
         kind = "binary" if data[:6] == b"bplist" else "xml/text"
         name = path.relative_to(CORPUS)
+        if code in ("unsupported_encoding", "invalid_trailer"): print("  note:", name, code)
         if strictly != code: tally[f"{kind} {strictly} without duplicate_keys=last,lone_surrogates=replace"] += 1
         if code == "none" and error is None:
             same = normal(text) == dump(value)
@@ -91,8 +97,8 @@ def corpus():
     # Everything both accept is re-written in both flavours and read back by plistlib.
     counts = collections.Counter()
     for to, fmt in (("xml", XML), ("binary", BINARY)):
-        for (name, _, value), (code, data) in zip(both, batch([(to, "last", d) for _, d, _ in both])):
-            compare(to, fmt, name, value, code, data, counts)
+        for (name, source, value), (code, data) in zip(both, batch([(to, "last", d) for _, d, _ in both])):
+            compare(to, fmt, name, value, code, data, counts, source)
     print("corpus rewritten:", dict(counts))
 
 
@@ -105,7 +111,7 @@ def plain(v):
     return v
 
 
-def compare(to, fmt, name, value, code, data, counts):
+def compare(to, fmt, name, value, code, data, counts, source=None):
     if code != "none":
         counts[f"{to} {code}"] += 1
         try:
@@ -119,6 +125,8 @@ def compare(to, fmt, name, value, code, data, counts):
         problems.append((to, str(name), error or "read back differently"))
         return
     counts[f"{to} read back equal"] += 1
+    if source is not None and source[:6] == b"bplist" and to == "binary":
+        counts["binary byte-identical to the original file" if data == source else "binary not identical to the original file"] += 1
     try: theirs = plistlib.dumps(expected, fmt=fmt, sort_keys=False)
     except Exception: return
     counts[f"{to} byte-identical to plistlib" if theirs == data else f"{to} other bytes"] += 1
@@ -128,7 +136,8 @@ def generate(rng, depth=0):
     kind = rng.randrange(12 if depth < 5 else 8)
     if kind == 0: return rng.choice([True, False])
     if kind == 1: return rng.choice([rng.randrange(-300, 300), rng.getrandbits(64), -rng.getrandbits(63), rng.getrandbits(32), 2**63, -2**63])
-    if kind == 2: return rng.choice([struct.unpack(">d", rng.randbytes(8))[0], rng.random(), float(rng.randrange(100)), 1e16, 1e-5, -0.0])
+    # No -0.0: plistlib stores it as 0.0 when both occur.
+    if kind == 2: return rng.choice([struct.unpack(">d", rng.randbytes(8))[0], rng.random(), float(rng.randrange(1, 100)), 1e16, 1e-5])
     if kind in (3, 4):
         alphabet = rng.choice(["abc <>&\"'\n\t", "a\u00e9\u20ac\U0001f600\u0800\uffff"[:rng.randrange(2, 6)]])
         return "".join(rng.choice(alphabet) for _ in range(rng.choice([0, 1, 5, 14, 15, 16, 40, 300])))
@@ -159,7 +168,7 @@ def generated():
 def values_with_uid(v):
     if isinstance(v, list): return [values_with_uid(x) for x in v]
     if isinstance(v, dict):
-        if len(v) == 1 and isinstance(v.get("CF$UID"), int): return plistlib.UID(v["CF$UID"])
+        if len(v) == 1 and type(v.get("CF$UID")) is int: return plistlib.UID(v["CF$UID"])
         return {k: values_with_uid(x) for k, x in v.items()}
     return v
 
@@ -167,7 +176,7 @@ def values_with_uid(v):
 def mutated():
     """Mutated files: whatever plistlib and this capsule both accept must be equal."""
     rng, jobs, counts = random.Random(7), [], collections.Counter()
-    seeds = [plistlib.dumps(generate(rng), fmt=f, sort_keys=False) for f in (XML, BINARY) for _ in range(300)]
+    seeds = [plistlib.dumps(plain(generate(rng)) if f == XML else generate(rng), fmt=f, sort_keys=False) for f in (XML, BINARY) for _ in range(300)]
     seeds = [s for s in seeds if len(s) < 5000]
     for _ in range(COUNT):
         data = bytearray(rng.choice(seeds))

@@ -50,10 +50,12 @@ registry::Decoded Decode(registry::Bytes source, const registry::Options& option
     Count(report, "control_characters_read", s.controlCharacters);
     Count(report, "numbers_rounded_to_double", s.realsRounded);
     Count(report, "numbers_underflowed_to_zero", s.realsUnderflowed);
+    Count(report, "base64_padding_repaired", s.paddingRepaired);
     Count(report, "dates_completed", s.datesCompleted);
     Count(report, "dates_rounded", s.datesRounded);
     Count(report, "sets_as_arrays", s.sets);
     Count(report, "uids_as_objects", s.uids);
+    Count(report, "utf8_in_ascii_strings", s.mislabelledStrings);
     Count(report, "lone_surrogates_replaced", s.loneSurrogates);
     Count(report, "unreferenced_objects_dropped", s.unreferencedObjects);
     result.model = registry::MakeModel(registry::kind::data, std::move(parsed.value));
@@ -121,7 +123,7 @@ void arken_fmt_plist_register(registry::Registry& target) {
     decoder.options = {
         {"duplicate_keys", "choice:error|first|last", "error", "What to do when a dictionary repeats a key."},
         {"lone_surrogates", "choice:error|replace", "error", "Reject half a surrogate pair in a binary UTF-16 string, or replace it with U+FFFD."}};
-    decoder.notes = "XML (UTF-8, UTF-16, US-ASCII, ISO-8859-1) and binary (bplist00) property lists, detected from the content. "
+    decoder.notes = "XML (UTF-8, UTF-16, UTF-32, US-ASCII, ISO-8859-1) and binary (bplist00) property lists, detected from the content. "
         "UIDs become {\"CF$UID\": n}, sets become arrays. The DOCTYPE is never processed. Integers beyond 64 bits, dates outside "
         "the years 0000-9999, cyclic binary references and OpenStep text or JSON property lists are rejected.";
     decoder.run = Decode;

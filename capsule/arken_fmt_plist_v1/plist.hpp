@@ -17,7 +17,7 @@ using ValueKind = arken::file_conversion::v1::models::ValueKind;
     ERROR(not_a_property_list, "The file is neither an XML nor a binary property list.") \
     ERROR(unsupported_variant, "Old-style (OpenStep text) and JSON property lists are not supported; only XML and binary ones are.") \
     ERROR(unsupported_version, "Only binary property lists of version bplist00 or bplist01 are supported.") \
-    ERROR(unsupported_encoding, "The XML property list declares a text encoding other than UTF-8, UTF-16, US-ASCII or ISO-8859-1.") \
+    ERROR(unsupported_encoding, "The XML property list declares a text encoding other than UTF-8, UTF-16, UTF-32, US-ASCII or ISO-8859-1.") \
     ERROR(invalid_text, "The property list contains malformed text.") \
     ERROR(syntax_error, "The property list is not well-formed XML.") \
     ERROR(unknown_element, "The property list contains an element that property lists do not define.") \
@@ -92,11 +92,13 @@ struct ReadStatistics {
     std::uint64_t controlCharacters = 0;   // outside XML 1.0 but accepted, as by Apple's reader
     std::uint64_t realsRounded = 0;        // more than 17 significant digits
     std::uint64_t realsUnderflowed = 0;    // nonzero literals that became zero
+    std::uint64_t paddingRepaired = 0;     // base64 with missing or excess padding, all digits kept
     std::uint64_t datesCompleted = 0;      // shortened forms such as 2026-01-31Z
     std::uint64_t datesRounded = 0;        // both flavours: finer than a nanosecond
     // Binary
     std::uint64_t sets = 0;                // held as arrays
     std::uint64_t uids = 0;                // held as {"CF$UID": n}
+    std::uint64_t mislabelledStrings = 0;  // UTF-8 stored as an ASCII string, read as UTF-8
     std::uint64_t loneSurrogates = 0;      // replaced by U+FFFD
     std::uint64_t unreferencedObjects = 0; // never reached from the top object
 };
