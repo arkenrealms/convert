@@ -192,6 +192,16 @@ Value RisItem(Context& context, Tags& tags) {
         std::erase_if(it->second, [&](const std::string& note) { return Extension(context, item, custom, note, type); });
         if (it->second.empty()) tags.erase(it);
     }
+    std::vector<models::Member> dates; // set by an extension note: they keep the usual place in the item
+    for (auto it = item.object.begin(); it != item.object.end();) {
+        const bool date = it->name == "issued" || it->name == "accessed";
+        if (date) dates.push_back(std::move(*it));
+        it = date ? item.object.erase(it) : std::next(it);
+    }
+    const auto restore = [&](std::string_view name) {
+        for (auto& date : dates)
+            if (date.name == name) item.object.push_back(std::move(date));
+    };
     if (type.empty()) type = "document";
     context.text(type.size());
     item.object[1].value.text = type;
@@ -211,7 +221,9 @@ Value RisItem(Context& context, Tags& tags) {
         PutTag(context, item, tags, "collection-title", {"T3"});
     }
     PutTag(context, item, tags, "container-title-short", {"JA", "J2", "J1", "JO"});
+    restore("issued");
     Dates(context, item, tags, "issued", {"PY", "Y1", "DA"});
+    restore("accessed");
     Dates(context, item, tags, "accessed", {"Y2"});
     PutTag(context, item, tags, "volume", {"VL"});
     PutTag(context, item, tags, "number-of-volumes", {"NV"});
@@ -263,8 +275,9 @@ Value ReadRecords(Context& context, std::string_view source) {
     std::vector<std::string>* last = nullptr;
     std::string tag, lastTag;
     std::size_t blank = 0, lineNumber = 0;
-    std::uint64_t outside = 0;
+    std::uint64_t outside = 0, before = 0;
     const auto close = [&] {
+        context.items = before; // the tags of one record are temporary: only the model counts
         for (auto it = tags.begin(); it != tags.end();) { // tags without a value carry nothing
             std::erase(it->second, std::string());
             it = it->second.empty() ? tags.erase(it) : std::next(it);
@@ -290,6 +303,7 @@ Value ReadRecords(Context& context, std::string_view source) {
                 close();
             }
             open = true;
+            before = context.items;
             context.entry();
         }
         if (!open) {

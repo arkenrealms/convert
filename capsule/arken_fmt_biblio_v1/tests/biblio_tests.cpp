@@ -218,7 +218,7 @@ void TexTables() {
             Check(again && Json(again.items) == Json(list), "a character changed through BibTeX: " + (again ? Json(again.items) : again.failure->message));
         }
     const auto text = Out(biblio::WriteBibtex(list).bytes);
-    Check(text.find("{\\'{\\i}}") == std::string::npos && text.find("{\\'\\i}") != std::string::npos, "dotless accents are not used");
+    Check(text.find("{\\'i}") != std::string::npos && text.find("{$\\Omega$}") != std::string::npos, "TeX forms");
     Check(Tex("{~}x{\\_}y\\%20z", "url", "URL") == "~x_y%20z", "URL escapes");
 }
 void NameLists() {
@@ -291,6 +291,7 @@ void BibtexRejections() {
     limits = {};
     limits.maximumSourceBytes = 10;
     Check(code("@book{abc}", limits) == "accepted" && code("@book{abcd}", limits) == "source_limit", "source limit boundary");
+    Check(Compact(biblio::ReadBibtex(In("@article{a,title={A},crossref={p}}@periodical{p,title={P},year=2001}")).items).find(R"("title":"A","container-title":"P","issued":{"date-parts":[[2001]]})") != std::string::npos, "periodical cross-reference");
     // Cross-reference cycles end.
     Check(code("@book{a,crossref={b}}@book{b,crossref={a}}@book{c,crossref={c}}@book{d,crossref={none}}") == "accepted", "cross-reference cycle");
 }
@@ -305,7 +306,7 @@ void BibtexWriting() {
     const std::string expected = R"bib(@article{a_b_c,
   author = {von Berg, Jr., Hans and {World, Inc} and van Dam, Jan and Ibn Sina, and others},
   options = {useprefix=true},
-  title = {{mRNA} in \emph{E. coli} \& {\"U}n{\"\i}},
+  title = {{mRNA} in \emph{E. coli} \& {\"U}n{\"i}},
   journal = {J. Ex.},
   year = {2001},
   month = mar,
