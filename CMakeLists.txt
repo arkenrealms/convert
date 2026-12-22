@@ -19,7 +19,11 @@ include("${ARKEN_SOURCE_ROOT}/sdk/arken_sdk_dev/cmake/ArkenModuleGraph.cmake")
 include("${ARKEN_SOURCE_ROOT}/sdk/arken_sdk_dev/cmake/ArkenFormatDiscovery.cmake")
 arken_discover_format_capsules(root_manifest ROOT_MANIFEST "${CMAKE_CURRENT_LIST_DIR}/lib.manifest.json"
  CAPSULE_ROOT "${ARKEN_SOURCE_ROOT}/capsule" OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/lib.manifest.json")
-set(ARKEN_FORMAT_CAPSULE_TESTS ON)
+# Each format capsule's own tests are built and registered unless the caller switches them off
+# (-DARKEN_FORMAT_CAPSULE_TESTS=OFF builds the server and its registry-level proofs only).
+if(NOT DEFINED ARKEN_FORMAT_CAPSULE_TESTS)
+ set(ARKEN_FORMAT_CAPSULE_TESTS ON)
+endif()
 arken_resolve_enabled_capsules(modules ROOT_MANIFEST "${root_manifest}"
  CAPSULE_ROOT "${ARKEN_SOURCE_ROOT}/capsule" LIB_ROOT "${ARKEN_SOURCE_ROOT}/lib")
 foreach(module IN LISTS modules)
