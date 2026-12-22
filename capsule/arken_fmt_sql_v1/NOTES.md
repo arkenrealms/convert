@@ -82,7 +82,7 @@ server), 2,000,000 cells, 1,048,576 rows, 16,384 columns, 16 MiB per cell, 128 M
 
 ## Evidence
 
-Test executable: exact output per dialect, round trips of 45 difficult strings in every dialect
+Test executable: exact output per dialect, round trips of 44 difficult strings in every dialect
 and batch size, hand-written mysqldump, pg_dump, sqlite3, SSMS and Oracle scripts, every
 rejection, limits at their boundary, every prefix of 8 scripts, 12,000 seeded mutations (each
 accepted one is written and read again), and Python's sqlite3 executing the sqlite dialect.
@@ -95,15 +95,21 @@ By hand on 2026-12-22, with generated data only (300 rows, 8 typed columns, diff
   `--column-inserts --rows-per-insert`), `mariadb-dump` (default, and
   `--hex-blob --complete-insert --skip-extended-insert`).
 
-Public corpus (10 shallow clones: chinook-database, northwind-SQLite3, northwind_psql, test_db,
+Public corpus (shallow clones of chinook-database, northwind-SQLite3, northwind_psql, test_db,
 sakila, mysql-sample-db, pagila, postgresDBSamples, db-samples, pgexercises). Its scripts were
 only parsed, never executed:
 
-CORPUS_COUNTS
+- 120 files; 59 convert with default options. The other 61 fail with a reason: 36 `no_tables` and
+  21 `no_rows` (schemas, drop and delete scripts, queries), 3 `cell_limit` (test_db salaries, over
+  2,000,000 cells), 1 `truncated` (COPY data with no end marker).
+- Every table with rows in the convertible files, written as mysql and as mssql and read back: 642
+  tables, all with the right row count. Not converted: 1 table over the cell limit, and 6 tables of a
+  Latin-1 file that does not declare its encoding (`invalid_encoding`; `source_encoding` reads it).
 - Chinook in 11 dialect variants against the project's own JSON export: 15,607 rows each, equal
   except one MySQL string whose lone backslashes MySQL itself drops.
 - Sakila: 46,273 rows, the MySQL, SQL Server, Oracle and DB2 scripts equal to the SQLite one. The
-  PostgreSQL scripts differ only where their data does (arrays, padding, booleans, dates).
+  PostgreSQL scripts differ only where their source text does (array syntax, padding, `t`, a date
+  without time, five rental ids).
 - The corpus led to: unpadded and slashed dates, LATIN1 declared in the script, `(` + quoted name
   on its own line as a dialect marker, markers ignored inside comments and strings.
 
