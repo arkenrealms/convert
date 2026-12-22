@@ -98,6 +98,8 @@ registry limits.
   | Ascii85 text and PDF streams | 59 | 86 rejected by both (encrypted PDF streams, damaged files) |
 
   Every certificate file that openssl's own `04-test_pem_reading` expects to be readable is read.
+- In the assembled server `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass with this
+  capsule linked. `ConvertFormats.Catalogue` needs `docs/FORMATS.md` regenerated at merge.
 
 ## Known gaps
 
