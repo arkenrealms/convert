@@ -55,6 +55,7 @@ registry::Decoded Decode(registry::Bytes source, const registry::Options& option
     count("video_tracks_ignored", video);
     count("other_tracks_ignored", other);
     count("tags_dropped", movie.tags);
+    if (r.emptyPackets) count("empty_packets", r.emptyPackets);
     if (movie.fragmented) count("fragments", movie.fragments);
     if (r.editsApplied) count("edits_applied", r.editsApplied);
     if (r.leadingFramesTrimmed) count("leading_frames_trimmed", r.leadingFramesTrimmed);

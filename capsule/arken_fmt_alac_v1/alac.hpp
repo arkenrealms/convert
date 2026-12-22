@@ -57,7 +57,7 @@ struct DecodeOptions {
 };
 struct DecodeReport {
     std::uint32_t audioTrack = 0;      // 1-based number of the decoded track among audio tracks
-    std::uint64_t packets = 0;
+    std::uint64_t packets = 0, emptyPackets = 0; // emptyPackets: packets that hold no frames
     std::uint64_t leadingFramesTrimmed = 0, trailingFramesTrimmed = 0; // edit list or iTunSMPB
     std::uint32_t editsApplied = 0;
     std::uint64_t emptyFrames = 0;     // leading or inner silence of the edit list, not inserted

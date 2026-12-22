@@ -104,6 +104,35 @@ void Generated(const std::string& dir) {
                     ++theirs;
                 }
             }
+    // Packets no encoder here writes: 16- and 20-bit pairs with a shifted-off low byte and mixing.
+    for (const std::uint32_t bits : {16u, 20u}) {
+        std::vector<std::byte> packet;
+        unsigned used = 0;
+        const auto put = [&](std::uint32_t value, unsigned size) {
+            while (size-- > 0) {
+                if (used == 0) packet.push_back(std::byte{0});
+                packet.back() |= std::byte(((value >> size) & 1) << (7 - used));
+                used = (used + 1) % 8;
+            }
+        };
+        constexpr std::uint32_t frames = 64;
+        put(1, 3); put(0, 16); put(10, 4); put(frames, 32); // pair, partial, one byte shifted
+        put(2, 8); put(1, 8);                               // mixing
+        for (int c = 0; c < 2; ++c) { put(9, 8); put(4 << 5, 8); } // no prediction
+        for (std::uint32_t i = 0; i < 2 * frames; ++i) put(i * 37 & 0xff, 8);
+        for (std::uint32_t i = 0; i < 2 * frames; ++i) { put(0x1ff, 9); put(i % 60 + 70, bits - 8 + 1); } // escape-coded residuals
+        put(7, 3);
+        mp4::MuxTrack track;
+        track.sampleEntry = track.configType = mp4::Tag("alac");
+        track.bitsPerSample = bits; track.sampleRate = track.timescale = 8000;
+        for (const std::uint32_t word : {0u, 4096u, (bits << 16) | (40u << 8) | 10u, (14u << 24) | (2u << 16) | 255u, 0u, 0u, 8000u})
+            for (int shift = 24; shift >= 0; shift -= 8) track.config.push_back(std::byte((word >> shift) & 0xff));
+        const mp4::Packet one{packet, frames};
+        Write(file, mp4::MuxM4a(track, std::span(&one, 1)).bytes);
+        const auto shifted = alac::Decode(Read(file));
+        Check(bool(shifted) && Shell("ffmpeg -v error -xerror -y -i " + Quote(file) + " -f s32le " + Quote(back)) == 0, "shifted packet refused");
+        Check(shifted.audio.frames == frames && Raw(shifted.audio) == Read(back), "shifted packet decoded differently");
+    }
     // Fragmented file and a cut that needs an edit list.
     const auto audio = Make(16, 2, 100000, 44100, 0);
     Write(file, alac::Encode(audio).bytes);
