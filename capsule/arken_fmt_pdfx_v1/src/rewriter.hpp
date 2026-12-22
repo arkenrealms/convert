@@ -35,6 +35,7 @@ private:
     void collectAnnotations(Page&);
     void inspectEncryption();
 
+    void charge(const Object& dictionary);
     [[nodiscard]] std::uint32_t allocate();
     [[nodiscard]] std::uint32_t map(const Object& reference); // 0: the reference becomes null
     [[nodiscard]] std::uint32_t classify(const Object& reference);

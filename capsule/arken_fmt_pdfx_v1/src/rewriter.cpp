@@ -64,6 +64,9 @@ bool Truncated(std::string_view source) {
 }
 } // namespace
 
+// Dictionary lookups are linear: one that many pages or annotations share is charged each time.
+void Rewriter::charge(const Object& dictionary) { document_.spend(16 * dictionary.entries().size()); }
+
 // Output primitives. Every byte passes through put(), which holds the output limit.
 void Rewriter::put(std::string_view text) {
     if (text.size() > limits_.maximumOutputBytes || out_.size() > limits_.maximumOutputBytes - text.size() || out_.size() > kLargestOffset - text.size())
@@ -388,7 +391,10 @@ Rewriter::Destination Rewriter::destination(const Object& source) {
     Destination result;
     auto value = document_.resolve(source);
     for (int step = 0; step < 4 && !value.is(Type::array); ++step) {
-        if (value.isDict()) value = document_.get(value, "D");
+        if (value.isDict()) {
+            charge(value);
+            value = document_.get(value, "D");
+        }
         else if (value.is(Type::name) || value.is(Type::string)) {
             loadNames();
             const auto found = names_.find(std::string(value.text()));
@@ -464,6 +470,7 @@ void Rewriter::readPages() {
             ++statistics_.missingPages;
             continue;
         }
+        charge(dictionary);
         if (const auto& own = dictionary.raw("Resources"); !own.is(Type::null)) page.resources = own;
         if (const auto& own = dictionary.raw("MediaBox"); !own.is(Type::null)) page.mediaBox = own;
         if (const auto& own = dictionary.raw("CropBox"); !own.is(Type::null)) page.cropBox = own;
@@ -524,6 +531,7 @@ void Rewriter::selectPages() {
     }
 }
 void Rewriter::collectAnnotations(Page& page) {
+    charge(page.source->dictionary);
     const auto list = document_.get(page.source->dictionary, "Annots");
     for (const auto& item : list.items()) {
         document_.spend(0);
@@ -532,6 +540,7 @@ void Rewriter::collectAnnotations(Page& page) {
         Annotation annotation;
         annotation.dictionary = document_.resolve(item);
         if (!annotation.dictionary.isDict()) { ++statistics_.missingObjects; continue; }
+        charge(annotation.dictionary);
         if (!whole_ && document_.get(annotation.dictionary, "Subtype").isName("Link")) {
             const auto& direct = annotation.dictionary.raw("Dest");
             const auto action = document_.get(annotation.dictionary, "A");
@@ -671,6 +680,7 @@ void Rewriter::putAnnotation(const Page& page, const Annotation& annotation) {
             if (dictionary.raw(key).is(Type::null)) missing.push_back(key);
         auto field = document_.get(dictionary, "Parent");
         for (unsigned level = 0; level < kMaximumFieldDepth && field.isDict(); ++level) {
+            charge(field);
             for (auto it = missing.begin(); it != missing.end();) {
                 const auto& value = field.raw(*it);
                 if (value.is(Type::null)) { ++it; continue; }
