@@ -183,7 +183,8 @@ EncodeResult Write(const arken::audio::v1::Audio& audio, const Limits& limits) {
         if (std::popcount(*audio.channelMask) > static_cast<int>(channels)) result.channelMaskDropped = true;
         else {
             mask = *audio.channelMask;
-            result.channelMaskDropped = channels > 2 && mask == 0;
+            // Not stored, or read back as "none declared": the implied mono and stereo masks, and multichannel zero.
+            result.channelMaskDropped = mask == (channels == 1 ? 4u : channels == 2 ? 3u : 0u);
         }
     }
     config.channel_mask = std::bit_cast<std::int32_t>(mask);
