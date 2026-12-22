@@ -367,6 +367,10 @@ private:
             if (!declares(route, name))
                 return fail("invalid_options", "Option '" + name + "' is not accepted by this conversion.");
         }
+        // Models are type-erased: a step that returns another kind than it declared (or no value)
+        // would make the next one read the wrong C++ type.
+        const auto holds = [](const Model& model, const std::string& declared) { return model.value && model.kind == declared; };
+        const auto mistyped = [&] { return fail("internal_failure", "A conversion step returned a model of another kind than it declares."); };
         try {
             if (route.transcoder) {
                 auto encoded = route.transcoder->run(source, options, limits);
@@ -378,11 +382,13 @@ private:
             } else {
                 auto decoded = route.decoder->run(source, options, limits);
                 if (!decoded) return fail(decoded.failure->code, decoded.failure->message);
+                if (!holds(decoded.model, route.decoder->model)) return mistyped();
                 result.report = std::move(decoded.report);
                 result.route = "decode:" + decoded.model.kind;
                 if (route.transform) {
                     auto bridged = route.transform->run(decoded.model, options, limits);
                     if (!bridged) return fail(bridged.failure->code, bridged.failure->message);
+                    if (!holds(bridged.model, route.transform->to)) return mistyped();
                     result.report.insert(result.report.end(), bridged.report.begin(), bridged.report.end());
                     decoded.model = std::move(bridged.model);
                     result.route += ":transform:" + decoded.model.kind;
@@ -391,6 +397,7 @@ private:
                     if (filter.model != decoded.model.kind || !selected(filter, options)) continue;
                     auto filtered = filter.run(decoded.model, options, limits);
                     if (!filtered) return fail(filtered.failure->code, filtered.failure->message);
+                    if (!holds(filtered.model, filter.model)) return mistyped();
                     result.report.insert(result.report.end(), filtered.report.begin(), filtered.report.end());
                     decoded.model = std::move(filtered.model);
                     result.route += ":filter";

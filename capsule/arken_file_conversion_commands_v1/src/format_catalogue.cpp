@@ -116,6 +116,13 @@ std::optional<R::Options> readOptions(std::string_view text) {
   return options;
  }catch(const std::exception&){return std::nullopt;}
 }
+std::string boundedText(std::string_view text,std::size_t maximum) {
+ const bool cut=text.size()>maximum;
+ if(cut){std::size_t end=maximum-3;while(end>0&&(static_cast<unsigned char>(text[end])&0xC0u)==0x80u)--end;text=text.substr(0,end);}
+ // The serializer replaces invalid UTF-8; reading its string back gives the repaired text.
+ auto result=Json::parse(Json(text).dump(-1,' ',false,Json::error_handler_t::replace)).get<std::string>();
+ return cut?result+"...":result;
+}
 Json reportJson(const R::Report& report) {
  const auto scalar=[](const std::string& text)->Json{
   if(text=="true"||text=="false")return text=="true";
@@ -124,12 +131,17 @@ Json reportJson(const R::Report& report) {
   if(parsed.ec==std::errc{}&&parsed.ptr==end&&std::to_string(number)==text&&number<=9007199254740991&&number>=-9007199254740991)return number;
   return text;
  };
- Json result=Json::object();std::set<std::string> repeated;
- for(const auto& [name,text]:report) {
+ Json result=Json::object();std::set<std::string> repeated;std::size_t used=0,omitted=0;
+ for(const auto& [fullName,fullText]:report) {
+  const auto name=boundedText(fullName,maximumReportTextBytes),text=boundedText(fullText,maximumReportTextBytes);
+  const auto size=name.size()+text.size()+8;
+  if(size>maximumReportBytes-used){++omitted;continue;}
+  used+=size;
   if(!result.contains(name)){result[name]=scalar(text);continue;}
   if(repeated.insert(name).second)result[name]=Json::array({result[name]});
   result[name].push_back(scalar(text));
  }
+ if(omitted)result["report_truncated"]=omitted;
  return result;
 }
 bool lossy(const R::Registry::Conversion& conversion) {
