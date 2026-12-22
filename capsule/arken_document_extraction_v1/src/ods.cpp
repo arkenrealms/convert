@@ -256,8 +256,10 @@ private:
             cell.kind=CellKind::date;cell.value=std::move(clock);cell.formatted=std::move(display);
         } else if(t=="boolean") {
             const auto& v=value("boolean-value");
-            if(v!="true"&&v!="false")Fail(Error::ods_malformed);
-            cell.kind=CellKind::boolean;cell.value=v=="true"?"TRUE":"FALSE";cell.formatted=std::move(display);
+            // LibreOffice also writes the underlying number ("8", "-1"): non-zero is true.
+            double number=v=="true"?1:0;
+            if(v!="true"&&v!="false"&&!ParseDouble(v,number))Fail(Error::ods_malformed);
+            cell.kind=CellKind::boolean;cell.value=number!=0?"TRUE":"FALSE";cell.formatted=std::move(display);
         } else {
             // string, void, or no type: the string value if given, else the paragraphs.
             const auto* s=t=="string"?odf_.Attr(c,officeNs,"string-value"):nullptr;
