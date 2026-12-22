@@ -2,6 +2,7 @@
 #include "raster_fixtures.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string_view>
 
 namespace raster_fixture {
