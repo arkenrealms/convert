@@ -67,6 +67,7 @@ void SubRip() {
     Rejects(Format::srt, "1\n00:00:01,000 --> 00:00:02,000\ncaf\xE9\n", "invalid_text");
     Rejects(Format::srt, "1\n00:00:01,000 --> 00:00:02,000\ncaf\x81\n", "invalid_text", {"windows-1252", {}});
     Rejects(Format::srt, "1\n00:00:01,000 --> 00:00:02,000\nA\n", "invalid_options", {"koi8", {}});
+    Rejects(Format::srt, "\xEF\xBB\xBF" "1\n00:00:01,000 --> 00:00:02,000\nA\n", "invalid_options", {"koi8", {}});
     Rejects(Format::srt, "1\n00:0x:01,000 --> 00:00:02,000\nA\n", "invalid_timestamp");
     Rejects(Format::srt, "1\n999999:00:01,000 --> 999999:00:02,000\nA\n", "time_limit");
     Rejects(Format::srt, "just text\n", "no_cues");
@@ -150,7 +151,10 @@ void Others() {
     Rejects(Format::microdvd, std::string_view("\0\0\1\xBA rest", 9), "unsupported_variant");
     Rejects(Format::microdvd, "hello\n", "missing_header");
     Rejects(Format::microdvd, "{1}{2}a\n{3}{x}b\n", "invalid_timestamp");
-    for (const char* fps : {"0", "x", "25/0", "1001", "0.5", "-25", "25.", "99999999"}) Rejects(Format::microdvd, "{1}{2}a", "invalid_options", {"auto", fps});
+    for (const char* fps : {"0", "x", "25/0", "1001", "0.5", "-25", "25.", "99999999"}) {
+        Rejects(Format::microdvd, "{1}{2}a", "invalid_options", {"auto", fps});
+        Rejects(Format::microdvd, "[1][2]a", "invalid_options", {"auto", fps}); // no frames, still a malformed option
+    }
 }
 std::string Tt(const std::string& attributes, const std::string& body, const std::string& head = {}) {
     return "<?xml version='1.0'?><tt xmlns='http://www.w3.org/ns/ttml' xmlns:tts='http://www.w3.org/ns/ttml#styling' xmlns:ttp='http://www.w3.org/ns/ttml#parameter' xmlns:ttm='http://www.w3.org/ns/ttml#metadata' "
@@ -169,7 +173,7 @@ void TimedText() {
     time("30000000t", 3000, "ttp:tickRate='10000000'"); time("50t", 2000, "ttp:frameRate='25'");
     time("00:10:00;00", 600000 - 600, "ttp:timeBase='smpte' ttp:dropMode='dropNTSC' ttp:frameRate='30' ttp:frameRateMultiplier='1001 1001'");
     time("01:00:00:00", 3603600, "ttp:timeBase='smpte' ttp:frameRate='30' ttp:frameRateMultiplier='1000 1001'");
-    time("12.5", 12500); time("1:02.5", 62500);
+    time("12.5", 12500); time("1:02.5", 62500); time("00:00:01,250", 1250); time("1,5s", 1500);
     for (const char* bad : {"1", "1x", "00:61:00", "s", "1.s", "00:00:01.", "00:00:00:", "-1s", "wallclock(1:00)", "99999999999999h", "9999999999999999s"})
         Rejects(Format::ttml, Tt("", std::string("<div><p begin='") + bad + "' dur='1s'>x</p></div>"), "invalid_timestamp");
 
@@ -428,6 +432,7 @@ void Registry() {
     Check(Text(formats.convert("microdvd", "sbv", View(raw), options).bytes) == "0:00:01.000,0:00:02.000\nx\n\n", "fps ignored when reading");
     options.set("fps", "");
     Check(formats.convert("microdvd", "sbv", View(raw), options).failure->code == "invalid_options", "empty fps accepted");
+    Check(formats.convert("srt", "microdvd", srt, options).failure->code == "invalid_options", "empty fps accepted when writing");
 }
 }
 int main(int argc, char** argv) {

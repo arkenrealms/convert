@@ -103,7 +103,10 @@ void AddEncoder(registry::Registry& target, const char* id, Format format, bool 
     encoder.run = [format](const registry::Model& model, const registry::Options& options, const registry::Limits& limits) {
         subtitle::WriteOptions write;
         if (format == Format::microdvd)
-            if (const auto text = options.text("fps")) write.fps = *text;
+            if (const auto text = options.text("fps")) {
+                if (text->empty()) return registry::EncodeFailure("invalid_options", "fps must be a frame rate from 1 to 1000 such as 23.976, 25 or 24000/1001.");
+                write.fps = *text;
+            }
         return subtitle::Write(format, registry::ModelAs<models::SubtitleTrack>(model), write, limits);
     };
     target.addEncoder(std::move(encoder));

@@ -181,6 +181,7 @@ void ReadMarks(Source& source) { // SubViewer 1: each mark replaces what is show
 } // namespace
 
 void ReadMicroDvd(Source& source) {
+    (void)OptionRate(source.options.fps); // a malformed rate is rejected for the variants without frames too
     std::size_t looked = 0;
     for (Lines lines(source.text); !lines.done() && looked < 200; ++looked) {
         const auto line = Trim(lines.next());
