@@ -151,7 +151,7 @@
     },
     {
       "path": "patches/generated/woff2-1.0.2/src/normalize.cc",
-      "sha256": "917f2878f62560418fd65969c40e831a959aaf3745ee2ac96a63d5857d06a396",
+      "sha256": "21802a0fa0b89e18c63b6accda16bfeda8d4084a7a3b71496282328db322735d",
       "replacementPath": "src/normalize.cc",
       "expectedSourceSha256": "b67756025a2fcf1a04c2186246c045aa42b1d1a4c5f999d6edf38ac18883be9c"
     },
@@ -181,7 +181,7 @@
     },
     {
       "path": "patches/generated/woff2-1.0.2/src/woff2_dec.cc",
-      "sha256": "c2ca3e95b6b1bd60077407eac159cbda4386694c5dcd7da41fa3b42e97a946a3",
+      "sha256": "805ef6cda468e2c4ca898d3f56bf666001bc70fc7aa9eb0e68d1379630e9e594",
       "replacementPath": "src/woff2_dec.cc",
       "expectedSourceSha256": "d1d6390075cf6fdfabfc90bccc0feafcc9a64f36f1e1bfbdc48df80e919ee873"
     },

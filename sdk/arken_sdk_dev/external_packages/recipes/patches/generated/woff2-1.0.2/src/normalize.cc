@@ -150,8 +150,11 @@ bool NormalizeGlyphs(Font* font) {
   // some general overhead.
   // TODO(user) Figure out some more precise upper bound on the size of
   // the overhead.
-  size_t max_normalized_glyf_size = 1.1 * glyf_table->length +
-      4 * static_cast<size_t>(num_glyphs);  // Arken: glyphs may be unaligned
+  // Arken: glyphs may be unaligned, and a glyph written with long repeated flags
+  // can grow by half when every coordinate takes its shortest form (one flag byte
+  // per point instead of a repeat count). Twice the length covers that.
+  size_t max_normalized_glyf_size = 2 * static_cast<size_t>(glyf_table->length) +
+      4 * static_cast<size_t>(num_glyphs);
 
   glyf_table->buffer.resize(max_normalized_glyf_size);
 
