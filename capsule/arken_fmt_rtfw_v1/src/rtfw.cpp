@@ -235,7 +235,8 @@ public:
         const auto plan = PlanLists(blocks, report_);
         Header(plan);
         for (std::size_t i = 0; i < blocks.size(); ++i)
-            WriteBlock(blocks[i], plan.items.empty() ? ListItem{} : plan.items[i]);
+            WriteBlock(blocks[i], plan.items.empty() ? ListItem{} : plan.items[i],
+                i + 1 == blocks.size() || blocks[i + 1].kind != BlockKind::list_item);
         if (!written_) throw Stop{Error::empty_document};
         // A table must be followed by a paragraph.
         if (afterTable_) Separator();
@@ -393,7 +394,7 @@ private:
     // A minimal empty paragraph: ends a table so that the next one (or the end of the file) stays apart.
     void Separator() { Put("\\pard\\plain\\f0\\fs8\\par\n"); }
 
-    void WriteBlock(const Block& block, const ListItem& item) {
+    void WriteBlock(const Block& block, const ListItem& item, bool endsList) {
         switch (block.kind) {
             case BlockKind::table: Table(block.rows); return;
             case BlockKind::thematic_break:
@@ -409,7 +410,7 @@ private:
                 Word("\\ls", item.list);
                 Word("\\ilvl", static_cast<std::int64_t>(level));
                 ListIndent(level);
-                Put(listSpacing); Put(normalCharacter); Put(" ");
+                Put(endsList ? normalParagraph : listSpacing); Put(normalCharacter); Put(" ");
                 // Marker text for readers without list tables; others skip the group.
                 Put("{\\pntext\\f0 ");
                 if (item.number) { Number(item.number); Put("."); }
