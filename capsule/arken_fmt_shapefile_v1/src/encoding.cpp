@@ -136,9 +136,12 @@ std::string_view EncodingName(Encoding encoding) noexcept {
 }
 
 CodePage CodePageFromCpg(std::string_view text) {
+    // One short line; anything else (an HTML error page, say) names nothing.
+    if (text.starts_with("\xef\xbb\xbf")) text.remove_prefix(3);
+    while (!text.empty() && static_cast<std::uint8_t>(text.back()) <= ' ') text.remove_suffix(1);
+    if (text.size() > 32 || std::any_of(text.begin(), text.end(), [](char c) { return static_cast<std::uint8_t>(c) < ' ' || static_cast<std::uint8_t>(c) >= 0x7f; })) return {};
     std::string key;
-    for (const char c : text.substr(0, 64)) {
-        if ((c == '\n' || c == '\r') && !key.empty()) break;
+    for (const char c : text) {
         if (c >= 'A' && c <= 'Z') key += static_cast<char>(c - 'A' + 'a');
         else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) key += c;
     }
