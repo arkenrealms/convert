@@ -17,8 +17,9 @@ is their number. Preference order: largest pixel area, then PNG, JPEG 2000, ARGB
 - ARGB run-length data in the same types (`ic04`, `ic05`, `icsb` in practice).
 - 24-bit run-length `is32`, `il32`, `ih32`, `it32`, and `icp4`/`icp5` with a raw payload. The four zero
   bytes in front are expected for `it32` and optional everywhere. Uncompressed interleaved RGB of exactly
-  the raw length is read too, but only when the data does not parse as run-length: a valid run-length
+  the raw length is read too, but only when the data is not a run-length stream that uses every byte: a valid run-length
   stream can have that very length (it does in dosbox-staging's old icon; Pillow misreads that one).
+  A run-length stream padded to exactly the raw length cannot be told apart and is read as raw.
 - `ics8 icl8 ich8 icm8`, `ics4 icl4 ich4 icm4` with the Macintosh system palettes; `ICON`, `ICN#`, `ics#`,
   `ich#`, `icm#` (set bit = black, second bitmap = mask).
 - Alpha: 24-bit elements use the 8-bit mask of their size, else the 1-bit mask; indexed elements the 1-bit
