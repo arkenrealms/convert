@@ -319,6 +319,12 @@ int Corpus(int count, char** files) {
             if (const auto* track = mp4::AudioTrack(parsed.movie); track && track->entry()) {
                 const auto pcm = mp4::DecodePcm(source, parsed.movie, *track);
                 std::printf("  audio %s -> %s\n", mp4::TagText(track->entry()->codec).c_str(), pcm ? "decoded" : std::string(mp4::ErrorCode(pcm.error)).c_str());
+                if (pcm) {
+                    const auto oracle = FfmpegPcm(files[i], pcm.audio.bitsPerSample);
+                    std::printf("  %zu samples (trimmed %llu + %llu), ffmpeg %zu: %s\n", pcm.audio.samples.size(),
+                        static_cast<unsigned long long>(pcm.report.leadingFramesTrimmed), static_cast<unsigned long long>(pcm.report.trailingFramesTrimmed),
+                        oracle.size(), oracle == pcm.audio.samples ? "identical" : "DIFFERENT");
+                }
             }
         }
         ++outcomes[outcome];
