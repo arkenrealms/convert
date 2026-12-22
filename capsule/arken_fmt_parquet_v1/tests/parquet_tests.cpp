@@ -212,6 +212,10 @@ void Types() {
     Fails(File({bytes}, 1), Error::invalid_value, "520-bit decimal");
     bytes.pages = Page(1, 0, Str(std::string(64, '\x7f')));
     Check(bool(Read(File({bytes}, 1))), "512-bit decimal rejected");
+    bytes.pages = Page(1, 0, Str(std::string(511, '\0') + '\x07'));
+    Expect(File({bytes}, 1), CellKind::number, {"7"}, "sign-extended decimal");
+    bytes.pages = Page(1, 0, Str(std::string(512, '\0') + '\x07'));
+    Fails(File({bytes}, 1), Error::invalid_value, "decimal stored in 513 bytes");
     decimal.precision = 2;
     Fails(File({decimal}, 5), Error::invalid_schema, "scale over precision");
     // Fixed-length types.
@@ -284,6 +288,7 @@ void Encodings() {
     Expect(File({optional}, 5), CellKind::number, holes, "optional V2");
     Check(Read(File({optional}, 5)).report.nullCells == 2, "null count");
     Expect(File({Make(1, PageV2(2, 0, 2, 0, "", std::string("\x04\0", 2) + Ints({1, 2}, 4), -1, -1, 2))}, 2), CellKind::number, {"1", "2"}, "V2 with zero repetition levels");
+    Expect(File({Make(1, PageV2(2, 0, 0, 0, "", Ints({1, 2}, 4)))}, 2), CellKind::number, {"1", "2"}, "V2 without a row count");
     optional.pages = Page(5, 0, Le(2, 4) + "\x0a" + '\0');
     Expect(File({optional}, 5), CellKind::number, {"", "", "", "", ""}, "all null");
     // Dictionaries: both encoding numbers, runs, zero width, several pages, plain fallback.
@@ -501,6 +506,11 @@ void LimitBoundaries() {
     // A tiny file that repeats one long dictionary entry stops at the text budget.
     const auto bomb = File({Make(6, Dictionary(1, Str(std::string(1000, 'x'))) + Page(1'000'000, 8, '\0' + Varint(2'000'000)), 0)}, 1'000'000);
     Check(bomb.size() < 2000 && Read(bomb).error == Error::text_limit, "dictionary bomb not stopped");
+    // One long sign-extended decimal that every row refers to would cost its length per row.
+    auto scan = Make(6, Dictionary(1, Str(std::string(1 << 20, '\0'))) + Page(1'000'000, 8, '\0' + Varint(2'000'000)), 5);
+    scan.scale = 0;
+    scan.precision = 10;
+    Check(Read(File({scan}, 1'000'000)).error == Error::invalid_value, "decimal scan bomb not stopped");
     // DELTA_BYTE_ARRAY prefixes grow quadratically; the expansion budget stops them.
     std::vector<std::int64_t> prefixes, suffixes(20000, 100);
     for (int i = 0; i < 20000; ++i) prefixes.push_back(i * 100);
