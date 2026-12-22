@@ -308,6 +308,23 @@ void FlacComments(Bytes b, Context& c) {
     }
 }
 
+// CRC-16 (polynomial 0x8005, MSB first) over a whole FLAC frame including its footer is zero.
+// Checked before libFLAC sees a frame, so damaged data never reaches its predictor arithmetic.
+constexpr auto crcTable = [] {
+    std::array<std::uint16_t, 256> table{};
+    for (std::uint32_t i = 0; i < 256; ++i) {
+        std::uint32_t crc = i << 8;
+        for (int bit = 0; bit < 8; ++bit) crc = (crc & 0x8000) ? (crc << 1) ^ 0x8005 : crc << 1;
+        table[i] = std::uint16_t(crc);
+    }
+    return table;
+}();
+bool FlacFrameIntact(Bytes packet) noexcept {
+    std::uint32_t crc = 0;
+    for (const auto b : packet) crc = ((crc << 8) & 0xFFFF) ^ crcTable[(crc >> 8) ^ std::to_integer<std::uint32_t>(b)];
+    return crc == 0;
+}
+
 Error DecodeFlac(Context& c) {
     Bytes data = c.track.codecPrivate;
     Bytes info;
@@ -339,7 +356,7 @@ Error DecodeFlac(Context& c) {
     c.leading = SamplesOf(c.track.codecDelay, rate, UINT32_MAX);
     for (const auto& f : c.track.frames) {
         const auto packet = c.frame(f);
-        if (packet.size() < 2 || U8(packet, 0) != 0xFF || (U8(packet, 1) & 0xFE) != 0xF8) return Error::corrupt_stream;
+        if (packet.size() < 2 || U8(packet, 0) != 0xFF || (U8(packet, 1) & 0xFE) != 0xF8 || !FlacFrameIntact(packet)) return Error::corrupt_stream;
     }
     FlacState state{c};
     std::memcpy(state.head.data(), "fLaC\x80\x00\x00\x22", 8);
