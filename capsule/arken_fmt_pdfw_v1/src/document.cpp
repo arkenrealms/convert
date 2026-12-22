@@ -22,7 +22,7 @@ struct Char {
 using Text = std::vector<Char>;
 struct Line { std::size_t begin = 0, end = 0; bool hyphen = false; };
 struct Style { std::uint8_t family = helvetica0; bool bold = false, code = false, cell = false; };
-constexpr std::uint8_t sansFont = standardFontCount, sansBoldFont = sansFont + 1, monoFont = sansFont + 2, fontCount = sansFont + 3;
+constexpr std::uint8_t sansFont = standardFontCount, sansBoldFont = sansFont + 1, monoFont = sansFont + 2;
 
 bool In(char32_t c, char32_t first, char32_t last) { return c >= first && c <= last; }
 bool Invisible(char32_t c) { // default-ignorable format characters: no visible mark of their own
