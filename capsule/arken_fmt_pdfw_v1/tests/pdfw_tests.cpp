@@ -274,6 +274,56 @@ void Documents() {
         "styled letters are miscounted");
     Check(Pdf(plain.bytes).pages().find("(classified office ) Tj") != std::string::npos, "ligatures were not expanded");
 
+    // A character is missing only when no embedded face holds it: APL symbols exist in the
+    // monospaced face alone, sans-serif digits in the regular and bold ones respectively.
+    Document scattered;
+    scattered.blocks.push_back(Make(BlockKind::paragraph, "\xE2\x8D\x9F \xF0\x9D\x9F\xAC"));
+    scattered.blocks.push_back(Make(BlockKind::heading, "\xF0\x9D\x9F\xA2 \xE2\x8D\x9F", 1));
+    const auto found = pdfw::WriteDocument(scattered);
+    Check(bool(found) && found.statistics.missingGlyphs == 0 && found.statistics.lettersSubstituted == 0 && found.statistics.embeddedFonts == 3,
+        "a character held by another embedded face was not found");
+
+    // U+2011 never ends a line, U+2010 may.
+    for (const bool breaking : {false, true}) {
+        Document d;
+        std::string text;
+        for (int i = 0; i < 400; ++i) text += std::string(static_cast<std::size_t>(i % 7), 'x') + (breaking ? " left\xE2\x80\x90right" : " left\xE2\x80\x91right");
+        d.blocks.push_back(Make(BlockKind::paragraph, text));
+        Check((Pdf(pdfw::WriteDocument(d).bytes).pages().find("-) Tj") != std::string::npos) == breaking, "hyphen break rule is wrong");
+    }
+    // The hyphen shown at a soft hyphen stays inside the margin in every family.
+    for (const auto family : {pdfw::FontFamily::helvetica, pdfw::FontFamily::times, pdfw::FontFamily::courier})
+        for (int filler = 0; filler < 12; ++filler) {
+            Document d;
+            std::string text(static_cast<std::size_t>(filler), 'i');
+            for (int i = 0; i < 300; ++i) text += " ab\xC2\xAD" "cd\xC2\xAD" "efg";
+            d.blocks.push_back(Make(BlockKind::paragraph, text));
+            pdfw::DocumentOptions options;
+            options.family = family;
+            options.pageSize = pdfw::PageSize::letter;
+            options.marginMm = 0;
+            const auto pages = Pdf(pdfw::WriteDocument(d, options).bytes).pages();
+            const double width = 11 * (family == pdfw::FontFamily::courier ? 0.6 : 0.333);
+            for (std::size_t at = pages.find(" Tm (-) Tj"); at != std::string::npos; at = pages.find(" Tm (-) Tj", at + 1)) {
+                const auto line = pages.rfind('\n', at) + 1, x = pages.find("0 0 1 ", line) + 6;
+                Check(std::stod(pages.substr(x)) + width <= 612.002, "hyphen crosses the margin");
+            }
+        }
+    // Endless blank lines stop at the page limit, before a line record is kept for each.
+    Document endless;
+    endless.blocks.push_back(Make(BlockKind::paragraph, "x" + std::string(4'000'000, '\n') + "x"));
+    pdfw::Limits onePage;
+    onePage.maximumPages = 1;
+    Check(pdfw::WriteDocument(endless, {}, onePage).error == pdfw::Error::page_limit, "endless lines accepted");
+    // Tabs in code count as the four characters they may become.
+    Document tabs;
+    tabs.blocks.push_back(Make(BlockKind::code_block, "\t\t\tx"));
+    pdfw::Limits expansion;
+    expansion.maximumTextBytes = 13;
+    Check(bool(pdfw::WriteDocument(tabs, {}, expansion)), "tab expansion limit is off by one");
+    expansion.maximumTextBytes = 12;
+    Check(pdfw::WriteDocument(tabs, {}, expansion).error == pdfw::Error::text_limit, "tab expansion is not limited");
+
     // An empty document is one blank page.
     const auto blank = pdfw::WriteDocument({});
     Check(bool(blank) && blank.statistics.pages == 1 && Pdf(blank.bytes).count("/Type /Page ") == 1, "empty document failed");
@@ -327,6 +377,12 @@ void Tables() {
     Check(pdfw::WriteDocument(wide, {}, limits).error == pdfw::Error::column_limit, "column limit ignored");
     limits.maximumColumns = 200;
     Check(bool(pdfw::WriteDocument(wide, {}, limits)), "column limit is off by one");
+    // One very wide row makes every short row repeat in each column group: refused at once.
+    Document jagged;
+    jagged.blocks.push_back(Table({{"x"}}));
+    jagged.blocks[0].rows.resize(400000);
+    jagged.blocks[0].rows[0].resize(1024);
+    Check(pdfw::WriteDocument(jagged).error == pdfw::Error::page_limit, "repeated rows accepted");
     Document none;
     none.blocks.push_back(Table({{}, {}}));
     Check(bool(pdfw::WriteDocument(none)) && pdfw::WriteDocument(none).statistics.emptyBlocks == 1, "table without cells failed");

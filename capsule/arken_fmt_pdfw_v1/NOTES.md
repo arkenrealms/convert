@@ -24,7 +24,7 @@ the content, dates appear only through the `date` option.
 - **Links**: http, https, mailto, ftp and tel targets become URI annotations, percent-encoded.
   Relative, script, file and other targets are dropped (the text stays) and counted.
 - **Fonts**: Helvetica, Times or Courier (standard fonts, not embedded) for WinAnsi text. Any other
-  character uses a subset of DejaVu Sans, DejaVu Sans Bold or DejaVu Sans Mono (CIDFontType2,
+  character uses a subset of DejaVu Sans, DejaVu Sans Bold or DejaVu Sans Mono, whichever holds it (CIDFontType2,
   Identity-H, CIDToGIDMap, ToUnicode). A word that needs it for a letter is set in it throughout;
   a lone symbol switches only itself. Italic is a slant of the upright face.
 - Every character keeps its Unicode value, including ones drawn as the replacement glyph, so
@@ -41,7 +41,8 @@ Documents: `font_family` (`helvetica|times|courier`), `font_size` (6..72, defaul
 ## Limits and failures
 
 `invalid_options` (also when margins leave less than 72 pt or four lines), `invalid_image`,
-`image_limit` (128 Mi pixels, 1,000,000 per side), `text_limit` (16 MiB), `item_limit` (1,000,000
+`image_limit` (128 Mi pixels, 1,000,000 per side), `text_limit` (16 MiB; a tab in
+code counts four times), `item_limit` (1,000,000
 blocks, runs, rows and cells), `column_limit` (1024), `page_limit` (50,000), `output_limit`,
 `allocation_failed`, `font_invalid`. The registry's limits tighten these.
 

@@ -7,6 +7,8 @@ using namespace detail;
 namespace model = arken::document::v1;
 
 enum class Kind : std::uint8_t { glyph, space, tab, newline, softHyphen };
+enum class Break : std::uint8_t { none, after, never }; // may a line end after this character
+
 // One character ready for layout. font: 0..11 standard, 12.. embedded.
 struct Char {
     char32_t scalar = 0;
@@ -14,7 +16,8 @@ struct Char {
     std::uint16_t code = 0, width = 0;
     std::uint8_t font = 0;
     Kind kind = Kind::glyph;
-    bool oblique = false, breakAfter = false;
+    bool oblique = false;
+    Break lineBreak = Break::none;
 };
 using Text = std::vector<Char>;
 struct Line { std::size_t begin = 0, end = 0; bool hyphen = false; };
@@ -121,6 +124,8 @@ private:
         };
         for (const auto& block : document.blocks) {
             ++items;
+            if (block.kind == model::BlockKind::code_block) // a tab becomes up to four characters
+                for (const auto& run : block.runs) text += 3 * static_cast<std::uint64_t>(std::count(run.text.begin(), run.text.end(), '\t'));
             runs(block.runs);
             for (const auto& row : block.rows) {
                 if (row.size() > limits_.maximumColumns) Stop(Error::column_limit);
@@ -191,7 +196,7 @@ private:
                     continue;
                 } else if (Invisible(c)) {
                     ++tally.invisibleCharactersDropped;
-                    if (c == 0x200B && out.size() > start) out.back().breakAfter = true;
+                    if (c == 0x200B && out.size() > start) out.back().lineBreak = Break::after;
                     continue;
                 } else if (c == 0xAD) {
                     if (style.code) { ++tally.invisibleCharactersDropped; continue; }
@@ -205,7 +210,7 @@ private:
                     c = 0xA0;
                 } else if (c == 0x2010 || c == 0x2011) {
                     ++tally.hyphensNormalized;
-                    next.breakAfter = c == 0x2010;
+                    next.lineBreak = c == 0x2010 ? Break::after : Break::never; // U+2011 is the non-breaking hyphen
                     c = '-';
                 }
                 if (c >= 0xFB00 && c <= 0xFB04) { // Latin f-ligatures: plain letters keep the word in one font
@@ -251,9 +256,10 @@ private:
         for (auto i = start; i + 1 < out.size(); ++i) {
             const auto c = out[i].scalar, following = out[i + 1].scalar;
             if (out[i].kind != Kind::glyph || out[i + 1].kind != Kind::glyph) continue;
-            if (c == '-' && i > start && WordCharacter(out[i - 1].scalar) && WordCharacter(following)) out[i].breakAfter = true;
-            if (c == 0x2013 || c == 0x2014) out[i].breakAfter = true;
-            if ((Ideographic(c) || Ideographic(following)) && !ClosingMark(following)) out[i].breakAfter = true;
+            if (c == '-' && i > start && WordCharacter(out[i - 1].scalar) && WordCharacter(following) && out[i].lineBreak != Break::never)
+                out[i].lineBreak = Break::after;
+            if (c == 0x2013 || c == 0x2014) out[i].lineBreak = Break::after;
+            if ((Ideographic(c) || Ideographic(following)) && !ClosingMark(following)) out[i].lineBreak = Break::after;
         }
     }
     void encode(Char& c, bool preferEmbedded, Statistics& tally) {
@@ -267,7 +273,10 @@ private:
             return;
         }
         if (!embedded(font).has(c.scalar)) {
-            if (font == monoFont && sans_.has(c.scalar)) font = sansFont;
+            // Each face holds characters the others lack (Mono: APL symbols, Bold: some styled letters).
+            const std::uint8_t others[] = {sansFont, monoFont, sansBoldFont};
+            const auto* other = std::find_if(std::begin(others), std::end(others), [&](std::uint8_t f) { return embedded(f).has(c.scalar); });
+            if (other != std::end(others)) font = *other;
             else if (embedded(font).substitutes(c.scalar)) ++tally.lettersSubstituted;
             else ++tally.missingGlyphs;
         }
@@ -306,10 +315,13 @@ private:
         std::size_t start = 0, candidate = 0;
         bool hyphen = false; // the candidate break shows a hyphen
         Unit x = 0;
-        const Unit hyphenWidth = 333 * size;
+        const Unit hyphenWidth = (family_ == courier0 ? 600 : 333) * size;
+        // Every line takes one leading of some page, so more lines than this cannot be placed.
+        const auto most = static_cast<std::uint64_t>((top_ - bottom_) / Leading(size) + 1) * limits_.maximumPages;
         const auto finish = [&](std::size_t end, std::size_t next, bool dash) {
             auto last = end;
             while (last > start && text[last - 1].kind != Kind::glyph) --last;
+            if (lines.size() >= most) Stop(Error::page_limit);
             lines.push_back({start, last, dash});
             start = candidate = next;
             hyphen = false;
@@ -339,7 +351,7 @@ private:
             }
             x += step;
             ++i;
-            if (c.kind != Kind::glyph || c.breakAfter) { candidate = i; hyphen = false; }
+            if (c.kind != Kind::glyph || c.lineBreak == Break::after) { candidate = i; hyphen = false; }
         }
         if (start < text.size()) finish(text.size(), text.size(), false);
         return lines;
@@ -662,7 +674,7 @@ private:
                     }
                     narrow[c] = std::max(narrow[c], std::min(piece, room / 3));
                     wide[c] = std::max(wide[c], line);
-                    if (ch.breakAfter) piece = 0;
+                    if (ch.lineBreak == Break::after) piece = 0;
                 }
             }
         }
@@ -676,6 +688,11 @@ private:
         if (size != size_) ++statistics_.tablesShrunk;
         const auto perGroup = static_cast<std::size_t>(std::max<Unit>(1, width_ / (2 * pad + Em(size, 2500))));
         if (columns > perGroup) ++statistics_.tablesSplitByColumns;
+        // Every column group repeats every row, at least one line high: refuse what cannot fit
+        // before setting tens of thousands of pages.
+        const auto rowsPerPage = static_cast<std::uint64_t>((top_ - bottom_) / (Leading(size) + pad) + 1);
+        const std::uint64_t groups = (columns + perGroup - 1) / perGroup;
+        if (groups * block.rows.size() / rowsPerPage > limits_.maximumPages) Stop(Error::page_limit);
         for (std::size_t first = 0; first < columns; first += perGroup) {
             const auto count = std::min(perGroup, columns - first);
             const auto widths = allocate(std::span(narrow).subspan(first, count), std::span(wide).subspan(first, count), size, pad);
