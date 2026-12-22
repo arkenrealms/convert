@@ -114,6 +114,9 @@ void Hazards() {
     // Jira
     Equal(One(Syntax::jira, B(K::code_block, {R("{noformat} {code}")})), "{code}\n{noformat} {\xE2\x80\x8B" "code}\n{code}\n", "jira both macros");
     Equal(One(Syntax::jira, P("a \\ (y) :)")), "a &#92; &#40;y) \\:)\n", "jira escapes");
+    // Found in books: "la!\u2014Mistress!\u2014" is not an image.
+    Equal(One(Syntax::jira, P("la!x y!z!")), "la\\!x y\\!z!\n", "jira exclamation marks");
+    Equal(One(Syntax::textile, P("la!x y!z! A&M")), "la&#33;x y&#33;z! A&M\n", "textile exclamation marks");
     // BBCode
     mw::Settings settings;
     settings.bbcodeEscape = mw::BbcodeEscape::noparse;
@@ -200,6 +203,11 @@ void Rejections() {
         std::vector<doc::Run> blanks(200'000, R(" ", true));
         blanks[100'000] = R("x", true);
         Check(bool(mw::Encode(syntax, D({B(Kind::paragraph, std::move(blanks))}))), "blank runs failed");
+        // So does any one character repeated in one line, as text and as code.
+        for (char c = ' ' + 1; c < 0x7F; ++c) {
+            const std::string line(50'000, c);
+            Check(bool(mw::Encode(syntax, D({P("_" + line), B(Kind::code_block, {R(line)}), B(Kind::heading, {R(line, true)}, 1)}))), "long line failed");
+        }
     }
     for (int i = 0; i <= static_cast<int>(mw::Error::allocation_failed); ++i)
         Check(!mw::ErrorCode(static_cast<mw::Error>(i)).empty() && !mw::ErrorMessage(static_cast<mw::Error>(i)).empty(), "error text");

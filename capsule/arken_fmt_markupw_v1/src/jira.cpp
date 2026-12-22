@@ -74,12 +74,13 @@ protected:
             switch (c) {
                 case '\\': out.put("&#92;"); continue;
                 case '&':
-                    out.put(Alpha(n) || n == '#' ? "&amp;" : "&");
+                    out.put(ReferenceLike(t.substr(i)) ? "&amp;" : "&");
                     continue;
                 case '{': case '[': encode = true; break;
                 case '}': case ']': encode = inLink || n < kEdge || p < kEdge; break;
-                case '*': case '_': case '+': case '^': case '~': case '!': case '-':
-                    encode = encode || (!Alnum(p) && !Blank(n)) || (c == '-' && (p == c || n == c)) || (marked && In(c, "*_")); break;
+                case '*': case '_': case '+': case '^': case '~': case '-':
+                    encode = encode || (!Alnum(p) && !Blank(n)) || p == c || (c == '-' && n == c) || (marked && In(c, "*_")); break;
+                case '!': encode = !Blank(n); break; // a later '!' would close an image
                 case '?': encode = p == c || n == c; break;
                 case '|': encode = encode || inCell || inLink; break;
                 case '(': encode = smiley(t.substr(i + 1)); break;

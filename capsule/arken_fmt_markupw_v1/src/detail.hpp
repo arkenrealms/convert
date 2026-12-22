@@ -91,6 +91,8 @@ void BuildCode(const doc::Block&, Counts&, Code&); // Code::lines point into Cod
 [[nodiscard]] std::size_t EnumeratorEnd(std::string_view text, int next);
 // True when text[at] is the ':' of something that could start a URL ("scheme:x").
 [[nodiscard]] bool SchemeColon(std::string_view text, std::size_t at, int next);
+// True when `text` starts with something a reader decodes as a character reference ("&amp;", "&#42;").
+[[nodiscard]] bool ReferenceLike(std::string_view text);
 [[nodiscard]] std::string Reference(char c); // "&#42;"
 
 class Writer {

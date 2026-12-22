@@ -41,9 +41,8 @@ public:
             if (highlight) { out.put(line); continue; }
             // pre shows markup as it is but decodes references and honours its own end tag and nowiki.
             for (std::size_t i = 0; i < line.size(); ++i) {
-                const int n = i + 1 < line.size() ? static_cast<int>(static_cast<std::uint8_t>(line[i + 1])) : kEdge;
                 const auto rest = line.substr(i, 10);
-                if (line[i] == '&' && (Alpha(n) || n == '#')) out.put("&amp;");
+                if (line[i] == '&' && ReferenceLike(line.substr(i))) out.put("&amp;");
                 else if (line[i] == '<' && (ContainsNoCase(rest, "</pre") || ContainsNoCase(rest, "<nowiki") || ContainsNoCase(rest, "</nowiki"))) out.put("&lt;");
                 else out.put(line[i]);
             }
@@ -77,7 +76,7 @@ protected:
                 case '<': out.put("&lt;"); continue;
                 case '>': out.put("&gt;"); continue;
                 case '&':
-                    out.put(Alpha(n) || n == '#' ? "&amp;" : "&");
+                    out.put(ReferenceLike(t.substr(i)) ? "&amp;" : "&");
                     continue;
                 case '\'': encode = p == c || n == c || marked(p) || marked(n); break;
                 case '[': encode = inLink || p == c || n == c || n == '/' || marked(n); break;

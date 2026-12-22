@@ -113,7 +113,7 @@ protected:
                     encode = true; break;
                 case '_': encode = encode || !Alnum(p) || !Alnum(n); break;
                 case '#': encode = encode || !Alnum(p) || n == '#'; break;
-                case '&': encode = Alpha(n) || n == '#'; break;
+                case '&': encode = ReferenceLike(t.substr(i)); break;
                 case '\'':
                     if (!encode && Alnum(p) && Alpha(n)) { out.put("\\'"); continue; } // not a curly apostrophe
                     encode = encode || !(Blank(p) || Blank(n) || Punct(p) || Punct(n)); break;

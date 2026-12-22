@@ -89,16 +89,17 @@ protected:
         if (previous == kEdge && !inCell && blockStart(t, next)) zeroWidth();
         // An open a_b or a^b would swallow the backslash of an entity that follows it.
         const auto entity = [&](std::string_view name) {
-            const auto& text = out.text();
-            const auto word = text.find_last_of(" \n") + 1;
-            if (!out.endsWith(kZeroWidth) && text.find_first_of("_^", word) != std::string::npos) zeroWidth();
+            if (script_ && !out.endsWith(kZeroWidth)) zeroWidth();
             out.put(name);
         };
+        if (previous == kEdge) script_ = false;
         const bool styled = parent == NodeKind::bold || parent == NodeKind::italic;
         for (std::size_t i = 0; i < t.size(); ++i) {
             const int c = at(i), p = i ? at(i - 1) : previous, n = at(i + 1);
             const bool pre = Open(p) || p == kMarkup || In(p, "-({'\"") || p >= 0x80 || out.endsWith(kZeroWidth);
             bool after = false;
+            if (c == '_' || c == '^') script_ = true;
+            else if (c == ' ') script_ = false;
             switch (c) {
                 case '*': case '/':
                     // Inside an element the mark must not close it either: no closer follows white space.
@@ -167,7 +168,8 @@ private:
     }
     std::vector<std::size_t> offsets_;
     unsigned deepest_ = 0;
-    bool scripts_ = false, dashes_ = false;
+    bool scripts_ = false, dashes_ = false; // what the #+OPTIONS line must switch off
+    bool script_ = false;                   // the current word holds '_' or '^'
 };
 }
 WriterPointer MakeOrg(Out& out, Counts& counts, const Settings& settings) { return std::make_unique<Org>(out, counts, settings); }
