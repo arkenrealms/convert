@@ -129,7 +129,8 @@ void CheckModel(const Value&, const Limits&);
 // The value of the only member when `value` is an object holding exactly `name`.
 [[nodiscard]] const Value* Only(const Value& value, std::string_view name);
 // An instant for formats that store one; nullptr-like false means "write it as text" (counted).
-[[nodiscard]] bool InstantOf(const Value&, Counters&, Instant&);
+// `unit`: nanoseconds the format can tell apart; anything finer is counted as rounded, once per value.
+[[nodiscard]] bool InstantOf(const Value&, Counters&, Instant&, std::uint32_t unit = 1);
 
 template <class Run> [[nodiscard]] ReadResult Reading(Bytes source, const Limits& limits, Run&& run) {
     ReadResult result;

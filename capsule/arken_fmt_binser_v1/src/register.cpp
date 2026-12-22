@@ -46,6 +46,16 @@ bool WriteOptionsFrom(const registry::Options& options, binser::WriteOptions& ou
     out.unsignedAsDecimal = large == "decimal128";
     return true;
 }
+// Counters that mean lost content also set the flag the callers look at.
+void MarkLoss(registry::Report& report) {
+    for (const auto& [entry, count] : report) {
+        (void)count;
+        if (entry == "timestamps_rounded" || entry == "timestamps_as_text" || entry == "duplicate_keys_dropped" || entry == "tags_dropped") {
+            report.push_back({"lossy_output", "true"});
+            return;
+        }
+    }
+}
 constexpr const char* badOption = "An option has a value that this format does not accept.";
 
 using ReadFunction = binser::ReadResult (*)(binser::Bytes, const binser::ReadOptions&, const binser::Limits&);
@@ -74,6 +84,7 @@ void Add(registry::Registry& target, const char* id, const char* name, std::vect
         if (!decoded) return registry::DecodeFailure(decoded.failure->code, decoded.failure->message);
         registry::Decoded result;
         result.report = std::move(decoded.report);
+        MarkLoss(result.report);
         result.model = registry::MakeModel(registry::kind::data, std::move(decoded.value));
         return result;
     };
@@ -91,11 +102,8 @@ void Add(registry::Registry& target, const char* id, const char* name, std::vect
         if (!written) return registry::EncodeFailure(written.failure->code, written.failure->message);
         registry::Encoded result;
         result.bytes = std::move(written.bytes);
-        result.report = written.report;
-        for (const auto& [entry, count] : written.report) {
-            (void)count;
-            if (entry == "timestamps_rounded" || entry == "timestamps_as_text") { result.report.push_back({"lossy_output", "true"}); break; }
-        }
+        result.report = std::move(written.report);
+        MarkLoss(result.report);
         return result;
     };
     target.addEncoder(std::move(encoder));

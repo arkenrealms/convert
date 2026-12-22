@@ -459,6 +459,27 @@ void Registry() {
     const auto wrapped = formats.convert("msgpack", "bson", Hex("9101"), wrap);
     Check(wrapped && Reported(wrapped.report, "root_wrapped") == "1", "top_level=wrap failed");
     Check(formats.convert("msgpack", "bson", Hex("9101")).failure->code == "root_not_document", "array written as BSON");
+    // Losses in a reader or a writer are flagged, and counted once per value.
+    const auto reported = [&](const char* from, const char* to, std::string_view hex, const char* option, const char* value, const char* counter, bool lossy) {
+        registry::Options chosen;
+        if (*option) chosen.set(option, value);
+        const auto result = formats.convert(from, to, Hex(hex), chosen);
+        Check(result && Reported(result.report, counter) == "1" && (Reported(result.report, "lossy_output") == "true") == lossy,
+            std::string(hex) + " to " + to + " did not report " + counter);
+    };
+    reported("cbor", "cbor", "c1fb3fbf9add3746f4c5", "", "", "timestamps_rounded", true); // 0.12345678901234...
+    reported("cbor", "cbor", "d82001", "unknown_tags", "drop", "tags_dropped", true);
+    reported("cbor", "cbor", "d82001", "", "", "tags_kept", false);
+    reported("msgpack", "msgpack", "82a16101a16102", "duplicate_keys", "last", "duplicate_keys_dropped", true);
+    const std::string_view fine = "a16174c0781f323032302d30312d30315430303a30303a30302e313233343536373839315a"; // {"t": 0("2020-01-01T00:00:00.1234567891Z")}
+    reported("cbor", "bson", fine, "", "", "timestamps_rounded", true);
+    reported("cbor", "cbor", fine, "timestamps", "epoch", "timestamps_rounded", true);
+    reported("cbor", "msgpack", fine, "", "", "timestamps_rounded", true);
+    for (const auto* nan : {"f97e01", "f97d00", "fa7fc00001", "fb7ff8000000000123"}) reported("cbor", "cbor", nan, "", "", "nan_payloads_dropped", false);
+    for (const auto* nan : {"f97e00", "f9fe00", "fa7fc00000", "fb7ff8000000000000"})
+        Check(Reported(formats.convert("cbor", "cbor", Hex(nan)).report, "nan_payloads_dropped").empty(), "plain NaN counted");
+    const auto half = formats.convert("cbor", "msgpack", Hex("f9fe01"));
+    Check(half && ToHex(half.bytes) == "cbfff8040000000000", "half NaN payload lost");
     // Sniffers must not claim ordinary files.
     for (const std::string_view text : {"hello world", "{\"a\": 1}", "\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "PK\x03\x04", "\xef\xbb\xbftext", "\xff\xfe" "a", "GIF89a", "\xff\xd8\xff\xe0", "\xdf\xbf text"})
         for (const auto* f : {&msgpack, &cbor, &bson}) Check(!f->sniff(std::as_bytes(std::span(text))), std::string(f->id) + " sniffs foreign bytes");

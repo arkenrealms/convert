@@ -375,8 +375,11 @@ private:
             case ValueKind::bytes: binary(name, value.bytes, 0); break;
             case ValueKind::timestamp: {
                 Instant instant;
-                if (!InstantOf(value, counters_, instant)) { head(typeString, name); string(value.text); break; }
-                if (instant.nanoseconds % 1'000'000) counters_.add("timestamps_rounded"); // BSON stores milliseconds
+                if (!InstantOf(value, counters_, instant, 1'000'000)) { // BSON stores milliseconds
+                    head(typeString, name);
+                    string(value.text);
+                    break;
+                }
                 datetime(name, Milliseconds(instant));
                 break;
             }
