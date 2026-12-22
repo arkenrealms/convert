@@ -1,0 +1,10 @@
+{
+  "key": "arken_fmt_rtfw_v1",
+  "name": "Arken Format: RTF writer",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only, deterministic RTF 1.9 writer over the structural document model (headings, runs, nested lists, tables, hyperlinks, quotes, code and thematic breaks), registered as the encoder of the converter's built-in rtf format.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": ["arken_document_extraction_v1"],
+  "external_dependencies": []
+}

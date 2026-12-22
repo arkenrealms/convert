@@ -14,6 +14,12 @@ Json formatListing(const registry::Assembly&,std::string_view family);
 std::string formatMarkdown(const registry::Assembly&);
 // A JSON object of strings, numbers and booleans; nullopt for anything else.
 std::optional<registry::Options> readOptions(std::string_view json);
+// Valid UTF-8 of at most `maximum` bytes; text that was cut ends in "...".
+std::string boundedText(std::string_view,std::size_t maximum);
+// Report text comes from the source file (sheet names, titles), so its size is the sender's choice:
+// each value holds at most 1024 bytes and all entries together 128 KiB. Entries that do not fit
+// are left out and counted in report_truncated.
+inline constexpr std::size_t maximumReportTextBytes=1024,maximumReportBytes=128*1024;
 // true/false and canonical integers become JSON scalars; a repeated name becomes an array.
 Json reportJson(const registry::Report&);
 // Declared by the step, or by the step for the options actually used (WebP without lossless).

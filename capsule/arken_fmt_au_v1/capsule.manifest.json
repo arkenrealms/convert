@@ -2,7 +2,7 @@
   "key": "arken_fmt_au_v1",
   "name": "Arken Format: Sun/NeXT AU audio",
   "version": "1.0.0",
-  "description": "Format capsule: bounded memory-only Sun/NeXT .au/.snd linear PCM decode and encode over the canonical integer PCM audio model, registered with the standalone converter's format registry.",
+  "description": "Format capsule: bounded memory-only Sun/NeXT .au/.snd decode (linear PCM, G.711, IEEE float) and linear PCM encode over the canonical integer PCM audio model, registered with the standalone converter's format registry.",
   "public_dependencies": [],
   "private_dependencies": [],
   "test_dependencies": [],
