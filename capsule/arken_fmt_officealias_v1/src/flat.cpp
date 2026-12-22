@@ -8,7 +8,30 @@ namespace {
 using namespace detail;
 constexpr std::string_view officeNamespace = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
 constexpr std::string_view legacyOfficeNamespace = "http://openoffice.org/2000/office";
-constexpr std::string_view mediaTypePrefix = "application/vnd.oasis.opendocument.";
+constexpr std::string_view contentControl = "loext:content-control";
+#define ARKEN_ODF "urn:oasis:names:tc:opendocument:xmlns:"
+constexpr std::pair<std::string_view, std::string_view> knownPrefixes[] = {
+    {"style", ARKEN_ODF "style:1.0"}, {"text", ARKEN_ODF "text:1.0"}, {"table", ARKEN_ODF "table:1.0"},
+    {"draw", ARKEN_ODF "drawing:1.0"}, {"fo", ARKEN_ODF "xsl-fo-compatible:1.0"}, {"meta", ARKEN_ODF "meta:1.0"},
+    {"number", ARKEN_ODF "datastyle:1.0"}, {"presentation", ARKEN_ODF "presentation:1.0"}, {"svg", ARKEN_ODF "svg-compatible:1.0"},
+    {"chart", ARKEN_ODF "chart:1.0"}, {"dr3d", ARKEN_ODF "dr3d:1.0"}, {"form", ARKEN_ODF "form:1.0"},
+    {"script", ARKEN_ODF "script:1.0"}, {"config", ARKEN_ODF "config:1.0"}, {"db", ARKEN_ODF "database:1.0"},
+    {"anim", ARKEN_ODF "animation:1.0"}, {"smil", ARKEN_ODF "smil-compatible:1.0"}, {"of", ARKEN_ODF "of:1.2"},
+    {"xlink", "http://www.w3.org/1999/xlink"}, {"dc", "http://purl.org/dc/elements/1.1/"},
+    {"math", "http://www.w3.org/1998/Math/MathML"}, {"xforms", "http://www.w3.org/2002/xforms"},
+    {"xsd", "http://www.w3.org/2001/XMLSchema"}, {"xsi", "http://www.w3.org/2001/XMLSchema-instance"},
+    {"xhtml", "http://www.w3.org/1999/xhtml"}, {"grddl", "http://www.w3.org/2003/g/data-view#"},
+    {"dom", "http://www.w3.org/2001/xml-events"}, {"css3t", "http://www.w3.org/TR/css3-text/"},
+    {"ooo", "http://openoffice.org/2004/office"}, {"ooow", "http://openoffice.org/2004/writer"},
+    {"oooc", "http://openoffice.org/2004/calc"}, {"rpt", "http://openoffice.org/2005/report"},
+    {"officeooo", "http://openoffice.org/2009/office"}, {"tableooo", "http://openoffice.org/2009/table"},
+    {"drawooo", "http://openoffice.org/2010/draw"},
+    {"calcext", "urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0"},
+    {"loext", "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"},
+    {"field", "urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0"},
+    {"formx", "urn:openoffice:names:experimental:ooxml-odf-interop:xmlns:form:1.0"},
+};
+#undef ARKEN_ODF
 constexpr std::string_view xmlHead = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 
 struct Kind {
@@ -67,7 +90,8 @@ std::optional<registry::Failure> TokenFailure(Token token) {
 
 class Flattener {
 public:
-    Flattener(std::string_view source, Application application) : source_(source), scan_(source), application_(application) {}
+    Flattener(std::string_view source, Application application, bool bindKnownPrefixes)
+        : source_(source), scan_(source), application_(application), bind_(bindKnownPrefixes) {}
     Wrapped run() {
         Wrapped result;
         result.failure = split(result.facts);
@@ -94,6 +118,35 @@ private:
         content_.append(source_, copied_, at - copied_);
         copied_ = resume;
     }
+    // LibreOffice has written office:boolean-value="17.75" for numbers in a boolean number format,
+    // and reads it back as the number: such a cell becomes a float cell. A typed cell without
+    // its value attribute keeps its display text only.
+    void repairCell(const Root& root, FlatFacts& facts) {
+        const Attribute* type = nullptr;
+        const Attribute* value = nullptr;
+        for (const auto& a : scan_.attributes)
+            if (root.office(a.name, "value-type")) type = &a;
+        if (!type || type->value == "string" || type->value == "void") return;
+        const auto wanted = type->value == "date" ? "date-value" : type->value == "time" ? "time-value" : type->value == "boolean" ? "boolean-value" : "value";
+        for (const auto& a : scan_.attributes)
+            if (root.office(a.name, wanted)) value = &a;
+        const auto replace = [&](std::string_view part, std::string_view with) {
+            const auto at = static_cast<std::size_t>(part.data() - source_.data());
+            cut(at, at + part.size());
+            content_ += with;
+        };
+        if (!value) {
+            replace(type->value, "string");
+        } else if (type->value == "boolean" && !value->value.empty() && value->value.find_first_not_of("0123456789.eE+-") == std::string_view::npos) {
+            const auto name = Local(value->name); // boolean-value -> value
+            if (type < value) replace(type->value, "float");
+            replace(name, "value");
+            if (type > value) replace(type->value, "float");
+        } else {
+            return;
+        }
+        ++facts.repairedCells;
+    }
     std::optional<registry::Failure> split(FlatFacts& facts) {
         if (source_.size() >= 2 && (source_[0] == '\0' || source_[1] == '\0' || source_.starts_with("\xFE\xFF") || source_.starts_with("\xFF\xFE")))
             return Fail("xml_encoding", "The file is not UTF-8 encoded; UTF-16 and UTF-32 flat OpenDocument files are not accepted.");
@@ -117,6 +170,13 @@ private:
         if (token == Token::empty) return Fail("wrong_kind", "The flat OpenDocument file has no office:body.");
         cut(nameEnd, nameEnd);
         content_ += "-content";
+        std::string bindings;
+        for (const auto& [prefix, uri] : knownPrefixes) {
+            const auto declares = [&](const Attribute& a) { return Prefix(a.name) == "xmlns" && Local(a.name) == prefix; };
+            if (bind_ && std::none_of(scan_.attributes.begin(), scan_.attributes.end(), declares))
+                bindings += " xmlns:" + std::string(prefix) + "=\"" + std::string(uri) + "\"";
+        }
+        content_ += bindings;
 
         bool inBody = false, inScripts = false, inMaster = false, bodyKind = false;
         std::size_t scriptsBegin = 0, stylesBegin = 0; // stylesBegin: position in content_
@@ -148,6 +208,7 @@ private:
                     inBody = inScripts = inMaster = false;
                 }
                 if (scan_.depth <= 3) inHeader = false;
+                if (inBody && name == contentControl) cut(scan_.begin, scan_.end);
                 continue;
             }
             if (scan_.depth == 1) {
@@ -167,6 +228,12 @@ private:
                 continue;
             }
             if (inBody && scan_.depth == 2 && root.office(name, KindOf(application_).body)) bodyKind = true;
+            // The extractors skip elements they do not know; a content control is transparent.
+            if (inBody && opens && name == contentControl) {
+                ++facts.contentControls;
+                cut(scan_.begin, scan_.end);
+            }
+            if (inBody && application_ == Application::excel && local == "table-cell") repairCell(root, facts);
             if (inBody && local == "frame") ++facts.frames;
             if (inBody && root.office(name, "annotation")) ++facts.annotations;
             // office:master-styles > style:master-page > style:header*, style:footer*.
@@ -188,7 +255,7 @@ private:
         if (!namedStyles.empty()) {
             // Named styles: the extractors look for them in styles.xml. The root tag is repeated
             // for its namespace declarations.
-            styles_ = std::string(xmlHead) + "<" + std::string(rootName) + "-styles";
+            styles_ = std::string(xmlHead) + "<" + std::string(rootName) + "-styles" + bindings;
             styles_.append(source_.substr(nameEnd, rootEnd - nameEnd));
             styles_ += namedStyles;
             styles_ += "</" + std::string(rootName) + "-styles>";
@@ -198,19 +265,20 @@ private:
     std::string_view source_;
     XmlScanner scan_;
     Application application_;
+    bool bind_ = false;
     std::string content_, styles_;
     std::size_t copied_ = 0;
 };
 }
 
-Wrapped WrapFlat(Bytes bytes, Application application) noexcept {
+Wrapped WrapFlat(Bytes bytes, Application application, bool bindKnownPrefixes) noexcept {
     try {
         if (bytes.size() > std::numeric_limits<std::uint32_t>::max() / 4) {
             Wrapped failed;
             failed.failure = Fail("source_limit", "The source file is larger than this conversion admits.");
             return failed;
         }
-        return Flattener(AsText(bytes), application).run();
+        return Flattener(AsText(bytes), application, bindKnownPrefixes).run();
     } catch (...) {
         Wrapped failed;
         failed.failure = Fail("allocation_failed", "Memory could not be allocated for the document.");
@@ -234,7 +302,7 @@ bool Sniff(Bytes bytes, const Variant& variant) noexcept {
             const auto type = std::string(KindOf(variant.application).mediaType) + "-template";
             Directory directory;
             std::string mimetype;
-            if (text.substr(30, 8) != "mimetype" || !ReadDirectory(bytes, directory)) return false;
+            if (!ReadDirectory(bytes, directory)) return false;
             const auto* member = Find(directory, "mimetype");
             return member && ReadMember(bytes, directory, *member, 256, mimetype) && mimetype == type;
         }
