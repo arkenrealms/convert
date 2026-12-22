@@ -43,7 +43,10 @@ function(arken_format_capsule)
                 target_compile_options(${executable} PRIVATE -Wall -Wextra -Wpedantic -Werror)
             endif()
             add_test(NAME Fmt.${ARG_ID}.${name} COMMAND ${executable})
-            set_tests_properties(Fmt.${ARG_ID}.${name} PROPERTIES TIMEOUT 600)
+            # Temporary files stay inside the build tree (std::filesystem::temp_directory_path, tempfile).
+            file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tmp")
+            set_tests_properties(Fmt.${ARG_ID}.${name} PROPERTIES TIMEOUT 600
+                ENVIRONMENT "TMPDIR=${CMAKE_CURRENT_BINARY_DIR}/tmp")
         endforeach()
     endif()
 endfunction()
