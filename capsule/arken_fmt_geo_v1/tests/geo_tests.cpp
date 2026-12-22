@@ -393,6 +393,57 @@ void LimitsAndDeterminism() {
     Check(Run("geojson", "geojson", bomb, {{"flatten_points", "true"}}).failure->code == "limit_exceeded", "row expansion not bounded");
     Check(bool(Run("geojson", "gpx", bomb)), "large line refused");
 }
+// Defects found by the independent review.
+void Review() {
+    // Renamed per-point values never share a column.
+    const auto clash = Convert("gpx", "geojson", Gpx(R"(<trk><trkseg><trkpt lat="1" lon="2"><extensions><times>a</times><point_times>b</point_times></extensions></trkpt>)"
+        R"(<trkpt lat="1" lon="3"><extensions><times>c</times><point_times>d</point_times></extensions></trkpt></trkseg></trk>)"));
+    Check(clash.find(R"("coordinateProperties":{"point_times":[["a","c"]],"point_point_times":[["b","d"]]})") != std::string::npos, "column clash: " + clash);
+    // An undeclared root prefix is tolerated, not read as an empty file.
+    const auto undeclared = Convert("gpx", "geojson", R"(<x:gpx version="1.1"><x:wpt lat="1" lon="2"><x:name>n</x:name></x:wpt></x:gpx>)");
+    Check(undeclared.find(R"("coordinates":[2.0,1.0])") != std::string::npos && undeclared.find(R"("name":"n")") != std::string::npos, "undeclared prefix: " + undeclared);
+    // Everything flatten_points leaves out is counted.
+    const auto flat = Run("geojson", "geojson", R"({"type":"FeatureCollection","bbox":[0,0,1,1],"title":"t","features":[{"type":"Feature","extra":1,"bbox":[0,0,1,1],)"
+        R"("geometry":{"type":"Point","coordinates":[1,2,3,4,5],"note":1,"bbox":[0,0,1,1]},"properties":null}]})", {{"flatten_points", "true"}});
+    for (const auto& [name, count] : {std::pair{"bboxes_dropped", "3"}, {"collection_members_dropped", "1"}, {"feature_members_dropped", "1"},
+             {"geometry_members_dropped", "1"}, {"position_elements_dropped", "2"}})
+        Check(flat && Reported(flat, name) == count, std::string("flatten report ") + name);
+    // A writer reports what it did to rows from another reader.
+    auto row = models::Value::Object();
+    row.object.push_back({"lat", models::Value::Real(95)});
+    row.object.push_back({"lon", models::Value::Real(2)});
+    row.object.push_back({"tags", models::Value::Array()});
+    auto rows = models::Value::Array();
+    rows.array.push_back(std::move(row));
+    const auto encoded = geo::EncodeGeoJson(rows);
+    const auto counted = [&](std::string_view name) {
+        for (const auto& [key, value] : encoded.report)
+            if (key == name) return value == "1";
+        return false;
+    };
+    Check(encoded && counted("nested_values_as_json") && counted("rows_as_points") && counted("positions_out_of_range"), "row report");
+    // JSON stored in an extension stays within the model's nesting limit.
+    const auto nested = [](std::size_t depth) {
+        return Gpx(R"(<wpt lat="1" lon="2"><extensions><p:property xmlns:p="urn:arken:convert:properties:1" name="a" type="json">)" + std::string(depth, '[')
+            + std::string(depth, ']') + "</p:property></extensions></wpt>");
+    };
+    Check(bool(Run("gpx", "geojson", nested(240))), "nested JSON property refused");
+    Check(!geo::DecodeGpx(Bytes(nested(255))), "nested JSON property exceeds the model depth");
+    // A Model without the optional Location has no geometry; an unusable Location is still refused.
+    const auto model = Run("kml", "geojson", Kml("<Placemark><Model/></Placemark><Placemark><Point><coordinates>1,2</coordinates></Point></Placemark>"));
+    Check(model && Reported(model, "features") == "2" && Reported(model, "empty_geometries") == "1", "model without a location");
+    Rejected("kml", Kml("<Placemark><Model><Location><longitude>1</longitude></Location></Model></Placemark>"), "invalid_coordinates");
+    // A long folder name is not copied for every container below it (this took minutes).
+    std::string folders = "<Folder><name>" + std::string(8'000'000, 'f') + "</name>";
+    for (int i = 0; i < 400'000; ++i) folders += "<Folder/>";
+    Check(bool(Run("kml", "geojson", Kml(folders + "</Folder>"))), "many folders refused");
+    // Distinct array names over many tracks are limited while they are collected.
+    std::string tracks = "<Placemark><MultiGeometry>";
+    for (int i = 0; i < 40'000; ++i)
+        tracks += "<gx:Track><gx:coord>1 2</gx:coord><gx:coord>1 3</gx:coord><ExtendedData><SchemaData><gx:SimpleArrayData name=\"n" + std::to_string(i)
+            + "\"><gx:value/><gx:value/></gx:SimpleArrayData></SchemaData></ExtendedData></gx:Track>";
+    Check(Run("kml", "geojson", Kml(tracks + "</MultiGeometry></Placemark>")).failure->code == "limit_exceeded", "track names not limited");
+}
 void Registry() {
     for (const auto* id : {"geojson", "kml", "gpx"}) {
         const auto* info = Formats().format(id);
@@ -444,6 +495,7 @@ int main(int argc, char** argv) {
         GpxExact();
         Flattened();
         XmlRejections();
+        Review();
         Registry();
         LimitsAndDeterminism();
         Sweeps();

@@ -93,7 +93,8 @@ void Put(Value& object, std::string name, Value value);
 [[nodiscard]] std::string FixedNumber(double); // shortest round-trip text without an exponent
 
 // JSON (RFC 8259): strict reader, duplicate names rejected; compact or indented writer.
-[[nodiscard]] Value ParseJson(std::string_view, Budget&, Counts&);
+// `depth` is the nesting level at which the value will be placed.
+[[nodiscard]] Value ParseJson(std::string_view, Budget&, Counts&, std::uint32_t depth = 0);
 void WriteJson(const Value&, Output&, Counts&, bool pretty);
 // Text of a scalar, or JSON text of an array or object.
 [[nodiscard]] std::string ScalarText(const Value&, std::uint64_t maximum, Counts&);
@@ -105,7 +106,8 @@ struct Shape {
 [[nodiscard]] Value Collection(Value, Budget&, Counts&);
 void ValidateCollection(const Value&, Counts&, Shape&);
 // Encoder input: a validated FeatureCollection, either `value` itself or built into `storage`.
-[[nodiscard]] const Value& EncoderInput(const Value& value, Value& storage, const registry::Limits&, Counts&, Shape&);
+// What building it changed is counted; a collection was already described by its reader.
+[[nodiscard]] const Value& EncoderInput(const Value& value, Value& storage, const registry::Limits&, Counts&);
 // Rejects a coordinate reference system other than WGS 84 and positions outside its range.
 void RequireWgs84(const Value& collection);
 [[nodiscard]] Value Flatten(const Value& collection, Budget&, Counts&);

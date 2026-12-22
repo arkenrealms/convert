@@ -113,8 +113,8 @@ std::string ShortestNumber(double value) {
 class Parser {
 public:
     Parser(std::string_view text, Budget& budget, Counts& counts) : text_(text), budget_(budget), counts_(counts) {}
-    Value document() {
-        auto value = parse(0);
+    Value document(std::uint32_t depth) {
+        auto value = parse(depth);
         space();
         if (at_ != text_.size())
             Fail("invalid_json", "Data follows the JSON value. Newline-delimited GeoJSON and GeoJSON text sequences are not supported.");
@@ -466,7 +466,7 @@ std::string FixedNumber(double value) {
     return std::string(buffer, std::to_chars(buffer, buffer + sizeof buffer, value, std::chars_format::fixed).ptr);
 }
 
-Value ParseJson(std::string_view text, Budget& budget, Counts& counts) { return Parser(text, budget, counts).document(); }
+Value ParseJson(std::string_view text, Budget& budget, Counts& counts, std::uint32_t depth) { return Parser(text, budget, counts).document(depth); }
 void WriteJson(const Value& value, Output& out, Counts& counts, bool pretty) { Write(value, out, counts, pretty, 0); }
 std::string ScalarText(const Value& v, std::uint64_t maximum, Counts& counts) {
     if (v.kind == ValueKind::text || v.kind == ValueKind::timestamp) return v.text;
