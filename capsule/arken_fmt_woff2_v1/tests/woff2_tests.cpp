@@ -409,26 +409,48 @@ void Base128(Data& out, std::uint32_t v) {
         if (v >> shift) Add8(out, 0x80 | ((v >> shift) & 0x7f));
     Add8(out, v & 0x7f);
 }
-Data TransformedFile(const Sfnt& font, const Data& glyf, const Data& hmtx) {
+struct Shape {
+    bool plainGlyf = false; // glyf/loca stored as they are, hmtx still transformed
+    bool reversed = false;  // table directory in descending tag order
+    bool pair = false;      // a collection of two faces that share all tables but hmtx
+};
+Data TransformedFile(const Sfnt& font, const Data& glyf, const Data& hmtx, Shape shape = {}) {
     Data directory, raw;
+    std::vector<std::string> order;
     const auto entry = [&](const std::string& tag, std::uint32_t version, const Data& data, std::uint32_t original, bool transformed) {
         Add8(directory, version << 6 | 0x3f);
         for (const char c : tag) Add8(directory, static_cast<unsigned char>(c));
         Base128(directory, original);
         if (transformed) Base128(directory, static_cast<std::uint32_t>(data.size()));
         raw.insert(raw.end(), data.begin(), data.end());
+        order.push_back(tag);
     };
-    for (const auto& [tag, data] : font.tables) {
-        if (tag == "loca") continue;
+    std::vector<std::string> tags;
+    for (const auto& [tag, data] : font.tables)
+        if (tag != "loca") tags.push_back(tag);
+    if (shape.reversed) std::reverse(tags.begin(), tags.end());
+    for (const auto& tag : tags) {
+        const auto& data = font.tables.at(tag);
+        const auto size = static_cast<std::uint32_t>(data.size());
         if (tag == "glyf") {
-            entry("glyf", 0, glyf, static_cast<std::uint32_t>(data.size()), true);
-            entry("loca", 0, {}, static_cast<std::uint32_t>(font.tables.at("loca").size()), true);
-        } else if (tag == "hmtx") entry("hmtx", 1, hmtx, static_cast<std::uint32_t>(data.size()), true);
-        else entry(tag, 0, data, static_cast<std::uint32_t>(data.size()), false);
+            const auto& loca = font.tables.at("loca");
+            entry("glyf", shape.plainGlyf ? 3 : 0, shape.plainGlyf ? data : glyf, size, !shape.plainGlyf);
+            entry("loca", shape.plainGlyf ? 3 : 0, shape.plainGlyf ? loca : Data{}, static_cast<std::uint32_t>(loca.size()), !shape.plainGlyf);
+        } else if (tag == "hmtx") entry("hmtx", 1, hmtx, size, true);
+        else entry(tag, 0, data, size, false);
+    }
+    const auto count = static_cast<std::uint32_t>(order.size());
+    if (shape.pair) {
+        entry("hmtx", 1, hmtx, static_cast<std::uint32_t>(font.tables.at("hmtx").size()), true);
+        Add32(directory, 0x00010000); Add8(directory, 2);
+        for (int face = 0; face < 2; ++face) {
+            Add8(directory, count); Add32(directory, font.flavor);
+            for (std::uint32_t i = 0; i < count; ++i) Add8(directory, face == 1 && order[i] == "hmtx" ? count : i);
+        }
     }
     const auto body = Stored(raw);
     Data out;
-    Add32(out, 0x774F4632); Add32(out, font.flavor); Add32(out, 0); Add16(out, static_cast<std::uint32_t>(font.tables.size())); Add16(out, 0);
+    Add32(out, 0x774F4632); Add32(out, shape.pair ? 0x74746366 : font.flavor); Add32(out, 0); Add16(out, static_cast<std::uint32_t>(order.size())); Add16(out, 0);
     Add32(out, 0); Add32(out, static_cast<std::uint32_t>(body.size())); Add32(out, 0x00010000);
     for (int i = 0; i < 5; ++i) Add32(out, 0);
     out.insert(out.end(), directory.begin(), directory.end());
@@ -465,6 +487,35 @@ void Transforms() {
     Check(after.tables.at("glyf") == expected, "crafted glyph rebuilt wrongly");
     Check(U16(after.tables.at("loca"), 2) == 12 && U16(after.tables.at("loca"), 4) == 12, "crafted loca wrong");
 
+    // The same font with its tables in another order, with a plain glyf table beside the
+    // transformed hmtx, and as a collection whose faces share glyf but not hmtx.
+    const auto same = [&](const std::string& tag, const Data& data) { Check(after.tables.at(tag) == data, "shape changed " + tag); };
+    Sfnt plain = font;
+    plain.tables["glyf"] = after.tables.at("glyf");
+    plain.tables["loca"] = after.tables.at("loca");
+    Set16(plain.tables["glyf"], 2, 7); // xMin, and with it the side bearing
+    const Shape shapes[] = {{false, true, false}, {true, false, false}, {true, true, false}, {false, false, true}, {true, false, true}, {false, true, true}};
+    for (const auto shape : shapes) {
+        const auto other = woff2::Decode(TransformedFile(shape.plainGlyf ? plain : font, glyf, hmtx, shape));
+        Expect(other.error, Error::none, "crafted shape");
+        Check(other.font.faces.size() == (shape.pair ? 2u : 1u), "crafted faces lost");
+        for (const auto& face : other.font.faces) {
+            const auto read = Read(face.sfnt);
+            same("loca", read.tables.at("loca"));
+            if (!shape.plainGlyf) same("glyf", read.tables.at("glyf"));
+            const auto& metrics = read.tables.at("hmtx");
+            Check(metrics.size() == 6 && U16(metrics, 0) == 600 && U16(metrics, 2) == (shape.plainGlyf ? 7u : 0u) && U16(metrics, 4) == 0, "crafted hmtx wrong");
+        }
+    }
+    // Surplus bytes in the original hmtx leave no trace but the declared length.
+    for (const std::size_t surplus : {1u, 2u, 6u}) {
+        auto longer = font;
+        longer.tables["hmtx"].resize(6 + surplus);
+        const auto other = woff2::Decode(TransformedFile(longer, glyf, hmtx));
+        Expect(other.error, Error::none, "surplus hmtx bytes");
+        same("hmtx", Read(other.font.faces.at(0).sfnt).tables.at("hmtx"));
+    }
+
     Random random{77};
     unsigned accepted = 0;
     for (int round = 0; round < 20000; ++round) {
@@ -474,11 +525,14 @@ void Transforms() {
         for (std::uint32_t e = 0; e < edits; ++e) g[random(static_cast<std::uint32_t>(g.size()))] = std::byte(random(256));
         if (random(4) == 0) h[random(3)] = std::byte(random(256));
         if (random(4) == 0) g.resize(g.size() + random(64));
-        const auto result = woff2::Decode(TransformedFile(font, g, h));
-        if (result) {
-            ++accepted;
-            Expect(woff2::ValidateFace(result.font.faces.at(0).sfnt), Error::none, "mutated transform");
+        auto damaged = random(3) ? font : plain;
+        for (const char* tag : {"glyf", "loca", "head", "maxp", "hhea"}) {
+            auto& table = damaged.tables[tag];
+            if (random(8) == 0) table[random(static_cast<std::uint32_t>(table.size()))] = std::byte(random(256));
         }
+        const auto result = woff2::Decode(TransformedFile(damaged, g, h, {random(3) == 0, random(4) == 0, random(4) == 0}));
+        if (result) ++accepted;
+        for (const auto& face : result.font.faces) Expect(woff2::ValidateFace(face.sfnt), Error::none, "mutated transform");
     }
     Check(accepted > 100, "no mutated transform was accepted");
     // 40,000 points moving the same way: the running coordinate must not overflow.
