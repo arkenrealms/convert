@@ -53,6 +53,7 @@ struct DecodeResult {
     std::uint32_t selected = 0;             // index into directory.renditions
     std::uint32_t maskType = 0;             // element that supplied alpha, 0 when none did
     std::uint32_t jpeg2000Skipped = 0;      // better renditions passed over as JPEG 2000
+    bool cicpApplied = false;               // colour came from a cICP chunk (sRGB or Display P3)
     std::uint64_t ignoredPayloadBytes = 0;  // after the end of the selected element's data
     explicit operator bool() const noexcept { return error == Error::none; }
 };

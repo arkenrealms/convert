@@ -39,6 +39,7 @@ registry::Report MakeReport(const icns::DecodeResult& decoded) {
         {"selected_type", icns::TypeName(chosen.type)}, {"selected_coding", std::string(icns::CodingName(chosen))},
         {"mask_type", decoded.maskType ? icns::TypeName(decoded.maskType) : "none"},
         {"source_bits_per_channel", std::to_string(decoded.image.sourceBitsPerChannel)},
+        {"png_cicp_applied", decoded.cicpApplied ? "true" : "false"},
         {"other_renditions_dropped", std::to_string(directory.renditions.size() - 1)},
         {"jpeg2000_renditions", std::to_string(jpeg2000)}, {"jpeg2000_skipped_before_selected", std::to_string(decoded.jpeg2000Skipped)},
         {"metadata_elements_skipped", std::to_string(metadata)}, {"nested_families_skipped", std::to_string(nested)},
