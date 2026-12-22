@@ -639,7 +639,7 @@ void verify(const fs::path& root){
   <<" conversions with exact files, hashes and reported metadata; codec-owner reasons; no overwrite or escape\n";
 }
 int main(int argc,char** argv){
- for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--version"){std::cout<<"arken-convert-command-tests-r6262\n";return 0;}
+ for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--version"){std::cout<<"arken-convert-command-tests-r8538\n";return 0;}
  try{check(argc==3,"expected --prepare or --verify and fresh proof path");const std::string_view mode=argv[1];
   if(mode=="--prepare")prepare(argv[2]);else if(mode=="--verify")verify(argv[2]);else throw std::runtime_error("unknown proof operation");return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 #include "arken_image_codecs_v1/api.hpp"
 
 // GIF89a writer: one still frame from a straight-alpha RGBA8 image. Memory-only, bounded,

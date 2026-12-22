@@ -63,7 +63,7 @@ std::uint16_t StandardWidth(std::uint8_t font, std::uint8_t code) { return stand
 std::uint8_t WinAnsi(char32_t c) {
     if ((c >= 0x20 && c <= 0x7E) || (c >= 0xA0 && c <= 0xFF)) return static_cast<std::uint8_t>(c);
     for (std::size_t i = 0; i < 32 && c > 0xFF; ++i)
-        if (upperControls[i] == c) return static_cast<std::uint8_t>(0x80 + i);
+        if (static_cast<char32_t>(upperControls[i]) == c) return static_cast<std::uint8_t>(0x80 + i);
     return 0;
 }
 char32_t PlainLetter(char32_t c) {

@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // SQL scripts as tables. Write turns one table into a deterministic CREATE TABLE + INSERT
 // script; Read takes the rows of one table out of the INSERT statements and COPY blocks of a

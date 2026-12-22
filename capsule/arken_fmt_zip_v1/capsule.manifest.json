@@ -3,7 +3,9 @@
   "name": "Arken Format: ZIP archive",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only ZIP reading driven by the central directory (stored and deflate, ZIP64, UTF-8 and CP437 names, CRC-32 verified, encryption and overlaps rejected) and deterministic writing over the archive model.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [
     "arken_fmt_tar_v1"
   ],

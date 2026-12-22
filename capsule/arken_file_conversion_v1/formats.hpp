@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Composition of the format registry for the standalone server: the existing image, audio,
 // document, table and markup owners registered as built-in formats, the per-family limits,

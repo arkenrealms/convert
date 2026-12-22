@@ -1,7 +1,7 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Model -> model bridges: a table source can be written as structured data or a document,
 // and structured data as a table or a document. Memory-only and bounded; every step that

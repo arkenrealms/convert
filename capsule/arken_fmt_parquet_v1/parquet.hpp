@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Apache Parquet (.parquet), read only: the PAR1 footer (Thrift compact protocol), row groups,
 // column chunks and pages of a flat schema decoded into one rectangular table whose first row

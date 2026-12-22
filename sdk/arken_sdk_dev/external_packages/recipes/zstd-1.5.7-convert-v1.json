@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "recipeId": "zstd-1.5.7-v1",
+  "recipeId": "zstd-1.5.7-convert-v1",
   "packageId": "zstd",
   "upstreamVersion": "1.5.7",
   "dependencyClass": "source-package",

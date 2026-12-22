@@ -372,7 +372,7 @@
     }
   },
   "license": {
-    "spdx": "BSD-2-Clause",
+    "spdx": "BSD-2-Clause AND CC0-1.0 AND LicenseRef-PPMd-Public-Domain",
     "distribution": "redistributable",
     "files": [
       {

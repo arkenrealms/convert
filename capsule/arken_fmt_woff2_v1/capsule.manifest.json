@@ -3,14 +3,20 @@
   "name": "Arken Format: WOFF2 web font",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only WOFF2 (W3C Web Open Font Format 2.0) decode to standalone sfnt faces and deterministic encode, including collections, over the font model, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [],
   "test_dependencies": [],
   "external_dependencies": [
     {
       "recipe": "woff2-1.0.2-v1",
       "scope": "private",
-      "components": ["common", "dec", "enc"],
+      "components": [
+        "common",
+        "dec",
+        "enc"
+      ],
       "reason": "Pinned MIT Google woff2 1.0.2 library sources (no command-line tools) for the WOFF2 table transforms; Brotli comes from the shared brotli-1.1.0-v1 recipe."
     }
   ]

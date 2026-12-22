@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // XPS (.xps, ECMA draft / Microsoft XPS 1.0) and OpenXPS (.oxps, ECMA-388): text extraction
 // from fixed pages into the canonical document model. Memory-only, bounded, never renders.

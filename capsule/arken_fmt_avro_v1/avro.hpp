@@ -1,7 +1,7 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Apache Avro object container files (.avro), specification 1.x container version 1.
 // Memory-only and bounded: complete bytes in, a complete value tree or table out, or a

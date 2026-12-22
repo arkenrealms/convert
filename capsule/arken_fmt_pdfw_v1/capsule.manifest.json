@@ -3,20 +3,29 @@
   "name": "Arken Format: PDF writer",
   "version": "1.0.0",
   "description": "Format capsule: deterministic memory-only PDF 1.7 writer for images (one page per image, Flate with PNG predictors and soft masks) and structured documents (wrapped text, headings, lists, tables, quotes, code, links, outline) with standard-font metrics and subset DejaVu fallback fonts, registered as encoders of the standalone converter's pdf format.",
-  "public_dependencies": [],
-  "private_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1",
+    "arken_image_codecs_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": [
     {
       "recipe": "stb-image-2.30-v1",
       "scope": "private",
-      "components": ["image"],
+      "components": [
+        "image"
+      ],
       "reason": "Pinned zlib deflate (stb_image_write) for Flate streams, compiled as a private instantiation."
     },
     {
       "recipe": "dejavu-fonts-2.37-v1",
       "scope": "private",
-      "components": ["fonts"],
+      "components": [
+        "fonts"
+      ],
       "reason": "Font data compiled into the library; subsets are embedded for characters outside WinAnsiEncoding."
     }
   ]

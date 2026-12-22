@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "recipeId": "lz4-1.10.0-v1",
+  "recipeId": "lz4-1.10.0-convert-v1",
   "packageId": "lz4",
   "upstreamVersion": "1.10.0",
   "dependencyClass": "source-package",

@@ -6,16 +6,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BUILD_TESTING OFF)
 set(ARKEN_SCHEMA_CPP_V1_RUNTIME_ONLY OFF)
 set(ARKEN_IMAGE_CODECS_V1_RASTER_TESTS ON)
-# The HEIC and still-AVIF codecs. Only the format registry (convert_file) admits them; the typed image tool
-# does not. They link LGPL libraries into the server: see LGPL_COMPLIANCE.md. OFF removes both formats.
-set(ARKEN_IMAGE_CODECS_V1_HEIF ON)
+option(ARKEN_IMAGE_CODECS_V1_HEIF "Include experimental HEIC and AVIF support with the LGPL libraries" OFF)
+option(ARKEN_CONVERT_FDK_AAC "Include FDK AAC after reviewing its separate distribution terms" OFF)
 include("${ARKEN_SOURCE_ROOT}/capsule/cmake/arken_native_defaults.cmake")
 include("${ARKEN_SOURCE_ROOT}/sdk/arken_sdk_dev/cmake/ArkenPinnedNlohmannJson.cmake")
 arken_configure_pinned_nlohmann_json()
 set(ARKEN_NLOHMANN_TARGET arken_nlohmann_json_header_only)
 set(ARKEN_NATIVE_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 include("${ARKEN_SOURCE_ROOT}/sdk/arken_sdk_dev/cmake/ArkenModuleGraph.cmake")
-# Every capsule/arken_fmt_*_v1 joins the build, the server and the tests by existing.
+# Only formats selected by this product join the registry.
 include("${ARKEN_SOURCE_ROOT}/sdk/arken_sdk_dev/cmake/ArkenFormatDiscovery.cmake")
 arken_discover_format_capsules(root_manifest ROOT_MANIFEST "${CMAKE_CURRENT_LIST_DIR}/lib.manifest.json"
  CAPSULE_ROOT "${ARKEN_SOURCE_ROOT}/capsule" OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/lib.manifest.json")

@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Configuration text formats over the ordered data model: INI (ini, cfg), Java properties and
 // dotenv. Memory-only and bounded. NOTES.md holds the exact profile of each format.

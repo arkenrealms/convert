@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Bibliographic references: BibTeX/BibLaTeX, RIS, CSL-JSON, EndNote XML and MEDLINE (PubMed)
 // over one shape of the "data" model: an array of CSL-JSON items (id, type, title, author as

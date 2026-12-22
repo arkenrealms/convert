@@ -4,7 +4,7 @@
 #include <string_view>
 int main(int argc,char** argv) {
  for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--version"){
-  std::cout<<"arken-convert-commands r6262\n";return 0;
+  std::cout<<"arken-convert-commands r8538\n";return 0;
  }
  try {
   namespace C=arken::file_conversion::commands::v1;

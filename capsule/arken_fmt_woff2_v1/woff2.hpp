@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/font.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/font.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // WOFF2 (W3C Web Open Font Format 2.0): a compact table directory followed by one Brotli
 // stream holding every sfnt table, with optional glyf/loca and hmtx transforms, for one font

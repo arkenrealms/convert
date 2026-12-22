@@ -202,7 +202,11 @@ void Pcm() {
     Check(Decode("r96.mp4", "ipcm", 32).sampleRate == 96000, "ipcm 96 kHz rate");
     for (const char* layout : {"mono", "3.0", "quad", "5.0", "5.1", "7.1"}) {
         Make(std::string("-f lavfi -i \"anoisesrc=r=44100:d=0.2:seed=3\" -af aformat=channel_layouts=") + layout + " -c:a pcm_s16le", "layout.mov");
-        const auto audio = Decode("layout.mov", "sowt", 16);
+        // MOV muxers can choose the version 2 PCM entry for multichannel audio.
+        // Check both the advertised sample type and the exact tag in this file.
+        const auto profile = Capture("ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,codec_tag_string -of csv=p=0 layout.mov");
+        Check(profile == "pcm_s16le,sowt\n" || profile == "pcm_s16le,lpcm\n", "unexpected MOV layout sample format: " + profile);
+        const auto audio = Decode("layout.mov", profile == "pcm_s16le,lpcm\n" ? "lpcm" : "sowt", 16);
         Check(audio.channels == 1 || audio.channelMask.has_value(), std::string(layout) + ": mask missing");
         Make("-i layout.mov -c copy", "layout.mp4");
         const auto iso = Decode("layout.mp4", "ipcm", 16);

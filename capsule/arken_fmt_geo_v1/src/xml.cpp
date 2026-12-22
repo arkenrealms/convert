@@ -1,4 +1,4 @@
-#include "internal.hpp"
+#include "arken_fmt_geo_v1/geo_support.hpp"
 #include <algorithm>
 
 // Bounded XML 1.0 reader with namespaces. The tree is a flat pre-order array, so neither

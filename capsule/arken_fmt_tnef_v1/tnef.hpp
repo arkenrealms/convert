@@ -1,7 +1,7 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/models/archive.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/archive.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Microsoft TNEF ("winmail.dat", MS-OXTNEF) and Apple Mail message files (.emlx).
 // Memory-only and bounded: every declared length is checked against the bytes that remain

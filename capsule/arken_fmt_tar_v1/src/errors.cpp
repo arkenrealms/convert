@@ -50,7 +50,7 @@ std::string_view ErrorMessage(Error error) noexcept {
         case Error::broken_hard_link: return "A hard link refers to an entry that does not precede it in the archive.";
         case Error::invalid_link_target: return "A symbolic link target is empty, too long, not UTF-8 or contains NUL.";
         case Error::unsafe_path: return "An entry path is absolute, contains '..', an empty segment, a backslash, a control character or a drive prefix.";
-        case Error::dot_segment_path: return "An entry path contains a '.' segment (such as the './' prefix written by archiving '.'); archive the names without it.";
+        case Error::dot_segment_path: return "An entry path contains an internal dot segment.";
         case Error::invalid_path_encoding: return "An entry path is not valid UTF-8.";
         case Error::path_limit: return "An entry path is longer or deeper than this conversion admits.";
         case Error::duplicate_path: return "Two entries have the same path.";

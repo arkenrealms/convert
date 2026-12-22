@@ -3,7 +3,9 @@
   "name": "Arken Format: XZ and LZMA streams",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only .xz reading (multi-stream, stream padding, CRC32/CRC64/SHA-256 verified, LZMA2 with every BCJ and delta filter) and legacy .lzma reading, incremental expansion bound, tar payloads expanded, and deterministic single-threaded writing over the archive model.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [
     "arken_fmt_tar_v1"
   ],

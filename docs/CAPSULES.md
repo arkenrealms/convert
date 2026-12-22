@@ -1,5 +1,8 @@
 # Format capsules by directory
 
+This is the source inventory. The root manifest selects the default formats. The AAC row
+requires an explicit FDK AAC build. See [the default catalogue](FORMATS.md) for shipped routes.
+
 One row per `capsule/arken_fmt_*_v1` directory of this repository: the format ids it
 registers or extends, what it does with them, the third-party recipes its manifest links, and its
 profile. The rows were produced from the capsule manifests and from running each capsule's
@@ -59,7 +62,7 @@ under "Registers". Licences are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTIC
 | `arken_fmt_l10n_v1` | `po`, `mo`, `xliff`, `resx`, `strings`, `androidxml`, `arb` | `po`, `mo`, `xliff`, `resx`, `strings`, `androidxml`, `arb` (table) | `po`, `xliff`, `resx`, `strings`, `androidxml`, `arb` (table) | – | – | [NOTES](../capsule/arken_fmt_l10n_v1/NOTES.md) |
 | `arken_fmt_legacyimg_v1` | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` (image) | `xbm`, `xpm`, `sgi`, `ras`, `wbmp`, `farbfeld` (image) | – | – | [NOTES](../capsule/arken_fmt_legacyimg_v1/NOTES.md) |
 | `arken_fmt_libarchive_v1` | `rar`, `cab`, `lha`, `cpio`, `ar`, `iso` | `rar`, `cab`, `lha`, `cpio`, `ar`, `iso` (archive) | – | – | `libarchive-3.8.8-v1` | [NOTES](../capsule/arken_fmt_libarchive_v1/NOTES.md) |
-| `arken_fmt_lz4_v1` | `lz4` | `lz4` (archive) | `lz4` (archive) | – | `lz4-1.10.0-v1` | [NOTES](../capsule/arken_fmt_lz4_v1/NOTES.md) |
+| `arken_fmt_lz4_v1` | `lz4` | `lz4` (archive) | `lz4` (archive) | – | `lz4-1.10.0-convert-v1` | [NOTES](../capsule/arken_fmt_lz4_v1/NOTES.md) |
 | `arken_fmt_markupr_v1` | – | *`rst`*, *`org`*, *`mediawiki`*, *`asciidoc`*, *`textile`* (document) | – | – | – | [NOTES](../capsule/arken_fmt_markupr_v1/NOTES.md) |
 | `arken_fmt_markupw_v1` | `rst`, `asciidoc`, `org`, `mediawiki`, `textile`, `dokuwiki`, `jira`, `bbcode` | – | `rst`, `asciidoc`, `org`, `mediawiki`, `textile`, `dokuwiki`, `jira`, `bbcode` (document) | – | – | [NOTES](../capsule/arken_fmt_markupw_v1/NOTES.md) |
 | `arken_fmt_matroska_v1` | `mkv`, `webm`, `mka` | `mkv`, `webm`, `mka` (audio) | – | – | `opus-1.5.2-v1`, `libogg-1.3.6-v1`, `libvorbis-1.3.7-v1`, `flac-1.5.0-v1`, `minimp3-ea99364-v1`, `stb-image-2.30-v1` | [NOTES](../capsule/arken_fmt_matroska_v1/NOTES.md) |
@@ -113,4 +116,4 @@ under "Registers". Licences are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTIC
 | `arken_fmt_xz_v1` | `xz`, `lzma` | `xz`, `lzma` (archive) | `xz`, `lzma` (archive) | – | `xz-5.8.3-v1` | [NOTES](../capsule/arken_fmt_xz_v1/NOTES.md) |
 | `arken_fmt_yaml_v1` | `yaml` | `yaml` (data) | `yaml` (data) | – | `libyaml-0.2.5-v1` | [NOTES](../capsule/arken_fmt_yaml_v1/NOTES.md) |
 | `arken_fmt_zip_v1` | `zip` | `zip` (archive) | `zip` (archive) | – | `zlib-1.3.1-v1` | [NOTES](../capsule/arken_fmt_zip_v1/NOTES.md) |
-| `arken_fmt_zstd_v1` | `zstd` | `zstd` (archive) | `zstd` (archive) | – | `zstd-1.5.7-v1` | [NOTES](../capsule/arken_fmt_zstd_v1/NOTES.md) |
+| `arken_fmt_zstd_v1` | `zstd` | `zstd` (archive) | `zstd` (archive) | – | `zstd-1.5.7-convert-v1` | [NOTES](../capsule/arken_fmt_zstd_v1/NOTES.md) |

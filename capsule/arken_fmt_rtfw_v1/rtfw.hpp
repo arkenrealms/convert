@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // RTF 1.9 writer for the structural document model: 7-bit output (\ansicpg1252, \uN with a
 // one-character fallback), style sheet, list tables, tables, HYPERLINK fields. Memory-only,

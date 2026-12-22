@@ -244,7 +244,8 @@
         "Z7_PPMD_SUPPORT"
       ],
       "compileOptions": [
-        "-ffp-contract=off"
+        "-ffp-contract=off",
+        "$<$<COMPILE_LANG_AND_ID:C,AppleClang,Clang,GNU>:-U__ARM_FEATURE_CRC32>"
       ]
     }
   ],

@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/archive.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/archive.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Comic book archives: CBZ (a ZIP of page images) and CBT (a TAR of page images).
 // ToPdf writes one PDF page per image in natural order; JPEG data is carried untouched.

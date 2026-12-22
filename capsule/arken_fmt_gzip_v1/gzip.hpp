@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 #include <optional>
 
 // gzip (RFC 1952) byte streams. Memory-only, bounded, never throws. The archive model side

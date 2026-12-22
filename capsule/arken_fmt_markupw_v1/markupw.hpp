@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Lightweight markup writers over the structural document model: reStructuredText, AsciiDoc,
 // Org, MediaWiki, Textile, DokuWiki, Jira/Confluence wiki markup and BBCode. Write only,

@@ -1,4 +1,4 @@
-#include "internal.hpp"
+#include "arken_fmt_geo_v1/geo_support.hpp"
 
 // FeatureCollection -> array of flat rows, one per position.
 namespace arken::fmt::geo::detail {

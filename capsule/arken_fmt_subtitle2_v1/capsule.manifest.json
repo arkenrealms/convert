@@ -3,7 +3,9 @@
   "name": "Arken Format: broadcast and web captions",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only readers and writers for Scenarist SCC (CEA-608), SAMI, EBU STL, YouTube json3 and timedtext XML, and SubViewer 2.0 captions over the subtitle model, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [],
   "test_dependencies": [],
   "external_dependencies": []

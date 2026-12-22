@@ -6,6 +6,7 @@
 #include "arken_fmt_binenc_v1/binenc.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <unistd.h>
 #include <cstring>
 #include <filesystem>
 #include <fstream>

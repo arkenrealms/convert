@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Excel workbook (.xlsx, SpreadsheetML) writer for the canonical Table model: one worksheet,
 // typed cells, shared strings, dates as serials of the 1900 date system. Memory-only, bounded

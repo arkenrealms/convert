@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Binary serialisation formats over the ordered data tree: MessagePack, CBOR (RFC 8949)
 // and BSON. Memory-only, bounded and deterministic; see NOTES.md for the profile.

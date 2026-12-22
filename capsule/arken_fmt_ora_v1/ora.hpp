@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 #include "arken_image_codecs_v1/api.hpp"
 
 // OpenRaster (.ora) and Krita (.kra) packages, read only. Both are ZIP packages that store a

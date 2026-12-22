@@ -171,7 +171,7 @@ void prepare(const fs::path& root) {
   converted({{"source_path",input},{"output_path","outputs/inferred-"+pair.from+"."+to}},pair.from,pair.to,convert(pair.from,pair.to,bytes,{},label),label);
  }
  for(const auto& f:r.formats())for(const auto& extension:f.extensions)
-  if(const auto* winner=r.formatForFileName("x."+extension);winner!=&f)notes+="extension ."+extension+" of "+f.id+" infers "+winner->id+"\n";
+  if(const auto* winner=r.formatForFileName("x."+extension);winner&&winner!=&f)notes+="extension ."+extension+" of "+f.id+" infers "+winner->id+"\n";
  // Every declared option once per plain value, on the first sample conversion that accepts it.
  std::size_t optioned=0;
  const auto exercise=[&](const std::vector<R::OptionSpec>& specs,const std::string& owner,const auto& applies) {
@@ -457,9 +457,11 @@ void largeImages(const R::Registry& r,Failures& f) {
  // Bounds of the output format, and of the output file.
  fails("webp",greyTga(16384,1),"invalid_dimensions","16383","WebP wider than its size field");
  f.expect(bool(to("tga","webp",greyTga(16383,1))),"WebP at its own bound");
+ if(r.format("avif")) {
  fails("avif",greyTga(8193,1),"invalid_dimensions","8192","AVIF wider than one coded image");
  {const auto atBound=greyTga(8192,16);const auto there=to("tga","avif",atBound);const auto back=there?to("avif","tga",there.bytes):there;const auto same=to("tga","tga",atBound);
   f.expect(back&&same&&back.bytes==same.bytes,"AVIF at its own bound"+(back?std::string():": "+back.failure->message));}
+ }
  fails("ico",greyTga(257,1),"invalid_dimensions","256x256","icon larger than 256");
  f.expect(bool(to("tga","ico",greyTga(256,256))),"icon at its own bound");
  fails("bmp",full,"output_limit","268435456","uncompressed 64 megapixels plus a header");
@@ -478,6 +480,13 @@ void composition() {
   f.expect(text.find(part)!=std::string::npos,std::string("validation does not report: ")+part+"\n"+text);
  const auto assembly=assemble();
  for(const auto& capsule:R::FormatCapsules())f.expect(capsule.add!=nullptr,"null registration");
+ {
+  const auto wrong=R::MakeModel("text",7);
+  bool rejectedType=false;
+  try { (void)R::ModelAs<std::string>(wrong); }
+  catch(const std::bad_cast&){rejectedType=true;}
+  f.expect(rejectedType,"the model name cannot substitute for the payload type");
+ }
 
  constexpr std::uint64_t MiB=1024*1024;
  const auto limit=[&](const char* family,std::uint64_t source,std::uint64_t output){const auto& l=R::FamilyLimits(family);
@@ -542,9 +551,23 @@ void composition() {
  refuses("docx","txt",{{"include_notes","true"}});refuses("pptx","txt",{{"include_notes","1"}});
  refuses("csv","json",{{"delimiter","pipe"}});refuses("csv","json",{{"sheet_index","0"}});refuses("xlsx","csv",{{"sheet_index","0"},{"sheet_name","Data"}});refuses("xlsx","csv",{{"sheet_name",""}});
  refuses("html","markdown",{{"full_document","true"}});refuses("markdown","html",{{"full_document","1"}});
- refuses("png","avif",{{"avif_quality","80"}});refuses("png","avif",{{"avif_quality","0"},{"avif_lossless","false"}});refuses("png","avif",{{"avif_lossless","1"}});refuses("png","webp",{{"avif_lossless","false"}});
+ if(r.format("avif")){
+  refuses("png","avif",{{"avif_quality","80"}});refuses("png","avif",{{"avif_quality","0"},{"avif_lossless","false"}});refuses("png","avif",{{"avif_lossless","1"}});
+ }
+ refuses("png","webp",{{"avif_lossless","false"}});
  f.expect(!C::SupportsStandaloneInput(I::heif)&&!C::SupportsStandaloneInput(I::avif)&&!C::SupportsStandaloneOutput(I::avif),"HEIF/AVIF must not be admitted by the typed image tool");
- heifFormats(r,f);largeImages(r,f);
+ if(r.format("heic")||r.format("avif"))heifFormats(r,f);
+ largeImages(r,f);
+ if(assembly.registry.format("ppt")&&assembly.registry.format("po")){
+  f.expect(!assembly.registry.formatForFileName("slides.pot"),"a shared suffix needs content");
+  f.expect(assembly.registry.resolveSharedExtension("slides.POT",{"cfb","ppt"})==assembly.registry.format("ppt"),"template versus container");
+  f.expect(assembly.registry.resolveSharedExtension("strings.pot",{"po"})==assembly.registry.format("po"),"gettext template");
+ }
+ for(const auto& s:assembly.registry.samples())if(s.format=="pdf"&&s.name=="three-pages"){
+  R::Options pages;pages.set("pages","1-4");
+  const auto result=assembly.registry.convert("pdf","pdf",s.bytes,pages);
+  f.expect(!result&&result.failure->code=="page_range","page selection fell back to text reconstruction");
+ }
  for(const auto& s:r.samples())if(const auto found=R::SniffFormats(r,s.bytes);r.format(s.format)->sniff&&s.format!="tga")
   f.expect(found==std::vector<std::string>{s.format},"built-in signatures do not identify the "+s.format+" sample alone");
 

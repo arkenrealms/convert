@@ -22,7 +22,7 @@
     "allowSafeSymlinks": false
   },
   "adapter": {"kind": "header-only", "version": 1},
-  "license": {"spdx": "Bitstream-Vera", "distribution": "redistributable", "files": [{"path": "LICENSE", "sha256": "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93"}]},
+  "license": {"spdx": "Bitstream-Vera AND LicenseRef-Arev", "distribution": "redistributable", "files": [{"path": "LICENSE", "sha256": "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93"}]},
   "components": [{"name": "fonts", "target": "arken::external_dejavu_fonts_v1", "kind": "interface", "systemIncludeDirectories": ["ttf"]}],
   "dependencies": []
 }

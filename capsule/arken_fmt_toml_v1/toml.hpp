@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // TOML over the ordered data value model. Reads TOML 1.0.0 (or 1.1.0 on request) and writes
 // TOML 1.0.0. Memory-only, bounded, deterministic, no third-party code. NOTES.md holds the profile.

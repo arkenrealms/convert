@@ -3,14 +3,21 @@
   "name": "Arken Format: Hancom Hangul (HWP 5 and HWPX)",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only reader for Hancom Hangul word processor documents, HWP 5.x compound files (raw-deflate record streams) and HWPX OWPML packages (ZIP and XML), into the document model registered with the standalone converter's format registry. Password-protected, distribution and DRM documents are typed failures.",
-  "public_dependencies": [],
-  "private_dependencies": ["arken_fmt_cfb_v1"],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1",
+    "arken_fmt_cfb_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": [
     {
       "recipe": "stb-image-2.30-v1",
       "scope": "private",
-      "components": ["image"],
+      "components": [
+        "image"
+      ],
       "reason": "Pinned memory-only raw-deflate inflation of HWP 5 record streams and HWPX ZIP members into bounded output buffers."
     }
   ]

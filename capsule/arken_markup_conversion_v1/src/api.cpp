@@ -1,4 +1,4 @@
-#include "detail.hpp"
+#include "arken_markup_conversion_v1/text_support.hpp"
 
 namespace arken::markup::v1 {
 namespace detail {

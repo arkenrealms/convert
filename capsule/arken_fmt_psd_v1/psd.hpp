@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 #include "arken_image_codecs_v1/api.hpp"
 
 // Adobe Photoshop documents (.psd version 1, .psb version 2): the flattened composite image

@@ -212,7 +212,7 @@
     "version": 1
   },
   "license": {
-    "spdx": "LGPL-2.0-or-later",
+    "spdx": "LGPL-2.0-or-later AND LGPL-2.1-or-later",
     "distribution": "redistributable",
     "files": [
       {

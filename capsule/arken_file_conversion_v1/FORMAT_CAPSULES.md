@@ -2,8 +2,9 @@
 
 The standalone converter grows by **one capsule per file format**:
 `capsule/arken_fmt_<id>_v1/`. A format capsule owns its codec, its tests, its notes and
-its registration with the format registry (`registry.hpp` in this directory). Adding a format
-adds files only; it edits nothing that another format touches, so format work never conflicts.
+its registration with the public [format contract](../arken_format_contract_v1/registry.hpp).
+Declare `arken_format_contract_v1` and every other direct dependency in the capsule manifest.
+Use public headers and give the root composition an explicit manifest entry for each enabled format.
 
 `capsule/arken_fmt_au_v1` is the reference example. Copy its shape.
 
@@ -70,10 +71,10 @@ Model kinds and their C++ types:
 | `audio` | `arken::audio::v1::Audio` (interleaved int32 PCM, declared bit depth) | `arken_audio_codecs_v1/api.hpp` |
 | `document` | `arken::document::v1::Document` (blocks, runs, tables) | `arken_document_extraction_v1/api.hpp` |
 | `table` | the `Table` of | `arken_document_extraction_v1/tabular.hpp` |
-| `data` | `models::Value` (ordered JSON-superset tree) | `arken_file_conversion_v1/models/data.hpp` |
-| `archive` | `models::Archive` | `arken_file_conversion_v1/models/archive.hpp` |
-| `font` | `models::FontCollection` | `arken_file_conversion_v1/models/font.hpp` |
-| `subtitle` | `models::SubtitleTrack` | `arken_file_conversion_v1/models/subtitle.hpp` |
+| `data` | `models::Value` (ordered JSON-superset tree) | `arken_format_contract_v1/models/data.hpp` |
+| `archive` | `models::Archive` | `arken_format_contract_v1/models/archive.hpp` |
+| `font` | `models::FontCollection` | `arken_format_contract_v1/models/font.hpp` |
+| `subtitle` | `models::SubtitleTrack` | `arken_format_contract_v1/models/subtitle.hpp` |
 
 A format id is registered with `addFormat` exactly once. A capsule that adds a capability to a
 format another owner already registers (a second decoder for a variant, or an encoder for a
@@ -81,8 +82,9 @@ read-only format) registers only the `Decoder`/`Encoder`. When a format has seve
 encoders the registry tries the routes in registration order and returns the first success, so a
 decoder must fail fast with a typed failure on variants it does not handle.
 
-Using a model type needs only its header (the capsule root is on the include path). Link another
-capsule's library only when you call its functions, and then name it in `private_dependencies`.
+Declare each owner whose public headers you include. Link runtime functions through the
+owner's CMake target. Use `MakeModel` and `ModelAs` to retain and check the concrete payload
+type even when two providers use the same model name.
 The registry maps its `Limits` to the codec's own limits (see `Bounded` in the AU example).
 
 ## Tests
@@ -106,17 +108,18 @@ cmake --build build-fmt --parallel 2
 ctest --test-dir build-fmt --output-on-failure
 ```
 
-The root project discovers every `capsule/arken_fmt_*_v1`, links it into the server and calls
-its register function, so a merged format capsule is reachable through `convert_file` and
-listed by `list_formats` with no further wiring.
+The root project registers the formats selected in `lib.manifest.json`. FDK AAC requires
+an explicit build option. Review the dependencies and notices before enabling a new format.
+An exclusive transcoder owns its entire input and output pair. Its failure terminates
+the request so that a lower-fidelity route cannot silently replace the requested operation.
 
 The assembled registry is validated by the server at start and by `ConvertFormats.Registry`:
 duplicate format ids, steps or samples naming an unregistered format, a missing or malformed
 extension (lowercase, no leading dot), an empty media type and a step without a function are
-errors that name the capsule. `ConvertFormats.Stdio` converts every sample (the first three per
-format) to every reachable format, and every declared option once per plain value, both in
-process and through the server, and requires identical bytes. A sample must be accepted by one
-of its format's readers and convert within 20 CPU seconds.
+errors that name the capsule. `ConvertFormats.Stdio` tries up to three samples per input
+format and compares successful in-process results with actual server output. A listed pair
+may require a specific input profile or additional options. Treat route discovery and
+successful conversions as separate measurements.
 
 `capsule/arken_file_conversion_v1/formats.hpp` holds the per-family limits and the built-in formats.
 Report entries become JSON strings, a repeated name an array; `true`/`false` and whole numbers become

@@ -243,8 +243,13 @@ void Rejections() {
         Check(Accept(joined.header("b", '0', "two").end(), "concatenated tars").statistics.trailingBytesIgnored > 0, "concatenated tar not counted");
     }
     for (const char* name : {"/etc/passwd", "../x", "a/../b", "a//b", "a\\b", "C:/x", "a\nb", ""}) Reject(one(name), Error::unsafe_path, name);
-    Reject(one("./a"), Error::dot_segment_path, "dot prefix");
-    Reject(one("./", '5'), Error::dot_segment_path, "dot directory");
+    const auto rooted = Accept(Raw().header("./", '5').header("./a", '0', "abc")
+        .header("./b", '1', {}, "./a").end(), "current directory archive");
+    Check(rooted.archive.entries.size() == 2 && rooted.archive.entries[0].path == "a"
+        && rooted.archive.entries[1].data == ToBytes("abc"), "root prefix and hard link");
+    Reject(Raw().header("./a", '0').header("a", '0').end(), Error::duplicate_path, "normalized duplicate");
+    Reject(one("./../a"), Error::unsafe_path, "parent after root prefix");
+    Reject(one(".//a"), Error::unsafe_path, "absolute after root prefix");
     Reject(one("d//", '5'), Error::unsafe_path, "double trailing slash");
     Reject(one("\xe9t\xe9"), Error::invalid_path_encoding, "Latin-1 name");
     Reject(one("s", 'S'), Error::sparse_file, "GNU sparse");
@@ -450,7 +455,7 @@ void Registry() {
     limits = {};
     limits.maximumOutputBytes = 512;
     Check(formats.convert("tar", "tar", sample, {}, limits).failure->code == "output_limit", "registry output limit");
-    const auto failed = formats.convert("tar", "tar", Raw().header("ok", '0').header("./x", '0').end());
+    const auto failed = formats.convert("tar", "tar", Raw().header("ok", '0').header("a/./x", '0').end());
     Check(failed.failure->code == "dot_segment_path" && failed.failure->message.ends_with("(entry 2)"), "failure names the entry");
     Check(!formats.format("tar")->sniff(Buffer(1024)), "zeros sniffed as tar");
 }

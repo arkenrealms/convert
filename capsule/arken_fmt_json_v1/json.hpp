@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // The JSON family over the ordered data value model: strict RFC 8259 JSON, JSONC (JSON with
 // comments and trailing commas), JSON5 1.0.0 and NDJSON (one JSON value per line, read as an

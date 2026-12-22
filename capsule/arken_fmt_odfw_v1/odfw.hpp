@@ -1,7 +1,7 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // OpenDocument 1.3 writers: a text document (ODT) from the document model and a
 // spreadsheet (ODS) from the table model. Memory-only, bounded and deterministic:

@@ -3,7 +3,7 @@
 #include <lz4.h>
 #include <memory>
 #ifndef XXH_NAMESPACE
-#define XXH_NAMESPACE LZ4_ // as recipe lz4-1.10.0-v1 compiles it: no clash with another xxHash copy
+#define XXH_NAMESPACE LZ4_ // as recipe lz4-1.10.0-convert-v1 compiles it: no clash with another xxHash copy
 #endif
 #include <xxhash.h>
 

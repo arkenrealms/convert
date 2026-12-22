@@ -40,8 +40,9 @@ including a second concatenated tar).
 - `sparse_file` (GNU `S`, pax `GNU.sparse.*`), `multi_volume`, `unsupported_entry_type`,
   `unsupported_global_header` (a global path, link path, size or sparse map).
 - `unsafe_path`: absolute, `..`, empty segment, backslash, control character, drive prefix.
-- `dot_segment_path`: any `.` segment. **This includes the common `./` prefix written by
-  `tar -c .`**: the archive model says readers reject and never rewrite such paths.
+- `dot_segment_path` rejects internal dot segments. The TAR reader strips leading `./`
+  prefixes from members and hard-link targets and skips the root directory marker.
+  Duplicate checks use normalized names. Symlink targets remain unchanged.
 - `invalid_path_encoding` (names that are not UTF-8), `path_limit` (4096 bytes, 256 segments),
   `duplicate_path` (also produced by `tar -r` updates), `path_conflict` (an entry beneath a file or symlink).
 - `broken_hard_link` (target missing, later in the archive, or a directory), `invalid_link_target`,

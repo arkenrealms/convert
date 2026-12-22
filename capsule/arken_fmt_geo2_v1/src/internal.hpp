@@ -1,8 +1,7 @@
 #pragma once
 #include "arken_fmt_geo2_v1/geo2.hpp"
-// The bounded JSON and XML readers, the model builders and the RFC 7946 validator of the geo
-// capsule. That header is private to arken_fmt_geo_v1; this is the only place that includes it.
-#include "arken_fmt_geo_v1/src/internal.hpp"
+// Geography parsing helpers shared with the base geographic formats.
+#include "arken_fmt_geo_v1/geo_support.hpp"
 
 namespace arken::fmt::geo2::detail {
 using namespace geo::detail;

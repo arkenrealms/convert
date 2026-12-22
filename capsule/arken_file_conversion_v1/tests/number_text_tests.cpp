@@ -1,6 +1,6 @@
 // number_text::portable against known texts everywhere and against the standard library where it is
 // complete, over random bit patterns, powers of two and ten, subnormals and malformed text.
-#include "arken_file_conversion_v1/number_text.hpp"
+#include "arken_format_contract_v1/number_text.hpp"
 
 #include <bit>
 #include <clocale>

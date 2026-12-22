@@ -1,5 +1,5 @@
 #pragma once
-#include "object.hpp"
+#include "arken_fmt_pdf_v1/object.hpp"
 
 namespace arken::fmt::pdf::detail {
 enum class FilterStatus : std::uint8_t { ok, unfinished, corrupt, overflow, unsupported };

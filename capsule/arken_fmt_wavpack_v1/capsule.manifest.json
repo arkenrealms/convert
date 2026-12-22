@@ -3,14 +3,20 @@
   "name": "Arken Format: WavPack audio",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only WavPack 4/5 (.wv) integer PCM decode (lossless and hybrid lossy, block checksums, audio CRC and stored MD5 verified) and deterministic lossless encode over the canonical integer PCM audio model, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
-  "private_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_audio_codecs_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": [
     {
       "recipe": "wavpack-5.9.0-v1",
       "scope": "private",
-      "components": ["codec"],
+      "components": [
+        "codec"
+      ],
       "reason": "Pinned BSD-3-Clause libwavpack library sources only (no command-line tools, no file access, no tag editing, no assembly, no threads, no DSD, no legacy pre-4.0 decoder) for WavPack decoding and deterministic lossless encoding."
     }
   ]

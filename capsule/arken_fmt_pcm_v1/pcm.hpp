@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_audio_codecs_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // PCM containers over the canonical integer audio model: WAV variants the built-in codec
 // rejects (float, G.711, ADPCM, RIFX, streamed headers), RF64/BW64, Sony Wave64, AIFF-C

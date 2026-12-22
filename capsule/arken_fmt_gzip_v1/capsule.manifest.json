@@ -3,7 +3,9 @@
   "name": "Arken Format: gzip stream",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only gzip reading (multi-member, CRC-32, header CRC and ISIZE verified, incremental expansion bound, tar payloads expanded) and deterministic writing over the archive model.",
-  "public_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
   "private_dependencies": [
     "arken_fmt_tar_v1"
   ],

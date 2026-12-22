@@ -1,6 +1,6 @@
 #include "rewriter.hpp"
-#include "arken_file_conversion_v1/number_text.hpp"
-#include "arken_fmt_pdf_v1/src/crypto.hpp"
+#include "arken_format_contract_v1/number_text.hpp"
+#include "arken_fmt_pdf_v1/crypto.hpp"
 #include <algorithm>
 #include <array>
 #include <charconv>

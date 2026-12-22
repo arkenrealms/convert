@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/api.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Kindle and Mobipocket e-books (.mobi, .prc, .azw, .azw3): a PalmDB container whose first
 // record holds the PalmDOC and MOBI headers, compressed text records, and (KF8) index

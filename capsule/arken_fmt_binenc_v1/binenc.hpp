@@ -1,5 +1,5 @@
 #pragma once
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Binary-to-text encodings: Base64 and Base32 (RFC 4648), hex, Adobe Ascii85, uuencode and
 // PEM (RFC 7468, with RFC 1421 headers recognised). Memory-only and bounded: every function

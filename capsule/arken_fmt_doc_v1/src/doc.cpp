@@ -419,7 +419,7 @@ private:
         // Imported text sometimes keeps plain 8-bit codes under a symbol font.
         if (c > 0x20 && c < 0x100 && look.font > 0) {
             if (const auto mapped = FromSymbolFont(format_.font(look.font), c)) {
-                stats_.symbolsMapped += mapped != c;
+                stats_.symbolsMapped += mapped != static_cast<char32_t>(c);
                 AppendUtf8(out, mapped);
                 return;
             }

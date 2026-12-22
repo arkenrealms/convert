@@ -3,10 +3,20 @@
   "name": "Arken Format: statistical data files",
   "version": "1.0.0",
   "description": "Format capsule: bounded memory-only decode of SPSS system files (.sav) and portable files (.por), Stata datasets (.dta), SAS datasets (.sas7bdat) and SAS transport files (.xpt) into the table model through the pinned ReadStat readers, registered with the standalone converter's format registry.",
-  "public_dependencies": [],
-  "private_dependencies": [],
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_document_extraction_v1"
+  ],
   "test_dependencies": [],
   "external_dependencies": [
-    {"recipe": "readstat-1.1.9-v1", "scope": "private", "components": ["reader"]}
+    {
+      "recipe": "readstat-1.1.9-v1",
+      "scope": "private",
+      "components": [
+        "reader"
+      ]
+    }
   ]
 }

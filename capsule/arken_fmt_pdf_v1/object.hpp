@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_fmt_pdf_v1/pdf.hpp"
-#include "crypto.hpp"
+#include "arken_fmt_pdf_v1/crypto.hpp"
 #include <memory>
 #include <optional>
 #include <unordered_map>

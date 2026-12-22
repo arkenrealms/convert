@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Bounded memory-only text extraction from DOCX (WordprocessingML main story), RTF, PPTX, ODT, ODP and EPUB 2/3 (XHTML) into one structural model with UTF-8 TXT and escaped Markdown serializers, plus bounded CSV/TSV/JSON/XLSX/ODS tabular conversion to CSV, TSV and JSON (cached formula values, never evaluated). No file, network, macro, Office or external-resource access; unsupported, encrypted, DRM-protected and malformed inputs are typed errors.",
   "public_dependencies": [],
-  "private_dependencies": [],
+  "private_dependencies": ["arken_format_contract_v1"],
   "test_dependencies": [],
   "external_dependencies": [
     {

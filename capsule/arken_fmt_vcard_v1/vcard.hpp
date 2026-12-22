@@ -1,6 +1,6 @@
 #pragma once
-#include "arken_file_conversion_v1/models/data.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/models/data.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // vCard (2.1, 3.0, 4.0) and iCalendar 2.0 over the "data" model: an array with one flat
 // object per contact or calendar entry. Memory-only, bounded, deterministic. NOTES.md

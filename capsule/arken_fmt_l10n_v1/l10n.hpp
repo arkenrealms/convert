@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Translation files over the table model: gettext PO/POT and MO, XLIFF 1.x/2.x, .NET RESX,
 // Apple .strings, Android strings.xml and ARB. Memory-only and bounded.

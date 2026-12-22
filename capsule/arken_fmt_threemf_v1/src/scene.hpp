@@ -1,6 +1,6 @@
 #pragma once
 #include "common.hpp"
-#include "arken_file_conversion_v1/number_text.hpp"
+#include "arken_format_contract_v1/number_text.hpp"
 
 // Objects, placements and their expansion into one mesh; shared by the two readers.
 namespace arken::fmt::threemf::detail {

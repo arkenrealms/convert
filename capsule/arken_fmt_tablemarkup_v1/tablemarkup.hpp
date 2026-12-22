@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_document_extraction_v1/tabular.hpp"
-#include "arken_file_conversion_v1/registry.hpp"
+#include "arken_format_contract_v1/registry.hpp"
 
 // Tables in markup: one table out of an HTML page or a Markdown file, and a table written as an
 // HTML table or a GitHub Flavored Markdown pipe table. Memory-only and bounded; nothing is
