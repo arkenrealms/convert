@@ -116,6 +116,7 @@ void Structure() {
     // Syntax errors carry the parser's reason and line.
     Fails("a: 1\nb: [1, 2\n", Error::syntax_error, 3);
     Fails("a: b: c\n", Error::syntax_error, 1);
+    Fails("a: 1\nb: 2\r\nc: 3\rd: \x01\n", Error::syntax_error, 4); // reader errors have a line too
     Fails("a: 1\n\tb: 2\n", Error::syntax_error, 2);
     for (const auto* text : {"- a\nb: 1\n", "'open", "\"\\q\"", "a: 'x' y\n", "[a]]", "[a}", "@a", "`a", "%YAML 2.0\n--- a", "%YAML 1.2\n%YAML 1.2\n--- a", "%YAML 1.2\na", "'a'\n%YAML 1.2\n---\nb",
                              "[a #b\n", "{a", "{a\n", "{a: [b\n", "{a: {b: [{x\n", "\"a\"#b", "[-]", "... x", "a: |0\n x\n", "a: >\n   \n x\n", "!x!y z", "-\t- a", "? \t- a", "a: \x01"})
@@ -165,6 +166,8 @@ void AnchorsAndKeys() {
     yaml::DecodeOptions plain; plain.mergeKeys = false;
     Gives("{<<: 1}", R"({"<<":1})", plain);
     const auto counts = Read("# one\na: &x 1 # two\nb: *x\nc: 'x # no'\nd: | # three\n  # text\n  y\n# four\ne: [1, # five\n  2]\n").counts;
+    Check(Read("a: &x # one\n  v\nb: !!str # two\n  # three\n  'w'\nc: &z # four | five\n  !!str | # six\n  # text\n").counts.comments == 5, "comments between properties and content");
+    Gives("[&a # c\n ! 12, ! &b 12]", R"(["12","12"])");
     Check(counts.comments == 5 && counts.aliases == 1 && counts.documents == 1, "comment count " + std::to_string(counts.comments));
 }
 
@@ -241,6 +244,15 @@ void Limits() {
     for (int i = 0; i < 64; ++i) directives += "%TAG !t" + std::to_string(i) + "! x\n";
     Check(bool(Read(directives + "--- 1\n" + directives.substr(0, 0))), "64 directives rejected");
     Fails(directives + "%YAML 1.2\n--- 1\n", Error::directive_limit, 65);
+    // A byte order mark hides no directive; long directives are not multiplied by the tags that use them.
+    std::string marked;
+    for (int i = 0; i < 65; ++i) marked += "\xef\xbb\xbf%TAG !t" + std::to_string(i) + "! x\n";
+    Fails(marked + "--- 1\n", Error::directive_limit, 65);
+    Check(bool(Read("%TAG !e! " + std::string(4087, 'x') + "\n--- !e!a 1\n")), "4096-byte directive rejected");
+    Fails("%TAG !e! " + std::string(4088, 'x') + "\n--- !e!a 1\n", Error::directive_limit, 1);
+    std::string percent; // text, not directives
+    for (int i = 0; i < 100; ++i) percent += "%x\n";
+    Check(Read("--- |\n" + percent).value.text == percent && bool(Read("a: \"\n" + percent + "\"")), "text lines counted as directives");
     // Work stays proportional to the size.
     const auto start = std::chrono::steady_clock::now();
     std::string keys(1 << 20, 'a'), spaces = "a: 'x" + std::string(1 << 20, ' ') + "y'", flat = "{";
