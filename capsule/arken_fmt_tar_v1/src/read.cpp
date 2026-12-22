@@ -58,6 +58,7 @@ bool ChecksumMatches(Bytes header) {
     return stored == plain || stored == asSigned;
 }
 bool Decimal(std::string_view text, std::uint64_t& out) {
+    while (text.size() > 1 && text.front() == '0') text.remove_prefix(1);
     if (text.empty() || text.size() > 19) return false;
     std::uint64_t value = 0;
     for (const char c : text) {
@@ -240,6 +241,11 @@ private:
                 const bool star = Text(header, 508, 4) == std::string_view("tar\0", 4);
                 const auto prefix = UntilNul(Text(header, 345, star ? 131 : 155));
                 if (!prefix.empty()) path = std::string(prefix) + "/" + path;
+            } else if (Text(header, 257, 8) == std::string_view("ustar  \0", 8)) {
+                // GNU keeps atime and ctime here, but Go before 1.8 wrote a ustar prefix under this magic.
+                std::int64_t time = 0;
+                if (!Number(Text(header, 345, 12), time) || !Number(Text(header, 357, 12), time))
+                    path = std::string(UntilNul(Text(header, 345, 155))) + "/" + path;
             }
         }
         const bool slash = path.ends_with('/');
