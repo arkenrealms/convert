@@ -243,8 +243,11 @@ void Rejections() {
     file[15] = std::byte{0x63};
     Fails(stats::Decode(Format::sas7bdat, file), Error::unsupported_variant, "sas catalog");
     file = Sample("sas7bdat", "uncompressed").bytes;
-    file[70] = std::byte{0xfe};
+    file[70] = std::byte{0xfe}; // no such encoding, and a name beyond ASCII
     Fails(stats::Decode(Format::sas7bdat, file), Error::unsupported_encoding, "sas unknown encoding");
+    Put(file, Find(file, "Jos\xc3\xa9"), "Jose ");
+    result = stats::Decode(Format::sas7bdat, file);
+    Check(bool(result) && result.table.rows[2][1].value == "Jose" && result.report.encoding == "US-ASCII", "sas unknown encoding, plain ASCII");
     file = Sample("dta", "format-113").bytes;
     file[0] = std::byte{112};
     Fails(stats::Decode(Format::dta, file), Error::unsupported_version, "dta 112");
@@ -320,7 +323,7 @@ void Truncation() {
               sample.format + "/" + sample.name + ": " + std::to_string(accepted) + " cuts accepted");
     }
 }
-void Mutations(unsigned perSample) {
+void Mutations(const std::vector<detail::SampleFile>& files, unsigned perSample) {
     std::uint64_t seed = 0x9e3779b97f4a7c15ull;
     const auto next = [&] { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return seed; };
     stats::Options labels;
@@ -328,7 +331,7 @@ void Mutations(unsigned perSample) {
     stats::Limits limits; // small, so that a mutated count costs little
     limits.maximumRows = 20000; limits.maximumCells = 100000; limits.maximumExpandedBytes = 16 << 20;
     unsigned long accepted = 0, rejected = 0;
-    for (const auto& sample : detail::Samples()) {
+    for (const auto& sample : files) {
         const auto format = FormatOf(sample.format);
         // Most of a SAS file is unused page space: aim where the bytes are.
         std::vector<std::size_t> used;
@@ -410,12 +413,16 @@ void Registry() {
     limits.maximumItems = 2;
     Check(formats.convert("sav", "dump", Sample("sav", "uncompressed").bytes, {}, limits).failure->code == "row_limit", "registry item limit");
 }
-int RunDump(int argc, char** argv) {
-    if (argc < 4) return 2;
-    std::ifstream in(argv[3], std::ios::binary);
+File Load(const char* path) {
+    std::ifstream in(path, std::ios::binary);
     const std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     File file(raw.size());
     if (!raw.empty()) std::memcpy(file.data(), raw.data(), raw.size());
+    return file;
+}
+int RunDump(int argc, char** argv) {
+    if (argc < 4) return 2;
+    const File file = Load(argv[3]);
     stats::Options options;
     for (int i = 4; i < argc; ++i) {
         const std::string_view argument(argv[i]);
@@ -453,8 +460,17 @@ int main(int argc, char** argv) {
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(stats::revision).c_str()); return 0; }
     try {
         if (argc > 1 && !std::strcmp(argv[1], "--dump")) return RunDump(argc, argv);
-        if (argc > 2 && !std::strcmp(argv[1], "--mutations")) { Mutations(static_cast<unsigned>(std::atoi(argv[2]))); return 0; }
-        SamplesDecode(); OptionsApply(); Transport(); Dates(); Rejections(); LimitsHold(); Truncation(); Mutations(4000); Registry();
+        // --mutations COUNT [FILE...]: a longer sweep over the samples or over given files.
+        if (argc > 2 && !std::strcmp(argv[1], "--mutations")) {
+            std::vector<detail::SampleFile> files;
+            for (int i = 3; i < argc; ++i) {
+                const std::string path(argv[i]);
+                files.push_back({path.substr(path.rfind('.') + 1), path, Load(argv[i])});
+            }
+            Mutations(files.empty() ? detail::Samples() : files, static_cast<unsigned>(std::atoi(argv[2])));
+            return 0;
+        }
+        SamplesDecode(); OptionsApply(); Transport(); Dates(); Rejections(); LimitsHold(); Truncation(); Mutations(detail::Samples(), 4000); Registry();
         Oracle(argv[0]);
     } catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("Statistical format checks passed: %lu\n", checks);

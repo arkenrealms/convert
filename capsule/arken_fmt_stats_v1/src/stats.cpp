@@ -265,7 +265,9 @@ struct Collector {
         if (source.is_tagged_missing) ++report.taggedMissing;
         else if (source.is_system_missing) ++report.systemMissing;
         else if (source.type == READSTAT_TYPE_STRING) {
-            if (source.tag == 'B') ++report.binaryStrings;
+            bool cut = false;
+            if (source.tag == 'B' || (source.tag == 'T' && source.v.string_value
+                    && ValidUtf8(source.v.string_value, cut) != std::strlen(source.v.string_value))) ++report.binaryStrings;
             else {
                 if (!text(source.v.string_value, cell.value)) return READSTAT_HANDLER_ABORT;
                 if (!cell.value.empty()) cell.kind = CellKind::text;
@@ -423,7 +425,7 @@ bool Recognize(Format format, Bytes source) noexcept {
             if (StartsWith(text, "<stata_dta>")) return true;
             if (text.size() < 10) return false;
             const auto version = static_cast<unsigned char>(text[0]);
-            return version >= 102 && version <= 116 && (text[1] == 1 || text[1] == 2) && text[2] == 1 && text[3] == 0;
+            return version >= 102 && version <= 116 && static_cast<unsigned char>(text[1]) <= 2 && text[2] == 1; // byte 3 is unused, not always zero
         }
         case Format::sas7bdat: return SasMagic(text, 0x60) || SasMagicAlternative(text);
         case Format::xpt: return StartsWith(text, xptLibrary) || StartsWith(text, xptLibrary8);
@@ -432,7 +434,7 @@ bool Recognize(Format format, Bytes source) noexcept {
 }
 std::span<const std::string_view> Encodings() noexcept { return encodings; }
 
-DecodeResult Decode(Format format, Bytes bytes, const Options& options, const Limits& limits) noexcept {
+static DecodeResult DecodeOnce(Format format, Bytes bytes, const Options& options, const Limits& limits) noexcept {
     DecodeResult result;
     const auto fail = [&](Error error) {
         result = DecodeResult{};
@@ -534,6 +536,21 @@ DecodeResult Decode(Format format, Bytes bytes, const Options& options, const Li
         result.report = std::move(report);
         return result;
     } catch (...) { return fail(Error::allocation_failed); }
+}
+
+DecodeResult Decode(Format format, Bytes bytes, const Options& options, const Limits& limits) noexcept {
+    auto result = DecodeOnce(format, bytes, options, limits);
+    if (result.error != Error::unsupported_encoding || !options.encoding.empty() || (format != Format::sav && format != Format::sas7bdat))
+        return result;
+    // The C library lacks the declared code page. Every one of them extends ASCII, so a file
+    // that holds nothing else reads exactly; anything beyond ASCII keeps the failure.
+    try {
+        Options ascii = options;
+        ascii.encoding = "us-ascii";
+        auto plain = DecodeOnce(format, bytes, ascii, limits);
+        if (plain.error != Error::encoding_invalid) return plain;
+    } catch (...) { result.error = Error::allocation_failed; }
+    return result;
 }
 
 std::string_view ErrorCode(Error error) noexcept {

@@ -437,6 +437,11 @@ static readstat_error_t dta_read_strl(dta_ctx_t *ctx, dta_strl_t *strl) {
     return dta_117_read_strl(ctx, strl);
 }
 
+/* arken: no NUL before the last byte */
+static int dta_strl_is_text(const dta_strl_t *strl) {
+    return strl->type == DTA_GSO_TYPE_ASCII || strl->len < 2 || memchr(strl->data, '\0', strl->len - 1) == NULL;
+}
+
 static readstat_error_t dta_read_strls(dta_ctx_t *ctx) {
     if (!ctx->file_is_xmlish)
         return READSTAT_OK;
@@ -535,7 +540,7 @@ static readstat_error_t dta_read_strls(dta_ctx_t *ctx) {
 
             /* arken: before format 118 strLs are in the file's code page, like
              * every other string; convert them once, here */
-            if (ctx->converter && strl_ptr->type == DTA_GSO_TYPE_ASCII) {
+            if (ctx->converter && dta_strl_is_text(strl_ptr)) {
                 size_t raw_len = strlen(strl_ptr->data);
                 dta_strl_t *converted = malloc(sizeof(dta_strl_t) + 4 * raw_len + 1);
                 if (converted == NULL) {
@@ -729,8 +734,10 @@ static readstat_error_t dta_handle_row(const unsigned char *buf, dta_ctx_t *ctx)
 
             if (found) {
                 value.v.string_value = (*found)->data;
+                /* arken: 'B' bytes with NULs, which the string cannot carry; 'T' text
+                 * in a record marked binary */
                 if ((*found)->type == DTA_GSO_TYPE_BINARY)
-                    value.tag = 'B'; /* arken: bytes, not text; the caller must not read them as a string */
+                    value.tag = dta_strl_is_text(*found) ? 'T' : 'B';
             } else if (key.v == 0 && key.o == 0) {
                 value.v.string_value = ""; /* the predefined empty strL */
             } else {

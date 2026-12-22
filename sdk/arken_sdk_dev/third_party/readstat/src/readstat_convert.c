@@ -43,3 +43,16 @@ readstat_error_t readstat_convert(char *dst, size_t dst_len, const char *src, si
 readstat_error_t readstat_convert_notrim(char *dst, size_t dst_len, const char *src, size_t src_len, iconv_t converter) {
     return readstat_convert_impl(dst, dst_len, src, src_len, converter, 0);
 }
+
+iconv_t readstat_iconv_open(const char *dst_charset, const char *src_charset) {
+    static const char *const aliases[][2] = {
+        { "MACROMAN", "MACINTOSH" }, { "MACUKRAINE", "MACUK" },
+        { "MACICELAND", "MAC-IS" }, { "MACCENTRALEUROPE", "MAC-CENTRALEUROPE" } };
+    iconv_t converter = iconv_open(dst_charset, src_charset);
+    size_t i;
+    for (i=0; converter == (iconv_t)-1 && i<sizeof(aliases)/sizeof(aliases[0]); i++) {
+        if (strcmp(src_charset, aliases[i][0]) == 0)
+            converter = iconv_open(dst_charset, aliases[i][1]);
+    }
+    return converter;
+}

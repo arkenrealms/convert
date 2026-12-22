@@ -208,12 +208,8 @@ readstat_error_t sas_read_header(readstat_io_t *io, sas_header_info_t *hinfo,
         }
     }
     if (hinfo->encoding == NULL && header_start.encoding != 0) {
-        if (error_handler) {
-            snprintf(error_buf, sizeof(error_buf), "Unsupported character set code: %d", header_start.encoding);
-            error_handler(error_buf, user_ctx);
-        }
-        retval = READSTAT_ERROR_UNSUPPORTED_CHARSET;
-        goto cleanup;
+        /* arken: iconv_open() refuses this name unless the caller overrides it */
+        hinfo->encoding = "ARKEN-UNKNOWN";
     }
     memcpy(hinfo->table_name, header_start.table_name, sizeof(header_start.table_name));
     if (io->seek(hinfo->pad1, READSTAT_SEEK_CUR, io->io_ctx) == -1) {
