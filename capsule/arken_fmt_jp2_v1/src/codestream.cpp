@@ -5,7 +5,7 @@
 namespace arken::fmt::jp2::detail {
 namespace {
 constexpr std::uint32_t SOC = 0xff4f, CAP = 0xff50, SIZ = 0xff51, COD = 0xff52, COC = 0xff53,
-    SOT = 0xff90, SOD = 0xff93, EOC = 0xffd9;
+    POC = 0xff5f, SOT = 0xff90, SOD = 0xff93, EOC = 0xffd9;
 
 // Coding style of one component: what determines precinct and code-block counts.
 struct Coding {
@@ -14,7 +14,7 @@ struct Coding {
 };
 struct Style {
     bool seen = false;
-    std::uint32_t layers = 0;
+    std::uint32_t layers = 0, progressions = 1; // progressions: 1 plus the entries of POC markers
     std::vector<Coding> components;
 };
 struct Rectangle { std::uint64_t x0, y0, x1, y1; };
@@ -58,6 +58,12 @@ Error ReadStyle(std::uint32_t marker, Bytes segment, Style& style) {
         style.seen = true;
         return Error::none;
     }
+    if (marker == POC) { // seven bytes per entry, as Csiz is always below 257 here
+        if (segment.empty() || segment.size() % 7) return Error::invalid_codestream;
+        style.progressions += static_cast<std::uint32_t>(segment.size() / 7);
+        // The library holds 32 progressions; more would be an error there.
+        return style.progressions > 33 ? Error::invalid_codestream : Error::none;
+    }
     // COC: one-byte component index, as Csiz is always below 257 here.
     if (segment.size() < 7) return Error::invalid_codestream;
     const std::uint32_t component = U8(segment, 0);
@@ -75,11 +81,12 @@ bool HoldsSamples(const Codestream& stream, const Rectangle& tile) {
         if (CeilDivide(tile.x1, component.dx) > CeilDivide(tile.x0, component.dx) && CeilDivide(tile.y1, component.dy) > CeilDivide(tile.y0, component.dy)) return true;
     return false;
 }
-struct Work { std::uint64_t blocks = 0, packets = 0; };
+struct Work { std::uint64_t blocks = 0, packets = 0, visits = 0; };
 // Upper bound of what the codec allocates and visits for one tile.
 Work TileWork(const Codestream& stream, const Style& style, const Rectangle& tile) {
     Work work;
     std::uint64_t mostPrecincts = 0, mostResolutions = 0;
+    std::uint64_t stepX = ~std::uint64_t(0), stepY = stepX; // position-based progressions advance by the smallest precinct
     for (std::size_t c = 0; c < stream.components.size(); ++c) {
         const auto& component = stream.components[c];
         const auto& coding = style.components[c];
@@ -88,6 +95,8 @@ Work TileWork(const Codestream& stream, const Style& style, const Rectangle& til
         mostResolutions = std::max<std::uint64_t>(mostResolutions, coding.levels + 1);
         for (std::uint32_t r = 0; r <= coding.levels; ++r) {
             const std::uint32_t shift = coding.levels - r;
+            stepX = std::min(stepX, std::uint64_t(component.dx) << (shift + (coding.precincts[r] & 15)));
+            stepY = std::min(stepY, std::uint64_t(component.dy) << (shift + (coding.precincts[r] >> 4)));
             const std::uint64_t rx0 = CeilShift(x0, shift), ry0 = CeilShift(y0, shift);
             const std::uint64_t rx1 = CeilShift(x1, shift), ry1 = CeilShift(y1, shift);
             if (rx1 <= rx0 || ry1 <= ry0) continue;
@@ -102,6 +111,10 @@ Work TileWork(const Codestream& stream, const Style& style, const Rectangle& til
         }
     }
     work.packets = mostPrecincts * mostResolutions * stream.components.size() * style.layers;
+    const std::uint64_t positions = ((tile.x1 - tile.x0) / stepX + 2) * ((tile.y1 - tile.y0) / stepY + 2);
+    // Each position looks at every component and resolution, and each progression starts over.
+    work.visits = positions * mostResolutions * stream.components.size() * style.progressions
+        + std::min<std::uint64_t>(work.packets, 0xffffffffu) * style.progressions;
     return work;
 }
 Error ReadSize(Bytes segment, const Limits& limits, Codestream& out) {
@@ -153,6 +166,7 @@ Error ReadSize(Bytes segment, const Limits& limits, Codestream& out) {
     const std::uint64_t tilesX = CeilDivide(std::uint64_t(out.x1) - out.tileX0, out.tileWidth);
     const std::uint64_t tilesY = CeilDivide(std::uint64_t(out.y1) - out.tileY0, out.tileHeight);
     if (tilesX > 65535 || tilesY > 65535 || tilesX * tilesY > 65535) return Error::invalid_codestream;
+    if (tilesX * tilesY > limits.maximumTiles) return Error::complexity_limit;
     out.tilesX = static_cast<std::uint32_t>(tilesX);
     out.tilesY = static_cast<std::uint32_t>(tilesY);
     return Error::none;
@@ -198,8 +212,8 @@ Error Inspect(Bytes bytes, const Limits& limits, Codestream& out) {
         if (marker == EOC) return Error::missing_tiles;
         if (marker == SOD || marker == SOC || marker == SIZ) return Error::invalid_codestream;
         if (marker == CAP && body.size() >= 4 && (Be32(body, 0) & 0x00020000u)) out.highThroughput = true;
-        if (marker == COD || marker == COC) {
-            if (marker == COC && !main.seen) return Error::invalid_codestream;
+        if (marker == COD || marker == COC || marker == POC) {
+            if (marker != COD && !main.seen) return Error::invalid_codestream;
             error = ReadStyle(marker, body, main);
             if (error != Error::none) return error;
         }
@@ -211,7 +225,7 @@ Error Inspect(Bytes bytes, const Limits& limits, Codestream& out) {
 
     std::vector<Tile> tiles(std::size_t(out.tilesX) * out.tilesY);
     std::map<std::uint32_t, Style> styles; // tiles whose headers override the main header
-    std::uint64_t packets = 0;
+    std::uint64_t packets = 0, visits = 0;
     for (;;) {
         // `at` is just past an SOT segment held in `body`.
         if (body.size() != 8) return Error::invalid_codestream;
@@ -247,7 +261,7 @@ Error Inspect(Bytes bytes, const Limits& limits, Codestream& out) {
             if (error != Error::none) return error == Error::truncated ? Error::invalid_codestream : error;
             if (marker == SOD) break;
             if (marker == SOT || marker == EOC || marker == SOC || marker == SIZ) return Error::invalid_codestream;
-            if (marker == COD || marker == COC) {
+            if (marker == COD || marker == COC || marker == POC) {
                 // Only the first tile-part should carry these, but writers repeat them.
                 if (style == &main) style = &styles.emplace(index, main).first->second;
                 changed = true;
@@ -258,7 +272,8 @@ Error Inspect(Bytes bytes, const Limits& limits, Codestream& out) {
         if (first || changed) {
             const auto work = TileWork(out, *style, TileArea(out, index));
             packets += work.packets;
-            if (work.blocks > limits.maximumBlocksPerTile || packets > limits.maximumPackets) return Error::complexity_limit;
+            visits += work.visits;
+            if (work.blocks > limits.maximumBlocksPerTile || packets > limits.maximumPackets || visits > limits.maximumPacketVisits) return Error::complexity_limit;
         }
         at = end;
         if (at == bytes.size()) { out.missingEndMarker = true; break; }
@@ -270,6 +285,7 @@ Error Inspect(Bytes bytes, const Limits& limits, Codestream& out) {
     for (std::uint32_t index = 0; index < tiles.size(); ++index) {
         const auto& tile = tiles[index];
         if (tile.parts < tile.declared) return Error::truncated;
+        out.openTilePartCount = out.openTilePartCount || (tile.parts && !tile.declared);
         // A tile that covers no sample of any component may be left out.
         if (tile.parts == 0 && HoldsSamples(out, TileArea(out, index))) return Error::missing_tiles;
     }

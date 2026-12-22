@@ -200,6 +200,7 @@ Error ParseFile(Bytes bytes, File& file) {
             found = true;
             file.codestream = box.body;
             file.lengthClamped = box.clamped;
+            file.lengthStated = !box.clamped && Be32(bytes, start) != 0;
             break;
         case Tag("jp2h"): case Tag("jpch"): case Tag("jplh"): {
             if (box.type == Tag("jplh")) ++file.compositingLayers;
