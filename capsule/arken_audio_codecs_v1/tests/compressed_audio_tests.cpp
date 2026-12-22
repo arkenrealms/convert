@@ -595,6 +595,42 @@ void Malformed() {
         tagged.insert(tagged.end(), v1.begin(), v1.end());
         const auto t = audio::DecodeMp3(tagged);
         Check(t && t.report.skippedTags == 3 && t.audio.samples == ref.audio.samples, "ID3v2/APEv2/ID3v1 skipped and counted: " + Name(t.issue.code));
+        // Tags real taggers append after the audio, in any order: Lyrics3 v1 and v2, ID3v2.4 with a footer.
+        const Bytes xingMagic{std::byte{'I'}, std::byte{'n'}, std::byte{'f'}, std::byte{'o'}};
+        const Bytes vbriMagic{std::byte{'V'}, std::byte{'B'}, std::byte{'R'}, std::byte{'I'}};
+        const auto text = [](std::string_view s) { Bytes out; for (char c : s) out.push_back(std::byte(std::uint8_t(c))); return out; };
+        const auto lyrics2 = text("LYRICSBEGININD0000200EAL00003abc000032LYRICS200");
+        const auto lyrics1 = text("LYRICSBEGINla la laLYRICSEND");
+        Bytes footed = text("ID3"); footed.resize(10 + 5 + 10, std::byte{0});
+        footed[3] = std::byte{4}; footed[5] = std::byte{0x10}; footed[9] = std::byte{5};
+        const auto footer = text("3DI"); std::copy(footer.begin(), footer.end(), footed.begin() + 15);
+        std::copy(footed.begin() + 3, footed.begin() + 10, footed.begin() + 18);
+        const auto with = [&](std::initializer_list<Bytes> tail) {
+            Bytes out = mp3; for (const auto& tag : tail) out.insert(out.end(), tag.begin(), tag.end()); return out;
+        };
+        const Bytes apeTag(ape.begin(), ape.end());
+        for (const auto& [bytes, count] : {std::pair{with({lyrics2, v1}), 2u}, std::pair{with({lyrics1, v1}), 2u}, std::pair{with({footed}), 1u},
+                 std::pair{with({v1, footed}), 2u}, std::pair{with({apeTag, footed}), 2u}, std::pair{with({footed, apeTag, lyrics2, v1}), 4u}}) {
+            const auto tail = audio::DecodeMp3(bytes);
+            Check(tail && tail.report.skippedTags == count && tail.audio.samples == ref.audio.samples, "trailing tags skipped and counted: " + Name(tail.issue.code));
+        }
+        auto badLyrics = lyrics2; badLyrics[badLyrics.size() - 10] = std::byte{'8'};
+        ExpectError(audio::DecodeMp3(with({badLyrics})).issue.code, Error::invalid_metadata, "Lyrics3 size mismatch");
+        badLyrics[badLyrics.size() - 10] = std::byte{'x'};
+        ExpectError(audio::DecodeMp3(with({badLyrics})).issue.code, Error::invalid_metadata, "Lyrics3 size not a number");
+        ExpectError(audio::DecodeMp3(with({text("no beginning LYRICSEND")})).issue.code, Error::invalid_metadata, "Lyrics3 v1 without its start");
+        auto badFooter = footed; badFooter[24] = std::byte{6};
+        ExpectError(audio::DecodeMp3(with({badFooter})).issue.code, Error::invalid_metadata, "ID3v2 footer size mismatch");
+        audio::Limits oneTag; oneTag.maximumMetadataBlocks = 1;
+        ExpectError(audio::DecodeMp3(with({v1, footed}), oneTag).issue.code, Error::metadata_limit, "trailing tag count limit");
+        // A Fraunhofer VBRI first frame is a header, not 1152 frames of silence.
+        Bytes vbri = mp3;
+        const auto info = std::search(vbri.begin(), vbri.begin() + 200, xingMagic.begin(), xingMagic.end());
+        Check(info != vbri.begin() + 200, "fixture starts with an Info frame");
+        std::copy(vbriMagic.begin(), vbriMagic.end(), info);
+        const auto fraunhofer = audio::DecodeMp3(vbri);
+        const auto kept = ref.audio.frames + ref.report.trimmedLeadingFrames + ref.report.trimmedTrailingFrames;
+        Check(fraunhofer && fraunhofer.report.encoderDelayUnknown && fraunhofer.audio.frames == kept, "VBRI frame not treated as audio");
         Bytes badSize = id3;
         badSize[8] = std::byte{0x81};
         badSize.insert(badSize.end(), mp3.begin(), mp3.end());

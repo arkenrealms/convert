@@ -168,10 +168,18 @@ DecodeError png_chunk_colour(bool hasGamma,std::uint32_t gamma,bool hasChromatic
     synthetic_profile(colour,toXYZD50,{curve,curve,curve});
     return DecodeError::none;
 }
-DecodeError png_profile(Bytes bytes,bool allow16,bool scalarData=false,ColourProfile* colour=nullptr){
+// APNG: the IDAT image (the default image, which every decoder without animation
+// support shows) is decoded as a still. The animation chunks are ancillary: fcTL
+// and fdAT are CRC-checked and skipped. `frames` counts the images the file
+// holds: acTL's num_frames, plus one when the default image is not itself the
+// first animation frame (no fcTL before IDAT). An acTL that is malformed, late
+// or repeated does not animate the file (APNG 1.0) and is ignored. Stored-data
+// imports (scalarData) keep rejecting animations.
+DecodeError png_profile(Bytes bytes,bool allow16,bool scalarData=false,ColourProfile* colour=nullptr,std::uint32_t* frames=nullptr){
     constexpr unsigned char signature[]={137,80,78,71,13,10,26,10};
     if(bytes.size()<8||std::memcmp(bytes.data(),signature,8))return DecodeError::wrong_magic;
-    bool header=false,data=false,srgb=false,palette=false,hasGamma=false,hasChromaticities=false;
+    bool header=false,data=false,srgb=false,palette=false,hasGamma=false,hasChromaticities=false,firstFrameControl=false;
+    std::uint32_t animationFrames=0;
     std::uint32_t gamma=0;std::array<std::uint32_t,8> chromaticities{};
     for(std::size_t at=8;at<bytes.size();){
         if(!Range(bytes,at,12))return DecodeError::truncated;
@@ -183,8 +191,13 @@ DecodeError png_profile(Bytes bytes,bool allow16,bool scalarData=false,ColourPro
             header=true;
             if(U8(bytes,at+16)==16&&!allow16)return DecodeError::unsupported_content;
         }else if(kind==0x49484452u)return DecodeError::invalid_layout;
-        // APNG animation control and cICP (coding-independent code points) remain unsupported.
-        if(kind==0x6163544cu||(!scalarData&&kind==0x63494350u))return DecodeError::unsupported_content;
+        // cICP (coding-independent code points) remains unsupported.
+        if(!scalarData&&kind==0x63494350u)return DecodeError::unsupported_content;
+        if(kind==0x6163544cu){ // acTL
+            if(scalarData)return DecodeError::unsupported_content;
+            if(!data&&!animationFrames&&count==8&&be32(bytes,at+8)<=0x7fffffffu)animationFrames=be32(bytes,at+8);
+        }
+        if(kind==0x6663544cu&&!data)firstFrameControl=true; // fcTL
         if(kind==0x504c5445u)palette=true;
         if(kind==0x69434350u&&!scalarData){
             if(!colour||data||palette||srgb)return DecodeError::invalid_layout;
@@ -208,6 +221,7 @@ DecodeError png_profile(Bytes bytes,bool allow16,bool scalarData=false,ColourPro
         if(kind==0x49444154u)data=true;
         if(kind==0x49454e44u){
             if(count!=0||!data||at+12!=bytes.size())return DecodeError::invalid_layout;
+            if(frames&&animationFrames)*frames=animationFrames+(firstFrameControl?0u:1u);
             if(!scalarData&&colour&&!colour->active&&!srgb&&(hasGamma||hasChromaticities))
                 return png_chunk_colour(hasGamma,gamma,hasChromaticities,chromaticities,*colour);
             return DecodeError::none;
@@ -341,20 +355,75 @@ struct JpegInfo {
     std::uint64_t iccBytes=0;
     std::vector<Bytes> icc;
     std::vector<bool> iccSeen;
+    std::size_t end=0; // one past the primary image's EOI marker
 };
+// Offset one past the primary image's EOI, scanning from its first SOS marker, or
+// 0 when the stream ends (or another SOI starts) first. Entropy-coded data holds
+// FF only before 00 stuffing, RSTn or FF fill; later segments (progressive DHT
+// and SOS, DNL, COM) are stepped over by length. Bytes after EOI belong to no
+// part of the primary image (an Ultra HDR gain map, the other MPF/MPO images, a
+// camera trailer, padding) and never reach the decoder.
+std::size_t jpeg_end(Bytes bytes,std::size_t at){
+    while(at+1<bytes.size()){
+        if(U8(bytes,at)!=255){++at;continue;}
+        const auto marker=U8(bytes,at+1);
+        if(marker==255){++at;continue;}
+        if(marker==217)return at+2;
+        if(marker==216)return 0;
+        if(marker<0xc0||(marker>=0xd0&&marker<=0xd7)){at+=2;continue;}
+        if(!Range(bytes,at+2,2))return 0;
+        const auto length=(std::uint32_t(U8(bytes,at+2))<<8)|U8(bytes,at+3);
+        if(length<2||!Range(bytes,at+2,length))return 0;
+        at+=2+std::size_t(length);
+    }
+    return 0;
+}
+// Orientation of one Exif APP1 TIFF structure, or 0 when it states none. Exif is
+// optional metadata: browsers and libjpeg-based viewers show an image whose Exif
+// block is damaged, or whose orientation is 0 (a common "unknown" value), as
+// stored, and so does this codec. The caller rejects a stated value above 8.
+// Exif types the tag SHORT; some cameras and editors write LONG or SLONG, read
+// here at their own width.
+unsigned exif_orientation(Bytes tiff){
+    if(tiff.size()<8)return 0;
+    const bool little=U8(tiff,0)==73&&U8(tiff,1)==73,big=U8(tiff,0)==77&&U8(tiff,1)==77;
+    if(!little&&!big)return 0;
+    const auto u16=[&](std::size_t p){return little?std::uint32_t(U16(tiff,p)):((std::uint32_t(U8(tiff,p))<<8)|U8(tiff,p+1));};
+    const auto u32=[&](std::size_t p){return little?U32(tiff,p):be32(tiff,p);};
+    if(u16(2)!=42)return 0;
+    const auto directory=u32(4);
+    if(directory<8||!Range(tiff,directory,2))return 0;
+    // At most 65535 entries, each bounded by the segment itself.
+    const auto entries=u16(directory);
+    for(std::uint32_t i=0;i<entries;++i){
+        const auto p=std::uint64_t(directory)+2+std::uint64_t(i)*12;
+        if(!Range(tiff,p,12))return 0;
+        const auto at=static_cast<std::size_t>(p);
+        if(u16(at)!=0x112)continue;
+        const auto type=u16(at+2);
+        if((type!=3&&type!=4&&type!=9)||u32(at+4)!=1)return 0;
+        return type==3?u16(at+8):u32(at+8);
+    }
+    return 0;
+}
 DecodeError jpeg_profile(Bytes bytes,JpegInfo& info){
     if(bytes.size()<4||U8(bytes,0)!=255||U8(bytes,1)!=216)return DecodeError::wrong_magic;
-    if(U8(bytes,bytes.size()-2)!=255||U8(bytes,bytes.size()-1)!=217)return DecodeError::truncated;
     bool seen_orientation=false;
     for(std::size_t at=2;at+1<bytes.size();){
-        if(U8(bytes,at++)!=255)return DecodeError::invalid_layout;
+        // Stray bytes between header segments (a segment whose length is a few
+        // bytes short) are skipped to the next marker, as libjpeg and stb do.
+        while(at<bytes.size()&&U8(bytes,at)!=255)++at;
+        if(at==bytes.size())return DecodeError::truncated;
+        ++at;
         while(at<bytes.size()&&U8(bytes,at)==255)++at;
         if(at==bytes.size())return DecodeError::truncated;
         const auto marker=U8(bytes,at++);
+        if(marker==0)return DecodeError::invalid_layout; // stuffing outside entropy-coded data
         if(marker==218){
             if(!info.components)return DecodeError::invalid_layout;
             for(unsigned i=0;i<info.iccCount;++i)if(!info.iccSeen[i])return DecodeError::invalid_layout;
-            return DecodeError::none;
+            info.end=jpeg_end(bytes,at-2);
+            return info.end?DecodeError::none:DecodeError::truncated;
         }
         if(marker==217)return DecodeError::invalid_layout;
         if(!Range(bytes,at,2))return DecodeError::truncated;
@@ -388,21 +457,10 @@ DecodeError jpeg_profile(Bytes bytes,JpegInfo& info){
         // segment wins) so the admitted interpretation is the decoded one.
         if(marker==0xee&&payload.size()>=12&&!std::memcmp(payload.data(),"Adobe\0",6))info.adobeTransform=U8(payload,11);
         if(marker==225&&payload.size()>=6&&!std::memcmp(payload.data(),"Exif\0\0",6)){
-            auto tiff=payload.subspan(6);if(tiff.size()<8)return DecodeError::invalid_layout;
-            const bool little=U8(tiff,0)==73&&U8(tiff,1)==73,big=U8(tiff,0)==77&&U8(tiff,1)==77;
-            if(!little&&!big)return DecodeError::invalid_layout;
-            const auto u16=[&](std::size_t p){return little?std::uint32_t(U16(tiff,p)):((std::uint32_t(U8(tiff,p))<<8)|U8(tiff,p+1));};
-            const auto u32=[&](std::size_t p){return little?U32(tiff,p):be32(tiff,p);};
-            if(u16(2)!=42)return DecodeError::invalid_layout;
-            const auto directory=u32(4);if(directory<8||!Range(tiff,directory,2))return DecodeError::invalid_layout;
-            const auto entries=u16(directory);if(entries>256)return DecodeError::resource_limit;
-            if(!Range(tiff,std::uint64_t(directory)+2,std::uint64_t(entries)*12+4))return DecodeError::truncated;
-            for(unsigned i=0;i<entries;++i){
-                const auto p=std::size_t(directory)+2+i*12;
-                if(u16(p)!=0x112)continue;
-                if(seen_orientation||u16(p+2)!=3||u32(p+4)!=1)return DecodeError::invalid_layout;
-                info.orientation=u16(p+8);seen_orientation=true;
-                if(info.orientation<1||info.orientation>8)return DecodeError::invalid_layout;
+            // The first Exif block that states an orientation wins.
+            if(const auto orientation=exif_orientation(payload.subspan(6));orientation&&!seen_orientation){
+                if(orientation>8)return DecodeError::invalid_layout;
+                info.orientation=orientation;seen_orientation=true;
             }
         }
         at+=length;
@@ -501,10 +559,13 @@ void orient(Image& image,unsigned orientation){
 }
 // ---- BMP: Arken-owned decoder. stb_image's BMP reader lacks RLE, misreads
 // BITMAPV3 (56-byte) masks and discards V4/V5 colour spaces, so BMP never
-// reaches stb. Supported: OS/2 BITMAPCOREHEADER (12) and BITMAPINFOHEADER/V2/
-// V3/V4/V5 (40/52/56/108/124); 1/4/8-bit palettes, RLE8/RLE4, 16/32-bit
+// reaches stb. Supported: OS/2 BITMAPCOREHEADER (12), OS/2 2.x BITMAPINFOHEADER2
+// (64, or its 16-byte short form) and BITMAPINFOHEADER/V2/
+// V3/V4/V5 (40/52/56/108/124); 1/2/4/8-bit palettes, RLE8/RLE4, 16/32-bit
 // BI_RGB/BI_BITFIELDS/BI_ALPHABITFIELDS masks, 24-bit, bottom-up and top-down.
 constexpr std::uint32_t bmp_srgb=0x73524742u,bmp_windows=0x57696e20u,bmp_embedded=0x4d424544u;
+// The same two tags stored as text ("sRGB", "Win ") instead of a little-endian DWORD.
+constexpr std::uint32_t bmp_srgb_text=0x42475273u,bmp_windows_text=0x206e6957u;
 bool contiguous_mask(std::uint32_t mask){
     if(!mask)return true;
     const auto shifted=mask>>std::countr_zero(mask);
@@ -518,28 +579,35 @@ std::uint8_t mask_sample(std::uint32_t value,std::uint32_t mask){
 // V4/V5 colour space. sRGB and LCS_WINDOWS_COLOR_SPACE need no transform; an
 // all-zero calibrated block is how writers mark untagged RGB. Calibrated
 // endpoints (CIEXYZ, 2.30 fixed) and per-channel tone curves (16.16 fixed
-// exponents) become an skcms matrix/power profile; an embedded profile is parsed
+// exponents) become an skcms matrix/power profile. A block without any tone
+// curve describes no encoding and is untagged RGB as well (GIMP leaves stray
+// endpoint words in it). Exponents below 1 are encoding exponents (1/2.2) and are
+// inverted; endpoints that each sum to 1 are chromaticities, which carry no
+// white point, and use D65. An embedded profile is parsed
 // by skcms. Linked (external file) profiles are never followed.
 DecodeError bmp_colour(Bytes bytes,std::uint32_t dib,ColourProfile& colour,std::uint64_t& offset){
     if(dib<108)return DecodeError::none;
     const auto space=U32(bytes,70);
     offset=70;
-    if(space==bmp_srgb||space==bmp_windows)return DecodeError::none;
+    if(space==bmp_srgb||space==bmp_windows||space==bmp_srgb_text||space==bmp_windows_text)return DecodeError::none;
     if(space==0){
-        if(std::all_of(bytes.begin()+74,bytes.begin()+122,[](std::byte b){return b==std::byte{0};}))return DecodeError::none;
+        if(std::all_of(bytes.begin()+110,bytes.begin()+122,[](std::byte b){return b==std::byte{0};}))return DecodeError::none;
         double xyz[3][3];
         for(unsigned p=0;p<3;++p)for(unsigned c=0;c<3;++c)xyz[p][c]=I32(bytes,74+p*12+c*4)/1073741824.0;
         float chromaticity[8];
         double white[3]={0,0,0};
+        bool chromaticities=true;
         for(unsigned p=0;p<3;++p){
             const auto sum=xyz[p][0]+xyz[p][1]+xyz[p][2];
             offset=74+p*12;
             if(!(sum>0)||!(xyz[p][1]>0))return DecodeError::invalid_layout;
             chromaticity[p*2]=static_cast<float>(xyz[p][0]/sum);chromaticity[p*2+1]=static_cast<float>(xyz[p][1]/sum);
             for(unsigned c=0;c<3;++c)white[c]+=xyz[p][c];
+            chromaticities=chromaticities&&sum>0.99&&sum<1.01;
         }
         const auto whiteSum=white[0]+white[1]+white[2];
         chromaticity[6]=static_cast<float>(white[0]/whiteSum);chromaticity[7]=static_cast<float>(white[1]/whiteSum);
+        if(chromaticities){chromaticity[6]=0.3127f;chromaticity[7]=0.3290f;}
         skcms_Matrix3x3 toXYZD50;
         if(!skcms_PrimariesToXYZD50(chromaticity[0],chromaticity[1],chromaticity[2],chromaticity[3],
             chromaticity[4],chromaticity[5],chromaticity[6],chromaticity[7],&toXYZD50))return DecodeError::invalid_layout;
@@ -549,7 +617,7 @@ DecodeError bmp_colour(Bytes bytes,std::uint32_t dib,ColourProfile& colour,std::
             offset=110+c*4;
             // Endpoints without a tone response leave the encoding undefined.
             if(!gamma)return DecodeError::unsupported_content;
-            curves[c]=power_curve(gamma/65536.0);
+            curves[c]=power_curve(gamma<65536?65536.0/gamma:gamma/65536.0);
         }
         synthetic_profile(colour,toXYZD50,curves);
         return DecodeError::none;
@@ -571,16 +639,19 @@ DecodeError bmp_colour(Bytes bytes,std::uint32_t dib,ColourProfile& colour,std::
 DecodeResult DecodeBmp(Bytes bytes,const DecodeOptions& options){
     if(bytes.size()<2||U8(bytes,0)!='B'||U8(bytes,1)!='M')return Failure(DecodeError::wrong_magic);
     if(bytes.size()<18)return Failure(DecodeError::truncated);
-    const auto fileSize=U32(bytes,2),offset=U32(bytes,10),dib=U32(bytes,14);
-    if(dib==16||dib==64)return Failure(DecodeError::unsupported_content,14); // OS/2 2.x
-    if(dib!=12&&dib!=40&&dib!=52&&dib!=56&&dib!=108&&dib!=124)return Failure(DecodeError::invalid_layout,14);
+    const auto declaredSize=U32(bytes,2),offset=U32(bytes,10),dib=U32(bytes,14);
+    // bfSize below the pixel offset cannot be a file size: OS/2 writers store the
+    // header size there and others zero. The pixel extent is still checked.
+    const auto fileSize=declaredSize<offset?static_cast<std::uint32_t>(bytes.size()):declaredSize;
+    const bool os2=dib==16||dib==64;
+    if(!os2&&dib!=12&&dib!=40&&dib!=52&&dib!=56&&dib!=108&&dib!=124)return Failure(DecodeError::invalid_layout,14);
     if(!Range(bytes,14,dib))return Failure(DecodeError::truncated,14);
     if(fileSize>bytes.size())return Failure(DecodeError::truncated,2);
     if(offset<std::uint64_t(14)+dib||offset>fileSize)return Failure(DecodeError::invalid_layout,10);
     const bool core=dib==12;
     std::int64_t width=0,height=0;std::uint32_t planes=0,bits=0,compression=0,used=0;
     if(core){width=U16(bytes,18);height=U16(bytes,20);planes=U16(bytes,22);bits=U16(bytes,24);}
-    else{width=I32(bytes,18);height=I32(bytes,22);planes=U16(bytes,26);bits=U16(bytes,28);compression=U32(bytes,30);used=U32(bytes,46);}
+    else{width=I32(bytes,18);height=I32(bytes,22);planes=U16(bytes,26);bits=U16(bytes,28);if(dib>16){compression=U32(bytes,30);used=U32(bytes,46);}}
     if(planes!=1)return Failure(DecodeError::invalid_layout,core?22:26);
     const bool topDown=height<0;
     if(topDown)height=-height;
@@ -589,9 +660,10 @@ DecodeResult DecodeBmp(Bytes bytes,const DecodeOptions& options){
         return Failure(DecodeError::invalid_dimensions,18);
     const auto w=static_cast<std::uint32_t>(width),h=static_cast<std::uint32_t>(height);
     const std::uint64_t bitsAt=core?24:28;
-    if(bits!=1&&bits!=4&&bits!=8&&bits!=16&&bits!=24&&bits!=32)return Failure(DecodeError::unsupported_content,bitsAt);
+    if(bits!=1&&(bits!=2||core)&&bits!=4&&bits!=8&&bits!=16&&bits!=24&&bits!=32)return Failure(DecodeError::unsupported_content,bitsAt);
     if(core&&(bits==16||bits==32))return Failure(DecodeError::unsupported_content,bitsAt);
-    if(compression==4||compression==5||compression>6)return Failure(DecodeError::unsupported_compression,30);
+    // OS/2 2.x numbers 3 as Huffman 1D and 4 as RLE24, unlike Windows.
+    if(compression==4||compression==5||compression>6||(os2&&compression>2))return Failure(DecodeError::unsupported_compression,30);
     const bool rle=compression==1||compression==2,fields=compression==3||compression==6;
     if((compression==1&&bits!=8)||(compression==2&&bits!=4)||(fields&&bits!=16&&bits!=32))return Failure(DecodeError::invalid_layout,30);
     // RLE bitmaps are bottom-up by definition.
@@ -617,7 +689,7 @@ DecodeResult DecodeBmp(Bytes bytes,const DecodeOptions& options){
         const unsigned entry=core?3:4;
         const std::uint32_t maximum=1u<<bits;
         const auto available=(std::uint64_t(offset)-14-dib)/entry;
-        if(core)colors=static_cast<std::uint32_t>(std::min<std::uint64_t>(available,maximum));
+        if(core||(os2&&!used))colors=static_cast<std::uint32_t>(std::min<std::uint64_t>(available,maximum));
         else{
             if(used>maximum)return Failure(DecodeError::invalid_palette,46);
             colors=used?used:maximum;
@@ -831,11 +903,12 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
     if(bytes.size()>static_cast<std::size_t>(std::numeric_limits<int>::max()))return Failure(DecodeError::input_too_large);
     if(format==Format::bmp)return DecodeBmp(bytes,options);
     JpegInfo jpeg;std::uint32_t frames=1;DecodeError profile=DecodeError::none;ColourProfile colour;bool cmyk=false;
-    if(format==Format::png)profile=png_profile(bytes,!storedData&&options.allowPng16BitRenderingDerivative,storedData,&colour);
+    if(format==Format::png)profile=png_profile(bytes,!storedData&&options.allowPng16BitRenderingDerivative,storedData,&colour,&frames);
     else if(format==Format::gif)profile=gif_profile(bytes,frames);
     else if(format==Format::jpeg){
         profile=jpeg_profile(bytes,jpeg);
         if(profile==DecodeError::none)profile=jpeg_colour(jpeg,colour,cmyk);
+        if(profile==DecodeError::none)bytes=bytes.first(jpeg.end);
     }else profile=DecodeError::wrong_magic;
     if(profile!=DecodeError::none)return Failure(profile);
     int width=0,height=0,components=0;auto data=reinterpret_cast<const unsigned char*>(bytes.data());
@@ -846,7 +919,7 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
         const auto shape=png_inflate_shape(bytes,width,height,options,&png.image.rgba8);
         if(shape!=DecodeError::none)return Failure(shape);
         if(!png.image.rgba8.empty()){
-            png.image.width=width;png.image.height=height;
+            png.image.width=width;png.image.height=height;png.image.frameCount=frames;
             return png;
         }
     }
@@ -856,7 +929,7 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
         std::unique_ptr<stbi_us,decltype(&stbi_image_free)> pixels(stbi_load_16_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
         if(!pixels)return Failure(allocation.failure());
         if(width!=expected_width||height!=expected_height)return Failure(DecodeError::invalid_dimensions);
-        DecodeResult result;result.image.width=width;result.image.height=height;result.image.sourceBitsPerChannel=16;
+        DecodeResult result;result.image.width=width;result.image.height=height;result.image.sourceBitsPerChannel=16;result.image.frameCount=frames;
         result.image.rgba8.resize(std::size_t(width)*height*4);
         if(!colour.active){
             for(std::size_t i=0;i<result.image.rgba8.size();++i)result.image.rgba8[i]=static_cast<std::uint8_t>((std::uint32_t(pixels.get()[i])+128)/257);
@@ -882,6 +955,15 @@ DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOption
         result=DecodeLargeRasterPixels(bytes,width,height,options.maximumPixels);
         if(!result)return result;
     }else{
+        // stb paints every pixel the first GIF frame leaves undrawn (outside its
+        // rectangle, or transparent in it) with the opaque background colour when
+        // the background index is not 0. Browsers and other decoders leave those
+        // pixels transparent; so does index 0, which this private copy declares.
+        std::vector<std::byte> gif;
+        if(format==Format::gif){
+            gif.assign(bytes.begin(),bytes.end());gif[11]=std::byte{0};
+            data=reinterpret_cast<const unsigned char*>(gif.data());
+        }
         std::unique_ptr<unsigned char,decltype(&stbi_image_free)> pixels(stbi_load_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
         if(!pixels)return Failure(allocation.failure());
         if(width!=expected_width||height!=expected_height)return Failure(DecodeError::invalid_dimensions);

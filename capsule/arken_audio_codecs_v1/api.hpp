@@ -116,11 +116,14 @@ struct DecodeReport {
     std::uint32_t skippedChunks = 0;          // WAV chunks other than fmt/data (LIST, fact, bext, ...);
                                               // AIFF chunks other than COMM/SSND (FVER, MARK, INST, COMT, NAME, ...)
     std::uint32_t ignoredMetadataBlocks = 0;  // FLAC blocks other than STREAMINFO (tags, pictures, ...)
+    // WAV written to a pipe (RIFF and data sizes 0xFFFFFFFF): the audio is everything up to the
+    // end of the source, which declares no length to check it against.
+    bool undeclaredLength = false;
     bool ignoredComments = false;             // FLAC comments other than the channel mask
     // Lossy sources (Vorbis, Opus, MP3).
     bool lossy = false;                       // the source codec is lossy: decoded PCM is not the original signal
     std::uint32_t droppedComments = 0;        // Vorbis comment / OpusTags entries (incl. METADATA_BLOCK_PICTURE art), not carried
-    std::uint32_t skippedTags = 0;            // MP3 ID3v2, ID3v1 and APEv2 tags skipped, not carried
+    std::uint32_t skippedTags = 0;            // MP3 ID3v2, ID3v1, APEv2 and Lyrics3 tags skipped, not carried
     std::uint32_t skippedStreams = 0;         // other Ogg logical streams multiplexed beside the decoded one
     // Leading encoder delay (Opus pre-skip, MP3 LAME-tag delay + 529 decoder delay,
     // Vorbis negative start granule) and trailing padding (final granule position,
@@ -188,7 +191,8 @@ struct ConvertResult {
 };
 
 // RIFF/WAVE, WAVE_FORMAT_PCM or WAVE_FORMAT_EXTENSIBLE with the PCM subformat;
-// 8/16/24/32-bit containers. Unknown chunks are skipped within limits.
+// 8/16/24/32-bit containers. Unknown chunks are skipped within limits. A stream written to a
+// pipe (RIFF and data sizes 0xFFFFFFFF) is read to the end of the source.
 [[nodiscard]] DecodeResult DecodeWav(std::span<const std::byte>, const Limits& = {}) noexcept;
 // Native FLAC (not Ogg FLAC), decoded with libFLAC's stream callbacks over memory.
 // Every frame CRC is checked; a non-zero STREAMINFO MD5 must match.
@@ -220,9 +224,10 @@ struct ConvertResult {
 // WAVE order). Decoded at 48 kHz to 16 bits; pre-skip and output gain applied;
 // final granule position trims the end. report.originalSampleRate = OpusHead rate.
 [[nodiscard]] DecodeResult DecodeOpus(std::span<const std::byte>, const Limits& = {}) noexcept;
-// MPEG-1/2/2.5 Layer III. ID3v2 (start), ID3v1 and APEv2 (end) are skipped and
+// MPEG-1/2/2.5 Layer III. ID3v2 (start), and ID3v1, APEv2, Lyrics3 v1/v2 and footed
+// ID3v2.4 in any order (end) are skipped and
 // counted; every other byte must be consecutive frames of one version, rate and
-// mono/stereo kind; protected frames' CRC-16 is checked. A Xing/Info first frame
+// mono/stereo kind; protected frames' CRC-16 is checked. A Xing/Info or VBRI first frame
 // is not audio; with a LAME/Lavf/Lavc extension its delay and padding drive
 // gapless trimming (start = delay + 529), otherwise nothing is trimmed and
 // report.encoderDelayUnknown is set. Free-format and Layer I/II are unsupported_encoding.

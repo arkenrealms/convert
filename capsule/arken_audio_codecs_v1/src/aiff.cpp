@@ -86,19 +86,21 @@ DecodeResult DecodeAiff(std::span<const std::byte> bytes, const Limits& limits) 
         else if (!Is(bytes, 8, "AIFF")) return Failure(Error::wrong_magic, 8);
         const auto extent = std::uint64_t(B32(bytes, 4)) + 8;
         if (extent > bytes.size()) return Failure(Error::truncated, 4);
-        if (extent < bytes.size()) return Failure(Error::invalid_layout, extent);
         Common common;
         bool haveCommon = false, haveSound = false;
         std::size_t commonBody = 0, soundBody = 0;
         std::uint32_t soundSize = 0, chunks = 0;
         DecodeReport report;
         // COMM and SSND may appear in either order (AIFF 1.3 section 4).
-        for (std::size_t p = 12; p < extent;) {
+        std::size_t p = 12;
+        while (p < extent) {
             if (++chunks > limits.maximumMetadataBlocks) return Failure(Error::metadata_limit, p);
             if (!Range(bytes, p, 8)) return Failure(Error::truncated, p);
             const auto size = B32(bytes, p + 4);
             const auto body = p + 8;
-            if (!Range(bytes, body, std::uint64_t(size) + (size & 1u))) return Failure(Error::truncated, p);
+            // The pad byte of an odd final chunk is missing in files of some writers.
+            const bool padded = (size & 1u) != 0 && body + std::uint64_t(size) != bytes.size();
+            if (!Range(bytes, body, std::uint64_t(size) + padded)) return Failure(Error::truncated, p);
             if (Is(bytes, p, "SSND")) {
                 if (haveSound) return Failure(Error::invalid_layout, p);
                 haveSound = true;
@@ -116,8 +118,11 @@ DecodeResult DecodeAiff(std::span<const std::byte> bytes, const Limits& limits) 
                     ++report.skippedChunks; // FVER, MARK, INST, COMT, NAME, AUTH, (c) , ANNO, APPL, ID3 , ...
                 }
             }
-            p = body + size + (size & 1u);
+            p = body + size + padded;
         }
+        // The walk ends at the FORM extent, or one zero pad byte past an extent that leaves
+        // the pad byte of its final chunk out.
+        if (p != bytes.size() || p > extent + 1 || (p > extent && U8(bytes, p - 1) != 0)) return Failure(Error::invalid_layout, extent);
         // SSND is optional only when COMM declares zero frames.
         if (!haveCommon || (!haveSound && common.frames != 0)) return Failure(Error::invalid_layout);
         if (common.frames > limits.maximumTotalSamples / common.channels)
@@ -147,7 +152,7 @@ DecodeResult DecodeAiff(std::span<const std::byte> bytes, const Limits& limits) 
         const std::uint32_t padBits = containerBits - common.sampleSize;
         const std::uint32_t padMask = padBits ? (1u << padBits) - 1u : 0u;
         const std::uint32_t lift = 32 - containerBits, drop = 32 - common.sampleSize;
-        std::size_t p = dataOffset;
+        p = dataOffset;
         for (auto& sample : audio.samples) {
             std::uint32_t raw = 0;
             if (common.order == Order::little)

@@ -4,6 +4,7 @@
 namespace arken::audio::v1 {
 namespace {
 using namespace detail;
+constexpr std::uint32_t unknownSize = 0xFFFFFFFFu; // size field of a stream written without seeking
 constexpr std::uint16_t formatPcm = 0x0001, formatFloat = 0x0003, formatExtensible = 0xFFFE;
 // KSDATAFORMAT_SUBTYPE_* GUIDs share this tail after their 16-bit format code:
 // {0000xxxx-0000-0010-8000-00AA00389B71}, stored little-endian.
@@ -70,20 +71,36 @@ DecodeResult DecodeWav(std::span<const std::byte> bytes, const Limits& limits) n
             return Failure(Error::unsupported_container);
         if (bytes.size() < 12) return Failure(Error::truncated);
         if (!Is(bytes, 0, "RIFF") || !Is(bytes, 8, "WAVE")) return Failure(Error::wrong_magic);
-        const auto extent = std::uint64_t(U32(bytes, 4)) + 8;
+        // A writer that cannot seek back (a pipe or socket) leaves 0xFFFFFFFF in the RIFF
+        // size: the chunks, and a data chunk that carries the same marker, run to the end of
+        // the source. The source then declares no length, so a cut cannot be detected.
+        const bool streamed = U32(bytes, 4) == unknownSize;
+        const auto extent = streamed ? std::uint64_t(bytes.size()) : std::uint64_t(U32(bytes, 4)) + 8;
         if (extent > bytes.size()) return Failure(Error::truncated, 4);
-        if (extent < bytes.size()) return Failure(Error::invalid_layout, extent);
         Format format;
         bool haveFormat = false, haveData = false;
         std::size_t dataOffset = 0;
         std::uint32_t dataSize = 0, chunks = 0;
         DecodeReport report;
-        for (std::size_t p = 12; p < extent;) {
+        bool padded = false;
+        std::size_t p = 12;
+        while (p < extent) {
             if (++chunks > limits.maximumMetadataBlocks) return Failure(Error::metadata_limit, p);
             if (!Range(bytes, p, 8)) return Failure(Error::truncated, p);
-            const auto size = U32(bytes, p + 4);
+            auto size = U32(bytes, p + 4);
             const auto body = p + 8;
-            if (!Range(bytes, body, std::uint64_t(size) + (size & 1u))) return Failure(Error::truncated, p);
+            if (streamed && size == unknownSize && Is(bytes, p, "data")) {
+                if (bytes.size() == body) return Failure(Error::truncated, p);
+                if (bytes.size() - body >= unknownSize) return Failure(Error::sample_limit, p);
+                size = std::uint32_t(bytes.size() - body);
+                report.undeclaredLength = true;
+                padded = false;
+            } else {
+                // The pad byte of an odd final chunk is missing in files of some writers.
+                padded = (size & 1u) != 0;
+                if (padded && body + std::uint64_t(size) == bytes.size()) padded = false;
+                if (!Range(bytes, body, std::uint64_t(size) + padded)) return Failure(Error::truncated, p);
+            }
             if (Is(bytes, p, "data")) {
                 if (!haveFormat || haveData) return Failure(Error::invalid_layout, p);
                 haveData = true;
@@ -100,8 +117,11 @@ DecodeResult DecodeWav(std::span<const std::byte> bytes, const Limits& limits) n
                     ++report.skippedChunks;
                 }
             }
-            p = body + size + (size & 1u);
+            p = body + size + padded;
         }
+        // The walk ends at the RIFF extent, or one zero pad byte past an extent that leaves
+        // the pad byte of its final chunk out.
+        if (p != bytes.size() || p > extent + 1 || (p > extent && U8(bytes, p - 1) != 0)) return Failure(Error::invalid_layout, extent);
         if (!haveFormat || !haveData) return Failure(Error::invalid_layout);
         if (dataSize % format.blockAlign) return Failure(Error::invalid_header, dataOffset - 4);
         const std::uint64_t frames = dataSize / format.blockAlign;
@@ -117,7 +137,7 @@ DecodeResult DecodeWav(std::span<const std::byte> bytes, const Limits& limits) n
         audio.samples.resize(std::size_t(frames * format.channels));
         const std::uint32_t width = format.containerBits / 8, shift = format.containerBits - format.validBits;
         const std::int32_t padding = shift ? std::int32_t((1u << shift) - 1u) : 0;
-        std::size_t p = dataOffset;
+        p = dataOffset;
         for (auto& sample : audio.samples) {
             const auto stored = ReadContainer(bytes, p, format.containerBits);
             if (stored & padding) return Failure(Error::invalid_sample_padding, p);

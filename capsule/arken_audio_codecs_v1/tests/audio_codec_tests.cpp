@@ -364,7 +364,37 @@ void Malformed() {
     const auto t = audio::DecodeWav(tolerant.Finish());
     Check(t && t.report.skippedChunks == 4 && t.audio.frames == 2 && t.audio.samples[0] == 0x0101, "unknown chunks skipped and counted");
     Riff unpadded; unpadded.Chunk("fmt ", fmt16); unpadded.Chunk("data", Data(4)); unpadded.Chunk("junk", Data(3), false);
-    ExpectError(audio::DecodeWav(unpadded.Finish()).issue.code, Error::truncated, "odd final chunk without pad byte");
+    // Real writers leave the pad byte of an odd final chunk out of the file, or out of the RIFF size only.
+    const auto noPad = audio::DecodeWav(unpadded.Finish());
+    Check(noPad && noPad.audio.frames == 1 && noPad.report.skippedChunks == 1, "odd final chunk without pad byte accepted");
+    auto outside = unpadded.Finish(); outside.push_back(std::byte{0});
+    Check(bool(audio::DecodeWav(outside)), "pad byte outside the RIFF size accepted");
+    outside.back() = std::byte{1};
+    ExpectError(audio::DecodeWav(outside).issue.code, Error::invalid_layout, "non-zero byte after the RIFF extent");
+    outside.back() = std::byte{0}; outside.push_back(std::byte{0});
+    ExpectError(audio::DecodeWav(outside).issue.code, Error::invalid_layout, "two bytes after the RIFF extent");
+    Riff overrun; overrun.Chunk("fmt ", fmt16); overrun.Chunk("data", Data(8));
+    auto shortRiff = overrun.Finish(); shortRiff[4] = std::byte(std::to_integer<int>(shortRiff[4]) - 4);
+    ExpectError(audio::DecodeWav(shortRiff).issue.code, Error::invalid_layout, "final chunk past the RIFF extent");
+    // Written to a pipe: RIFF and data sizes 0xFFFFFFFF, audio up to the end of the source.
+    {
+        const std::vector<std::int16_t> samples{1, -2, 300, -400, 5, 32767};
+        const auto sized = Wav16(2, 44100, samples);
+        auto piped = sized;
+        for (std::size_t i = 0; i < 4; ++i) piped[4 + i] = piped[40 + i] = std::byte{0xFF};
+        const auto s = audio::DecodeWav(piped);
+        Check(s && s.report.undeclaredLength && s.audio.samples == audio::DecodeWav(sized).audio.samples
+            && !audio::DecodeWav(sized).report.undeclaredLength, "piped WAV read to the end of the source");
+        ExpectError(audio::DecodeWav(Bytes(piped.begin(), piped.end() - 1)).issue.code, Error::invalid_header, "piped WAV cut inside a frame");
+        ExpectError(audio::DecodeWav(Bytes(piped.begin(), piped.begin() + 44)).issue.code, Error::truncated, "piped WAV without audio");
+        auto onlyData = sized;
+        for (std::size_t i = 0; i < 4; ++i) onlyData[40 + i] = std::byte{0xFF};
+        ExpectError(audio::DecodeWav(onlyData).issue.code, Error::truncated, "unknown data size in a sized RIFF");
+        audio::Limits few; few.maximumTotalSamples = 5;
+        ExpectError(audio::DecodeWav(piped, few).issue.code, Error::sample_limit, "piped WAV sample limit");
+        few.maximumTotalSamples = 6;
+        Check(bool(audio::DecodeWav(piped, few)), "piped WAV at the exact sample limit");
+    }
     Riff bigChunk; bigChunk.Chunk("fmt ", fmt16); bigChunk.Tag("data"); bigChunk.Le(1000, 4); bigChunk.b.resize(bigChunk.b.size() + 8);
     ExpectError(audio::DecodeWav(bigChunk.Finish()).issue.code, Error::truncated, "data chunk extends past RIFF");
 
@@ -934,9 +964,16 @@ void AiffMalformed() {
         ExpectError(audio::DecodeAiff(build({{"COMM", Comm(1, 2, bits, rate)}, {"SSND", ssnd}})).issue.code, Error::unsupported_bit_depth,
             "sampleSize " + std::to_string(bits));
     Form unpadded; unpadded.Chunk("COMM", comm); unpadded.Chunk("SSND", ssnd); unpadded.Chunk("NAME", Data(3), false);
-    ExpectError(audio::DecodeAiff(unpadded.Finish()).issue.code, Error::truncated, "odd final chunk without pad byte");
+    Check(bool(audio::DecodeAiff(unpadded.Finish())), "odd final chunk without pad byte accepted");
     Form oddSound; oddSound.Chunk("COMM", Comm(1, 1, 8, rate)); oddSound.Chunk("SSND", Ssnd(Data(1)), false);
-    ExpectError(audio::DecodeAiff(oddSound.Finish()).issue.code, Error::truncated, "odd SSND without pad byte");
+    const auto oddDecoded = audio::DecodeAiff(oddSound.Finish());
+    Check(oddDecoded && oddDecoded.audio.frames == 1, "odd SSND without pad byte accepted");
+    auto padOutside = oddSound.Finish(); padOutside.push_back(std::byte{0});
+    Check(bool(audio::DecodeAiff(padOutside)), "pad byte outside the FORM size accepted");
+    padOutside.back() = std::byte{1};
+    ExpectError(audio::DecodeAiff(padOutside).issue.code, Error::invalid_layout, "non-zero byte after the FORM extent");
+    padOutside.back() = std::byte{0}; padOutside.push_back(std::byte{0});
+    ExpectError(audio::DecodeAiff(padOutside).issue.code, Error::invalid_layout, "two bytes after the FORM extent");
     Form big; big.Chunk("COMM", comm); big.Tag("SSND"); big.Be(1000, 4); big.b.resize(big.b.size() + 12);
     ExpectError(audio::DecodeAiff(big.Finish()).issue.code, Error::truncated, "SSND extends past FORM");
     auto formSize = build({{"COMM", comm}, {"SSND", ssnd}}); formSize[7] = std::byte(std::to_integer<int>(formSize[7]) + 2);

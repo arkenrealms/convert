@@ -139,10 +139,12 @@ int main(int argc,char** argv){
             require(std::memcmp(result.image.rgba8.data()+(dy*result.image.width+dx)*4,base.image.rgba8.data(),4)==0,"EXIF pixel mapping wrong");
         }
         require(!image::DecodeImage(image::Format::jpeg,raster_fixture::WithOrientation(jpeg,9)),"Invalid EXIF accepted");
+        require(image::DecodeImage(image::Format::jpeg,raster_fixture::WithOrientation(jpeg,0)).image.rgba8==base.image.rgba8,"Unknown (0) EXIF orientation not shown as stored");
         auto calibrated=raster_fixture::Encode(image::Format::bmp,32,16);
         require(calibrated.size()>74,"BMP V4 fixture missing");
         for(unsigned i=70;i<74;++i)calibrated[i]=std::byte{0};calibrated[74]=std::byte{1};
-        // A calibrated V4 block with a degenerate red primary (X only) is malformed.
+        // A calibrated V4 block with tone curves and a degenerate red primary (X only) is malformed.
+        for(unsigned i=0;i<3;++i)calibrated[110+i*4+2]=std::byte{2};
         require(image::DecodeImage(image::Format::bmp,calibrated).issue.code==image::DecodeError::invalid_layout,"Calibrated BMP silently treated as sRGB");
         RunWidenedRasterTests();
         std::cout<<"PNG/BMP/JPEG and8 EXIF orientations; exact pixels, limits, corruption and selection checks passed\n";return 0;
@@ -385,10 +387,8 @@ void BmpTests(){
         Expect(image::Format::bmp,rf::MakeBmp(jpeg),image::DecodeError::unsupported_compression,"BMP embedded JPEG admitted");
         jpeg.compression=5;Expect(image::Format::bmp,rf::MakeBmp(jpeg),image::DecodeError::unsupported_compression,"BMP embedded PNG admitted");
         jpeg.compression=11;Expect(image::Format::bmp,rf::MakeBmp(jpeg),image::DecodeError::unsupported_compression,"BMP unknown compression admitted");
-        auto os2v2=rf::MakeBmp(b);rf::PatchLe32(os2v2,14,64);
-        Expect(image::Format::bmp,os2v2,image::DecodeError::unsupported_content,"OS/2 2.x header admitted");
-        auto odd=b;odd.bits=2;odd.palette=palette;
-        Expect(image::Format::bmp,rf::MakeBmp(odd),image::DecodeError::unsupported_content,"BMP 2-bit admitted");
+        auto odd=b;odd.header=12;odd.bits=2;odd.palette=palette;
+        Expect(image::Format::bmp,rf::MakeBmp(odd),image::DecodeError::unsupported_content,"OS/2 1.x 2-bit BMP admitted");
         auto core16=b;core16.header=12;core16.bits=16;core16.pixels=rf::BmpRows(W,H,16,words);
         Expect(image::Format::bmp,rf::MakeBmp(core16),image::DecodeError::unsupported_content,"OS/2 16-bit admitted");
         auto planes=rf::MakeBmp(b);planes[26]=std::byte{2};
@@ -651,8 +651,193 @@ void JpegTests(){
     Sweep(image::Format::jpeg,greyTagged,false,"JPEG ICC corruption sweep");
     Sweep(image::Format::jpeg,rf::MakeJpeg(managed),false,"CMYK JPEG corruption sweep");
 }
+// ---- Regressions for layouts found in real files (CORPUS_REPORT.md). All fixtures are synthetic.
+void Append(Bytes& out,std::string_view text){for(char c:text)out.push_back(std::byte(static_cast<unsigned char>(c)));}
+Bytes ExifSegment(Bytes tiff){Bytes payload;Append(payload,{"Exif\0\0",6});payload.insert(payload.end(),tiff.begin(),tiff.end());return rf::Segment(0xe1,payload);}
+// Little-endian IFD0 with one Orientation entry of the given type.
+Bytes ExifOrientation(unsigned type,std::uint32_t value,unsigned count=1){
+    Bytes tiff;Append(tiff,{"II*\0\10\0\0\0\1\0\x12\1",12});
+    rf::PutLe(tiff,type,2);rf::PutLe(tiff,count,4);rf::PutLe(tiff,value,4);rf::PutLe(tiff,0,4);return tiff;
+}
+void JpegCorpusTests(){
+    const auto jpeg=rf::Encode(image::Format::jpeg,32,16);
+    const auto base=Decoded(image::Format::jpeg,jpeg,"JPEG fixture");
+    // Bytes after the primary image's EOI: zero padding, a second JPEG, a trailer with a stray EOI.
+    Bytes second{std::byte{0xff},std::byte{0xd8},std::byte{0xff},std::byte{0xe1},std::byte{0},std::byte{4},std::byte{1},std::byte{2},std::byte{0xff},std::byte{0xd9},std::byte{7}};
+    for(const auto& trailer:{Bytes(64),second,jpeg}){
+        auto file=jpeg;file.insert(file.end(),trailer.begin(),trailer.end());
+        require(Decoded(image::Format::jpeg,file,"JPEG with data after EOI")==base,"JPEG data after EOI changed the image");
+        auto cut=jpeg;cut.resize(cut.size()-2);cut.insert(cut.end(),trailer.begin(),trailer.end());
+        if(trailer.size()==64)Expect(image::Format::jpeg,cut,image::DecodeError::truncated,"JPEG without EOI admitted");
+        else require(!image::DecodeImage(image::Format::jpeg,cut),"JPEG interrupted by a second image admitted");
+    }
+    // Every strict prefix stays rejected although the last two bytes are no longer inspected.
+    for(std::size_t length=0;length<jpeg.size();++length)
+        require(!image::DecodeImage(image::Format::jpeg,std::span<const std::byte>(jpeg).first(length)),"JPEG prefix admitted");
+    const auto with=[&](const std::vector<Bytes>& segments){return rf::InsertAfterSoi(jpeg,segments);};
+    const auto rotated=Decoded(image::Format::jpeg,with({ExifSegment(ExifOrientation(3,6))}),"Exif SHORT orientation");
+    require(rotated!=base,"Exif orientation fixture has no effect");
+    for(unsigned type:{4u,9u})require(Decoded(image::Format::jpeg,with({ExifSegment(ExifOrientation(type,6))}),"Exif LONG orientation")==rotated,"Exif LONG/SLONG orientation ignored");
+    Expect(image::Format::jpeg,with({ExifSegment(ExifOrientation(4,0x10006))}),image::DecodeError::invalid_layout,"Exif LONG orientation truncated to 16 bits");
+    // Damaged Exif blocks state no orientation; the first block that states one wins.
+    auto badOrder=ExifOrientation(3,6);badOrder[0]=badOrder[1]=std::byte{0xff};
+    auto badDirectory=ExifOrientation(3,6);badDirectory[7]=std::byte{0x7f};
+    auto manyEntries=ExifOrientation(1,6);manyEntries[8]=manyEntries[9]=std::byte{0xff};
+    for(const auto& tiff:{Bytes{},Bytes(5),badOrder,badDirectory,manyEntries,ExifOrientation(5,6),ExifOrientation(3,6,2)}){
+        require(Decoded(image::Format::jpeg,with({ExifSegment(tiff)}),"JPEG with damaged Exif")==base,"Damaged Exif changed the image");
+        require(Decoded(image::Format::jpeg,with({ExifSegment(tiff),ExifSegment(ExifOrientation(3,6)),ExifSegment(ExifOrientation(3,3))}),"JPEG with several Exif blocks")==rotated,"First stated Exif orientation not used");
+    }
+    // Stray bytes between header segments; FF 00 is no marker there.
+    auto stray=ExifSegment(ExifOrientation(3,1));for(unsigned v:{0x68u,0x00u,0x02u})stray.push_back(std::byte(v));
+    require(Decoded(image::Format::jpeg,with({stray}),"JPEG with stray header bytes")==base,"Stray header bytes changed the image");
+    stray.push_back(std::byte{0xff});stray.push_back(std::byte{0});
+    Expect(image::Format::jpeg,with({stray}),image::DecodeError::invalid_layout,"JPEG FF 00 between header segments admitted");
+}
+void PngCorpusTests(){
+    const auto still=rf::Encode(image::Format::png,32,16,true);
+    const auto pixels=rf::Pixels(32,16,true);
+    const auto control=[](std::uint32_t sequence){auto data=rf::BeWords({sequence,32,16,0,0});for(unsigned v:{0,1,0,10,0,0})data.push_back(std::byte(v));return data;};
+    // WithChunk inserts right after IHDR, so chunks are added in reverse order.
+    const auto animated=[&](std::uint32_t frames,bool first){
+        auto png=still;const auto fdat=rf::PngChunk("fdAT",rf::BeWords({1,0xdeadbeef}));
+        png.insert(png.end()-12,fdat.begin(),fdat.end());
+        if(first)png=rf::WithChunk(png,"fcTL",control(0));
+        return rf::WithChunk(png,"acTL",rf::BeWords({frames,0}));
+    };
+    const auto frames=[&](const Bytes& png,std::uint32_t expected,const char* message){
+        const auto decoded=image::DecodeImage(image::Format::png,png);
+        require(decoded&&decoded.image.rgba8==pixels&&decoded.image.frameCount==expected,message);
+    };
+    frames(still,1,"PNG still frame count");
+    frames(animated(3,true),3,"APNG whose first frame is the default image");
+    frames(animated(3,false),4,"APNG with a separate default image");
+    frames(animated(0,true),1,"APNG declaring no frames");
+    frames(rf::WithChunk(animated(3,true),"acTL",rf::BeWords({5,0})),5,"APNG repeated acTL");
+    auto late=still;const auto actl=rf::PngChunk("acTL",rf::BeWords({3,0}));late.insert(late.end()-12,actl.begin(),actl.end());
+    frames(late,1,"acTL after IDAT");
+    auto damaged=animated(3,true);damaged[33+8]^=std::byte{1};
+    Expect(image::Format::png,damaged,image::DecodeError::invalid_layout,"APNG chunk CRC ignored");
+    require(!image::DecodeDataPng8(animated(3,true)),"Stored-data import admitted an animation");
+    image::DecodeOptions wide;wide.allowPng16BitRenderingDerivative=true;
+    const auto deep=image::DecodeImage(image::Format::png,rf::WithChunk(rf::Png16(),"acTL",rf::BeWords({2,0})),wide);
+    require(deep&&deep.image.frameCount==3&&deep.image.sourceBitsPerChannel==16,"16-bit APNG frame count");
+}
+void GifCorpusTests(){
+    // 2x1 screen, background index 1 (red), first frame index 0 transparent then
+    // index 1: the transparent pixel must stay transparent, not become red.
+    auto gif=rf::Gif2x1();gif[11]=std::byte{1};
+    const Bytes control{std::byte{0x21},std::byte{0xf9},std::byte{4},std::byte{1},std::byte{0},std::byte{0},std::byte{0},std::byte{0}};
+    auto transparent=gif;transparent.insert(transparent.begin()+19,control.begin(),control.end());
+    auto pixels=Decoded(image::Format::gif,transparent,"GIF transparent first frame");
+    require(pixels[3]==0&&Rgba(pixels.begin()+4,pixels.end())==Rgba{255,0,0,255},"GIF transparency filled with the background colour");
+    // The same frame on a 3x2 screen: pixels outside its rectangle are transparent.
+    auto small=gif;small[6]=std::byte{3};small[8]=std::byte{2};
+    pixels=Decoded(image::Format::gif,small,"GIF frame smaller than the screen");
+    require(pixels.size()==24&&pixels[3]==255&&pixels[7]==255&&pixels[11]==0&&pixels[15]==0&&pixels[19]==0&&pixels[23]==0,"GIF uncovered screen area filled with the background colour");
+}
+void BmpCorpusTests(){
+    constexpr unsigned W=5,H=3;
+    const std::vector<std::array<std::uint8_t,3>> palette{{10,20,30},{40,50,60},{70,80,90},{200,210,220}};
+    std::vector<std::uint32_t> indices(W*H);Rgba expected(W*H*4,255);
+    for(unsigned p=0;p<W*H;++p){indices[p]=(p*3)%4;for(unsigned c=0;c<3;++c)expected[p*4+c]=palette[indices[p]][c];}
+    // OS/2 2.x: rewrite a 40-byte header as the 64-byte or the 16-byte form.
+    const auto os2=[&](unsigned header,unsigned bits,unsigned compression,const Bytes& data,unsigned used){
+        rf::Bmp b;b.width=W;b.height=H;b.bits=std::uint16_t(bits);b.compression=compression;b.used=used;b.palette=palette;b.pixels=data;
+        auto file=rf::MakeBmp(b);
+        if(header==64)file.insert(file.begin()+54,24,std::byte{0});else file.erase(file.begin()+30,file.begin()+54);
+        rf::PatchLe32(file,14,header);rf::PatchLe32(file,10,14+header+16);rf::PatchLe32(file,2,std::uint32_t(file.size()));
+        return file;
+    };
+    for(unsigned header:{16u,64u})for(unsigned bits:{4u,8u}){
+        const auto file=os2(header,bits,0,rf::BmpRows(W,H,bits,indices),0);
+        require(Decoded(image::Format::bmp,file,"OS/2 2.x BMP")==expected,"OS/2 2.x BMP pixels");
+        Sweep(image::Format::bmp,file,true,"OS/2 2.x BMP sweep");
+    }
+    Bytes rle;for(unsigned y=H;y-->0;){for(unsigned x=0;x<W;++x){rle.push_back(std::byte{1});rle.push_back(std::byte(indices[y*W+x]));}rle.push_back(std::byte{0});rle.push_back(std::byte{y?std::uint8_t(0):std::uint8_t(1)});}
+    require(Decoded(image::Format::bmp,os2(64,8,1,rle,4),"OS/2 2.x RLE8")==expected,"OS/2 2.x RLE8 pixels");
+    for(unsigned compression:{3u,4u})Expect(image::Format::bmp,os2(64,8,compression,rle,4),image::DecodeError::unsupported_compression,"OS/2 Huffman or RLE24 admitted");
+    rf::Bmp two;two.width=W;two.height=H;two.bits=2;two.palette=palette;two.pixels=rf::BmpRows(W,H,2,indices);
+    require(Decoded(image::Format::bmp,rf::MakeBmp(two),"BMP 2-bit")==expected,"BMP 2-bit pixels");
+    // bfSize that is zero or only the header size; a larger one is still a truncation.
+    auto file=rf::MakeBmp(two);
+    for(std::uint32_t size:{0u,26u}){
+        rf::PatchLe32(file,2,size);
+        require(Decoded(image::Format::bmp,file,"BMP with a header-sized bfSize")==expected,"BMP bfSize pixels");
+        for(std::size_t length=0;length<file.size();++length)
+            require(!image::DecodeImage(image::Format::bmp,std::span<const std::byte>(file).first(length)),"BMP without bfSize: prefix admitted");
+    }
+    rf::PatchLe32(file,2,std::uint32_t(file.size()+1));
+    Expect(image::Format::bmp,file,image::DecodeError::truncated,"BMP shorter than bfSize admitted");
+    // V4 colour blocks: tags stored as text, stray endpoint words without tone curves,
+    // encoding exponents with chromaticity endpoints.
+    const Rgba plain{128,128,128,255,200,50,50,255};
+    rf::Bmp v;v.header=108;v.width=2;v.height=1;v.pixels=rf::BmpRows(2,1,24,{0x808080,0xc83232});
+    for(std::uint32_t tag:{0x206e6957u,0x42475273u}){v.colourSpace=tag;require(Decoded(image::Format::bmp,rf::MakeBmp(v),"BMP text colour tag")==plain,"BMP text colour tag transformed");}
+    v.colourSpace=0;v.endpoints[8]=2;
+    require(Decoded(image::Format::bmp,rf::MakeBmp(v),"BMP stray endpoints")==plain,"BMP endpoints without tone curves transformed");
+    const double chromaticities[9]={0.64,0.33,0.03,0.30,0.60,0.10,0.15,0.06,0.79};
+    for(unsigned i=0;i<9;++i)v.endpoints[i]=std::int32_t(std::lround(chromaticities[i]*1073741824.0));
+    v.gamma={29789,29789,29789}; // 1/2.2
+    require(Near(Decoded(image::Format::bmp,rf::MakeBmp(v),"BMP chromaticity endpoints"),plain,5),"BMP encoding exponent or D65 white not applied");
+}
+Bytes Tga(unsigned type,unsigned depth,unsigned width,unsigned height,unsigned descriptor,const Bytes& data,
+          unsigned mapDepth=0,unsigned first=0,unsigned length=0){
+    Bytes out;rf::PutLe(out,0,1);rf::PutLe(out,mapDepth?1:0,1);rf::PutLe(out,type,1);rf::PutLe(out,first,2);rf::PutLe(out,length,2);rf::PutLe(out,mapDepth,1);
+    rf::PutLe(out,0,4);rf::PutLe(out,width,2);rf::PutLe(out,height,2);rf::PutLe(out,depth,1);rf::PutLe(out,descriptor,1);
+    out.insert(out.end(),data.begin(),data.end());return out;
+}
+Bytes Raw(std::initializer_list<unsigned> values){Bytes out;for(auto v:values)out.push_back(std::byte(v));return out;}
+void TgaCorpusTests(){
+    constexpr auto tga=image::Format::tga;
+    // Colour-mapped, 24-bit entries, first entry index 2, raw and RLE.
+    const auto map=Raw({30,20,10, 60,50,40, 90,80,70});
+    auto data=map;for(unsigned v:{2,3,4,2})data.push_back(std::byte(v));
+    const Rgba mapped{10,20,30,255,40,50,60,255,70,80,90,255,10,20,30,255};
+    const auto raw=Tga(1,8,4,1,0x20,data,24,2,3);
+    require(Decoded(tga,raw,"TGA colour map")==mapped,"TGA colour-mapped pixels");
+    auto packed=map;for(unsigned v:{0x02,2,3,4,0x80,2})packed.push_back(std::byte(v));
+    const auto rle=Tga(9,8,4,1,0x20,packed,24,2,3);
+    require(Decoded(tga,rle,"TGA RLE colour map")==mapped,"TGA RLE colour-mapped pixels");
+    auto wide=map;for(unsigned v:{2,0,3,0,4,0,2,0})wide.push_back(std::byte(v));
+    require(Decoded(tga,Tga(1,16,4,1,0x20,wide,24,2,3),"TGA 16-bit indices")==mapped,"TGA 16-bit index pixels");
+    for(unsigned bad:{1u,5u}){auto outside=raw;outside.back()=std::byte(bad);Expect(tga,outside,image::DecodeError::invalid_palette,"TGA index outside the map admitted");}
+    Expect(tga,Tga(1,8,4,1,0x20,data),image::DecodeError::unsupported_content,"TGA colour-mapped type without a map admitted");
+    Sweep(tga,raw,true,"TGA colour map sweep");Sweep(tga,rle,true,"TGA RLE colour map sweep");
+    // 32-bit and 15/16-bit map entries, bottom-left origin.
+    require(Decoded(tga,Tga(1,8,1,2,0,Raw({3,2,1,128, 6,5,4,9, 0,1}),32,0,2),"TGA 32-bit map")==Rgba{4,5,6,9,1,2,3,128},"TGA 32-bit map alpha");
+    for(unsigned depth:{15u,16u})require(Decoded(tga,Tga(1,8,2,1,0x20,Raw({0x1f,0x00, 0x00,0xfc, 0,1}),depth,0,2),"TGA 16-bit map")==Rgba{0,0,255,255,255,0,0,255},"TGA 16-bit map entries");
+    // True colour 15/16 bits: opaque unless the extension area declares useful alpha. A map beside it is skipped.
+    const auto pixels=Raw({0x1f,0x00, 0xe0,0x83});
+    const Rgba opaque{0,0,255,255,0,255,0,255};
+    for(unsigned depth:{15u,16u})for(unsigned descriptor:{0x20u,0x21u})require(Decoded(tga,Tga(2,depth,2,1,descriptor,pixels),"TGA 16-bit")==opaque,"TGA 16-bit pixels");
+    auto beside=Raw({9,9,9});beside.insert(beside.end(),pixels.begin(),pixels.end());
+    require(Decoded(tga,Tga(2,16,2,1,0x20,beside,24,0,1),"TGA true colour with a map")==opaque,"TGA unused map not skipped");
+    // TGA 2.0 extension attributes type at byte 494.
+    const auto extended=[&](Bytes file,unsigned attributes){
+        const auto at=file.size();file.resize(at+495);file[at]=std::byte{0xef};file[at+1]=std::byte{1};file[at+494]=std::byte(attributes);
+        rf::PutLe(file,std::uint32_t(at),4);rf::PutLe(file,0,4);Append(file,{"TRUEVISION-XFILE.\0",18});return file;
+    };
+    require(Decoded(tga,extended(Tga(2,16,2,1,0x21,pixels),3),"TGA 16-bit useful alpha")==Rgba{0,0,255,0,0,255,0,255},"TGA declared attribute bit not alpha");
+    const auto bgra=Tga(2,32,2,1,0x28,Raw({3,2,1,0, 6,5,4,77}));
+    require(Decoded(tga,bgra,"TGA 32-bit")==Rgba{1,2,3,0,4,5,6,77},"TGA 32-bit alpha");
+    for(unsigned attributes:{0u,1u})require(Decoded(tga,extended(bgra,attributes),"TGA no alpha")==Rgba{1,2,3,255,4,5,6,255},"TGA alpha declared absent but kept");
+    require(Decoded(tga,extended(bgra,3),"TGA useful alpha")==Rgba{1,2,3,0,4,5,6,77},"TGA useful alpha dropped");
+    auto lost=extended(bgra,0);lost[lost.size()-23]=std::byte{0x7f}; // extension offset past the end
+    require(Decoded(tga,lost,"TGA bad extension offset")==Rgba{1,2,3,0,4,5,6,77},"TGA malformed extension offset used");
+    // Gray with alpha, and the remaining rejections.
+    require(Decoded(tga,Tga(3,16,2,1,0x28,Raw({7,200,9,0})),"TGA gray+alpha")==Rgba{7,7,7,200,9,9,9,0},"TGA gray+alpha pixels");
+    require(Decoded(tga,Tga(11,16,2,1,0x28,Raw({0x81,7,200})),"TGA RLE gray+alpha")==Rgba{7,7,7,200,7,7,7,200},"TGA RLE gray+alpha pixels");
+    for(const auto& bad:{Tga(0,8,1,1,0,Raw({1})),Tga(32,8,1,1,0,Raw({1})),Tga(2,8,1,1,0,Raw({1})),Tga(3,24,1,1,0,Raw({1,1,1})),
+            Tga(2,24,1,1,0x40,Raw({1,1,1})),Tga(1,8,1,1,0,Raw({1,1}),8,0,1)})
+        Expect(tga,bad,image::DecodeError::unsupported_content,"TGA variant outside the profile admitted");
+}
 }
 void RunWidenedRasterTests(){
+    JpegCorpusTests();
+    PngCorpusTests();
+    GifCorpusTests();
+    BmpCorpusTests();
+    TgaCorpusTests();
     BmpTests();
     GifTests();
     PngTests();

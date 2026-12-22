@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <memory>
 #include <new>
+#include <string_view>
 
 namespace arken::audio::v1 {
 namespace {
@@ -96,7 +97,7 @@ std::uint16_t TagCrc(Bytes b, std::size_t p, std::size_t length, std::size_t zer
 struct Frame { std::size_t offset; std::uint32_t bytes; };
 
 struct InfoTag {
-    bool present = false;          // Xing/Info frame (not audio)
+    bool present = false;          // Xing/Info or VBRI frame (not audio)
     bool hasFrames = false;
     std::uint32_t frames = 0;
     bool gapless = false;          // LAME/Lavf/Lavc extension with a valid tag CRC
@@ -107,6 +108,12 @@ InfoTag ReadInfoTag(Bytes b, const Frame& f, const Header& h) noexcept {
     InfoTag tag;
     const std::size_t at = f.offset + 4 + (h.crc ? 2 : 0) + h.sideInfo;
     const std::size_t end = f.offset + f.bytes;
+    // Fraunhofer's VBRI header sits 32 bytes after the frame header whatever the channel mode.
+    // Its frame count and delay follow no published rule, so neither is used.
+    if (f.offset + 4 + 32 + 26 <= end && Is(b, f.offset + 4 + 32, "VBRI")) {
+        tag.present = true;
+        return tag;
+    }
     if (at + 8 > end || !(Is(b, at, "Xing") || Is(b, at, "Info"))) return tag;
     tag.present = true;
     const std::uint32_t flags = B32(b, at + 4);
@@ -137,6 +144,47 @@ InfoTag ReadInfoTag(Bytes b, const Frame& f, const Header& h) noexcept {
     return tag;
 }
 
+// Size of the tag that ends `b`, or 0 when none does: ID3v1, APEv2, Lyrics3 v1 or v2, or
+// ID3v2.4 with its footer (the only ID3v2 form that can be found from the end).
+Error TrailingTag(Bytes b, std::uint64_t& size) noexcept {
+    const auto end = b.size();
+    const auto text = [&](std::size_t p, std::string_view id) {
+        return Range(b, p, id.size()) && std::memcmp(b.data() + p, id.data(), id.size()) == 0;
+    };
+    size = 0;
+    if (end >= 128 && text(end - 128, "TAG")) {
+        size = 128;
+    } else if (end >= 32 && text(end - 32, "APETAGEX")) {
+        size = U32(b, end - 20) + ((U32(b, end - 12) & 0x80000000u) ? 32ull : 0ull);
+        if (size < 32 || size > end) return Error::invalid_metadata;
+    } else if (end >= 26 && text(end - 9, "LYRICS200")) {
+        std::uint64_t body = 0; // six decimal digits: LYRICSBEGIN and the fields
+        for (std::size_t p = end - 15; p < end - 9; ++p) {
+            if (U8(b, p) < '0' || U8(b, p) > '9') return Error::invalid_metadata;
+            body = body * 10 + (U8(b, p) - '0');
+        }
+        size = body + 15;
+        if (body < 11 || size > end || !text(end - std::size_t(size), "LYRICSBEGIN")) return Error::invalid_metadata;
+    } else if (end >= 20 && text(end - 9, "LYRICSEND")) {
+        // Version 1 stores no size: at most 5100 bytes of lyrics follow LYRICSBEGIN.
+        for (std::size_t back = 20; back <= std::min<std::size_t>(end, 5120); ++back)
+            if (text(end - back, "LYRICSBEGIN")) {
+                size = back;
+                break;
+            }
+        if (!size) return Error::invalid_metadata;
+    } else if (end >= 20 && text(end - 10, "3DI") && U8(b, end - 7) == 4) {
+        std::uint32_t body = 0;
+        for (std::size_t p = end - 4; p < end; ++p) {
+            if (U8(b, p) & 0x80) return Error::none; // not a footer
+            body = (body << 7) | U8(b, p);
+        }
+        if (body + 20ull > end || !text(end - 20 - body, "ID3")) return Error::invalid_metadata;
+        size = body + 20ull;
+    }
+    return Error::none;
+}
+
 struct LameDeleter { void operator()(lame_global_flags* g) const noexcept { lame_close(g); } };
 void Quiet(const char*, va_list) {}
 } // namespace
@@ -163,17 +211,15 @@ DecodeResult DecodeMp3(std::span<const std::byte> bytes, const Limits& limits) n
             if (++tags > limits.maximumMetadataBlocks) return Failure(Error::metadata_limit, p);
             p += std::size_t(whole);
         }
-        // ID3v1 and APEv2 at the end.
-        if (end - p >= 128 && U8(b, end - 128) == 'T' && U8(b, end - 127) == 'A' && U8(b, end - 126) == 'G') {
-            end -= 128;
-            ++tags;
-        }
-        if (end - p >= 32 && Is(b, end - 32, "APET") && Is(b, end - 28, "AGEX")) {
-            const std::uint64_t size = U32(b, end - 20) + ((U32(b, end - 12) & 0x80000000u) ? 32ull : 0ull);
-            if (size < 32 || size > end - p) return Failure(Error::invalid_metadata, end - 32);
-            if (size > limits.maximumMetadataBlockBytes) return Failure(Error::metadata_limit, end - 32);
+        // Tags at the end, in whatever order their writers appended them.
+        for (bool found = true; found;) {
+            std::uint64_t size = 0;
+            if (const auto e = TrailingTag(b.first(end).subspan(p), size); e != Error::none) return Failure(e, p);
+            found = size != 0;
+            if (!found) break;
+            if (size > limits.maximumMetadataBlockBytes) return Failure(Error::metadata_limit, end - std::size_t(size));
+            if (++tags > limits.maximumMetadataBlocks) return Failure(Error::metadata_limit, end - std::size_t(size));
             end -= std::size_t(size);
-            ++tags;
         }
         result.report.skippedTags = tags;
 
