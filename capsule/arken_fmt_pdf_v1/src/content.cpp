@@ -356,9 +356,12 @@ void Interpreter::show(std::string_view bytes) {
             if (!clean.empty() && !text_.glyphs.empty()) {
                 auto& last = text_.glyphs.back();
                 const double gap = std::hypot(glyph.x - last.x - last.dx, glyph.y - last.y - last.dy);
+                const double before = std::hypot(last.x - glyph.x - glyph.dx, last.y - glyph.y - glyph.dy);
                 // A space whose advance is cancelled (negative spacing) is not visible.
                 const bool visible = font.vertical() || tx * state_.size * state_.scale > 0.03 * state_.size * state_.size * state_.scale * state_.scale;
-                if (gap < last.size && visible) last.spaceAfter = true;
+                // Right-to-left text placed in logical order has its spaces on the other side.
+                if (before < gap && before < last.size && visible) last.spaceBefore = true;
+                else if (gap < last.size && visible) last.spaceAfter = true;
             }
             continue;
         }
