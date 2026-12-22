@@ -420,7 +420,7 @@ private:
             if (raw.kind == CellKind::number && style < styles_.size()) raw.date = styles_[style];
             visit(rowIndex, column, raw);
         });
-        if (data) Fail(Error::malformed_worksheet);
+        if (data || !closed) Fail(Error::malformed_worksheet); // The cell table is mandatory, even when empty.
     }
     void Outside(const Record& record, Fields& fields) {
         if (record.type == brt::MergeCell) {
@@ -493,9 +493,13 @@ void Run(Bytes source, const SheetSelector& selector, const Limits& limits, Deco
     if (book.sheets[selected].info.kind != SheetKind::worksheet) Fail(Error::sheet_unsupported);
 
     std::string stringsName, stylesName;
+    const auto only = [](std::string& name, const std::string& target) {
+        if (!name.empty()) Fail(Error::package_invalid); // Two tables: either choice could change the cells.
+        name = target;
+    };
     for (const auto& [id, relationship] : related) {
-        if (relationship.type == "sharedStrings") stringsName = relationship.target;
-        if (relationship.type == "styles") stylesName = relationship.target;
+        if (relationship.type == "sharedStrings") only(stringsName, relationship.target);
+        if (relationship.type == "styles") only(stylesName, relationship.target);
         if (relationship.type == "vbaProject") report.macros = true;
     }
     std::vector<std::byte> stringsPart; // Owns the text that `strings` refers to.
