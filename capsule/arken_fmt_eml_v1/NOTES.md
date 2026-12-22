@@ -100,6 +100,8 @@ jstedfast/MimeKit, many deliberately broken, and 5 MimeKit mailboxes.
   a reused closing boundary, blank inner multiparts, repeated Subject fields, `quoted printable`.
 
 The tests and the corpus runs are clean under AddressSanitizer and UBSan (GCC 13).
+In the assembled server `ConvertFormats.Registry` and `ConvertFormats.Stdio` pass with this
+capsule; `ConvertFormats.Catalogue` needs `docs/FORMATS.md` regenerated when it is merged.
 
 ## Known gaps
 
