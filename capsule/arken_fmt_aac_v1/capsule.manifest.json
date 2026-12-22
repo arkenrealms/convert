@@ -1,0 +1,12 @@
+{
+  "key": "arken_fmt_aac_v1",
+  "name": "Arken Format: AAC audio",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only AAC decoding (ADTS streams and AAC tracks of M4A, MP4, MOV and 3GP: AAC-LC, HE-AAC v1/v2, ER-LC, LD, ELD) and AAC-LC encoding to ADTS and M4A through the pinned Fraunhofer FDK AAC library, registered with the standalone converter's format registry.",
+  "public_dependencies": [],
+  "private_dependencies": ["arken_fmt_mp4_v1"],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {"recipe": "fdk-aac-2.0.3-v1", "scope": "private", "components": ["codec"], "platforms": ["macos", "linux", "web"], "reason": "AAC decoding and AAC-LC encoding"}
+  ]
+}
