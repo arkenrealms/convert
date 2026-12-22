@@ -5,6 +5,9 @@
 
 namespace arken::file_conversion::commands::v1 {
 std::string catalog();
+// Markdown catalogue of the format registry (docs/FORMATS.md). Throws std::runtime_error
+// naming the offending capsules when the assembled registry is invalid.
+std::string formatsMarkdown();
 class Session final {
 public:
   static std::unique_ptr<Session> open(const std::filesystem::path& authorized_root,std::string& error) noexcept;
