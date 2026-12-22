@@ -81,7 +81,9 @@ documents, e-books, tables and fonts; 256 MiB archives; 64 MiB anything else.
 Images through `convert_file` may hold 67,108,864 pixels and 16,384 pixels per side, with
 256 MiB of output; the typed image tools keep the smaller limits under
 [Image profile](#image-profile). Smaller bounds of a format are named in the rejection: WebP
-16,383 pixels per side, AVIF 8,192 per coded image, ICO output 256×256. An uncompressed BMP or
+16,383 pixels per side, AVIF 8,192 per coded image, ICO output 256×256. Formats added as
+capsules set their own, sometimes smaller, bounds: farbfeld, Sun raster, SGI, WBMP, XBM and XPM
+stop at 8,388,608 pixels. An uncompressed BMP or
 TIFF of a full 64 megapixels exceeds the output limit by its header.
 
 HEIC/HEIF (`heic`, read only) and AVIF (`avif`, read and written) are available through
