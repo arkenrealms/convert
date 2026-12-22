@@ -282,9 +282,11 @@ held, so a partial conversion is never silent:
 - WebP: lossy and lossless stills, and the first frame of an animation composited
   on a transparent canvas. An embedded ICC profile is applied; Exif and XMP are ignored.
 - TIFF: the first page. Classic and BigTIFF, strips or tiles, chunky or planar;
-  none, LZW, Deflate, PackBits and new-style JPEG compression; orientation applied.
-  Gray, palette, RGB, CMYK and YCbCr, with ICC profiles applied. CCITT,
-  old-style JPEG, floating-point and Lab TIFF are rejected.
+  none, LZW, Deflate, PackBits, new-style JPEG and CCITT (Modified Huffman, Group 3 and
+  Group 4) compression, and old-style JPEG where the file holds one complete JPEG stream;
+  orientation applied. Gray, palette, RGB, CMYK and YCbCr, with ICC profiles applied.
+  Floating-point and Lab TIFF are rejected. Details:
+  [TIFF_NOTES.md](capsule/arken_image_codecs_v1/TIFF_NOTES.md).
 - ICO/CUR: the largest rendition (largest area, then deepest colour). AND masks
   become transparency; cursor hotspots are ignored.
 - JPEG: Exif orientation and an embedded ICC profile are applied; Adobe CMYK/YCCK
