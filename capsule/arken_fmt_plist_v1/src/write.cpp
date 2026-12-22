@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -144,7 +145,7 @@ private:
         // Shortest digits that read back exactly; an exponent only where Python's repr has one.
         const double size = std::fabs(number);
         const auto form = size == 0 || (size >= 1e-4 && size < 1e16) ? std::chars_format::fixed : std::chars_format::scientific;
-        auto* end = std::to_chars(text, text + 36, number, form).ptr;
+        auto* end = arken::number_text::ToChars(text, text + 36, number, form).ptr;
         if (std::string_view(text, static_cast<std::size_t>(end - text)).find_first_of(".e") == std::string_view::npos) {
             *end++ = '.';
             *end++ = '0';
