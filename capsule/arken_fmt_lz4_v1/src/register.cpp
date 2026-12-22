@@ -38,7 +38,8 @@ registry::Decoded Decode(registry::Bytes source, const registry::Options& option
     add("skippable_frames_dropped", stream.skippableFrames);
     add("skippable_bytes_dropped", stream.skippableBytes);
     add("zero_padding_bytes", stream.zeroPaddingBytes);
-    if (stream.legacySizeTrailer) report.push_back({"legacy_size_trailer", "true"});
+    add("legacy_size_trailers", stream.legacySizeTrailers);
+    add("trailing_bytes_ignored", stream.trailingBytesIgnored);
     result.model = registry::MakeModel(registry::kind::archive, std::move(expanded.archive));
     return result;
 }

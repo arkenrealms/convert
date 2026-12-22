@@ -26,7 +26,8 @@ struct DecompressResult {
     std::uint64_t skippableFrames = 0, skippableBytes = 0; // user data dropped
     std::uint64_t uncheckedFrames = 0;       // data frames without a block or content checksum
     std::uint64_t zeroPaddingBytes = 0;      // zero bytes after the last frame
-    bool legacySizeTrailer = false;          // Linux kernel image: verified 4-byte size after a legacy frame
+    std::uint64_t legacySizeTrailers = 0;    // Linux kernel images: verified 4-byte size after a legacy frame
+    std::uint64_t trailingBytesIgnored = 0;  // rest of a kernel boot file, admitted only after such a size
     explicit operator bool() const noexcept { return error == Error::none; }
 };
 [[nodiscard]] DecompressResult Decompress(std::span<const std::byte>, const Limits& = {}) noexcept;
