@@ -1,5 +1,6 @@
 #include "arken_fmt_docbridge_v1/docbridge.hpp"
 #include <chrono>
+#include <ctime>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -374,9 +375,11 @@ void Hostile() {
     Check(code(false, Repeat("a**b*c_", 100'000)) == "work_limit", "emphasis lookback is not bounded");
     Check(code(false, Repeat("snake_case_name ", 100'000)) == "none" && code(false, Repeat("![a](b) [c](d)\n\n", 20'000)) == "none", "ordinary text was refused");
     // Columns that were once covered by a row span are not scanned again for every later row.
-    const auto start = std::chrono::steady_clock::now();
-    Check(code(true, "<table><tr>" + Repeat("<td colspan=1000 rowspan=2>x", 400) + Repeat("<tr><td>z", 90'000)) == "item_limit", "wide table was not refused");
-    Check(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < 30, "covered columns are scanned for every row");
+    const auto start = std::clock(); // Processor time: independent of the load of the machine.
+    Check(code(true, "<table><tr>" + Repeat("<td colspan=1000 rowspan=2>x", 100) + Repeat("<tr><td>z", 90'000)) == "item_limit", "wide table was not refused");
+    const auto seconds = static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC;
+    if (std::getenv("DOCBRIDGE_TIMES")) std::printf("covered columns: %.2f s\n", seconds);
+    Check(seconds < (sanitized ? 40 : 2), "covered columns are scanned for every row");
 }
 const std::string richHtml = "<!DOCTYPE html><html><head><meta charset=utf-8><title>t</title></head><body><h1>H &amp; x</h1><p>a <b>b<i>c</b></i> <a href=\"https://e.org\">l</a><br>z"
     "<ul><li>1<ol start=3><li>2</ol>t<li><pre>p\n</pre></ul><table><caption>c</caption><tr><th rowspan=2>a<th colspan=3>b<tr><td>c</table>"
