@@ -94,6 +94,7 @@ public:
             if (bits > 16 || total < phrases_.size()) Fail(bad);
             const auto count = std::min<std::uint64_t>(std::uint64_t(1) << bits, total - phrases_.size());
             if (count > cdic.size() / 2) Fail(bad);
+            if (count > limits.maximumPhrases - std::min<std::uint64_t>(limits.maximumPhrases, phrases_.size())) Fail(Error::item_limit);
             for (std::size_t i = 0; i < count; ++i) {
                 const std::size_t at = 16 + std::size_t(Be16(cdic, 16 + 2 * i, bad));
                 const auto size = Be16(cdic, at, bad);
@@ -122,7 +123,7 @@ public:
                 break;
             }
             at += length;
-            if (top < code) Fail(Error::corrupt_text);
+            if (length > 32 || top < code) Fail(Error::corrupt_text);
             const auto index = (top - code) >> (32 - length);
             if (index >= phrases_.size()) Fail(Error::corrupt_text);
             const auto text = Text(static_cast<std::size_t>(index), depth);

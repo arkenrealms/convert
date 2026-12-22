@@ -37,9 +37,10 @@ struct Limits {
     std::uint64_t maximumModelBytes = 512ull * 1024 * 1024;     // Text plus a fixed charge per run and block.
     std::uint64_t maximumItems = 1'000'000;                     // Blocks plus table rows and cells; also index entries.
     std::uint32_t maximumNesting = 256;                         // Open lists, items, quotations, tables, ...
+    std::uint64_t maximumPhrases = 1'000'000;                   // CDIC phrases.
     std::uint32_t maximumPhraseDepth = 32;                      // CDIC phrases referring to phrases.
     std::uint64_t maximumPhraseBytes = 64ull * 1024 * 1024;     // Expanded CDIC phrases together.
-    std::uint64_t maximumMoveBytes = 1024ull * 1024 * 1024;     // Bytes shifted while inserting KF8 fragments.
+    std::uint64_t maximumMoveBytes = 1024ull * 1024 * 1024;     // Bytes shifted or searched while inserting KF8 fragments.
 };
 struct DecodeResult {
     Error error = Error::none;

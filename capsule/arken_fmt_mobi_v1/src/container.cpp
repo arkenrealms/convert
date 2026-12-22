@@ -4,12 +4,12 @@
 namespace arken::fmt::mobi::detail {
 Database ReadDatabase(std::string_view source) {
     const auto starts = [&](std::string_view magic) { return source.substr(0, magic.size()) == magic; };
-    if (starts("TPZ")) Fail(Error::unsupported_topaz);
-    if (starts("CONT") || starts("\xeaKFXION") || starts("\xea" "DRMION\xee")) Fail(Error::unsupported_kfx);
-    if (source.size() < 68) Fail(Error::wrong_magic);
     Database db;
-    db.type = source.substr(60, 8);
+    if (source.size() >= 68) db.type = source.substr(60, 8);
     if (db.type != "BOOKMOBI" && !EqualsNoCase(db.type, "TEXtREAd")) {
+        // Only now: a PalmDB starts with its name, which may well be "CONTACT".
+        if (starts("TPZ")) Fail(Error::unsupported_topaz);
+        if (starts("CONT") || starts("\xeaKFXION") || starts("\xea" "DRMION\xee")) Fail(Error::unsupported_kfx);
         for (const std::string_view other : {"PNRdPPrs", "PDctPPrs", "zTXTGPlm", "TlDcTlPt", "ToGoToGo", "DataPlkr", "SDocSilX", "BVokBDIC"})
             if (db.type == other) Fail(Error::unsupported_ereader);
         Fail(Error::wrong_magic);
