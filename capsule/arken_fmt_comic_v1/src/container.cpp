@@ -7,7 +7,7 @@ namespace arken::fmt::comic::detail {
 namespace {
 constexpr std::uint32_t localHeader = 0x04034b50, centralHeader = 0x02014b50, endRecord = 0x06054b50, zip64Locator = 0x07064b50;
 constexpr std::uint32_t saturated = 0xffffffffu;
-constexpr std::uint32_t descriptorFlag = 0x0008, utf8Flag = 0x0800;
+constexpr std::uint32_t descriptorFlag = 0x0008;
 
 [[noreturn]] void Malformed(const char* what) { Fail("invalid_zip", std::string("The ZIP container is damaged: ") + what + "."); }
 [[noreturn]] void Zip64() { Fail("zip64_unsupported", "ZIP64 comic archives are not read."); }
