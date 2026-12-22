@@ -55,11 +55,11 @@ std::string Relationships(std::initializer_list<std::pair<std::string_view, std:
             .append(type).append("\" Target=\"").append(target).append("\"/>");
     return out + "</Relationships>";
 }
-std::string ContentTypes(std::string_view part, std::string_view type) {
+std::string ContentTypes(std::string_view part, std::string_view type, std::string_view more = {}) {
     return std::string(xml).append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
         "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
         "<Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/").append(part)
-        .append("\" ContentType=\"application/vnd.openxmlformats-officedocument.").append(type).append(".main+xml\"/></Types>");
+        .append("\" ContentType=\"application/vnd.openxmlformats-officedocument.").append(type).append(".main+xml\"/>").append(more).append("</Types>");
 }
 Buffer Docx() {
     return StoredZip({{"[Content_Types].xml", ContentTypes("word/document.xml", "wordprocessingml.document")},
@@ -73,7 +73,8 @@ Buffer Docx() {
 Buffer Pptx() {
     const std::string names = std::string(" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
         " xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:r=\"").append(office).append("\"");
-    return StoredZip({{"[Content_Types].xml", ContentTypes("ppt/presentation.xml", "presentationml.presentation")},
+    return StoredZip({{"[Content_Types].xml", ContentTypes("ppt/presentation.xml", "presentationml.presentation",
+            "<Override PartName=\"/ppt/slides/slide1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>")},
         {"_rels/.rels", Relationships({{"officeDocument", "ppt/presentation.xml"}})},
         {"ppt/presentation.xml", std::string(xml) + "<p:presentation" + names + "><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>"},
         {"ppt/_rels/presentation.xml.rels", Relationships({{"slide", "slides/slide1.xml"}})},

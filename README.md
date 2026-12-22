@@ -1,6 +1,8 @@
 # Arken Convert
 
-Fifty-four MCP tools for image, audio, document, table and markup conversion:
+Fifty-seven MCP tools: `convert_file`, `list_formats` and `identify_file` cover every
+registered format ([docs/FORMATS.md](docs/FORMATS.md)), and fifty-four typed tools cover
+image, audio, document, table and markup conversion:
 images between common formats; WAV, FLAC and AIFF losslessly; Ogg Vorbis, Ogg
 Opus and MP3 as explicitly lossy formats; DOCX, RTF, PPTX,
 ODT, ODP and EPUB to text or Markdown; CSV, TSV, JSON, XLSX and ODS to CSV, TSV or
@@ -54,6 +56,41 @@ Discover with `tools/list`, then call a tool with relative paths. For example:
 ```json
 {"name":"png_to_jpeg","arguments":{"source_path":"photo.png","output_path":"photo.jpg","jpeg_quality":95,"alpha_policy":"flatten_white"}}
 ```
+
+## Any format
+
+- `convert_file` converts between any two formats in [docs/FORMATS.md](docs/FORMATS.md).
+  `input_format` and `output_format` are format ids; when omitted they come from the file
+  names, and a source without a known extension is identified by its content (rejected
+  when nothing or more than one format matches). `options` is text holding a JSON object
+  of strings, numbers or booleans; an option the conversion does not declare is rejected.
+  The result adds `input_format`, `output_format`, `route`, `lossy` and `report` (text
+  holding a JSON object of counts, selections and drops) to the usual path, media type,
+  size, SHA-256 and `durable`. Rejections end with a stable code in parentheses.
+- `list_formats` (optional `family`) returns the registry as JSON text: every format, what it
+  converts to, and the options and profile of every step. It reads no files.
+- `identify_file` returns the formats a file's content and name match, its size and SHA-256.
+
+```json
+{"name":"convert_file","arguments":{"source_path":"photo.png","output_path":"photo.webp","options":"{\"webp_lossless\":false,\"webp_quality\":80}"}}
+```
+
+Source limits by family: 8 MiB images, markup and subtitles; 64 MiB audio; 32 MiB
+documents, e-books, tables and fonts; 256 MiB archives; 64 MiB anything else.
+
+`docs/FORMATS.md` is generated, and a test compares it with the binary. After adding or
+changing a format, regenerate it:
+
+```sh
+build/bin/arken-convert-commands --formats-markdown > docs/FORMATS.md
+```
+
+### Adding a format
+
+Add one directory, `capsule/arken_fmt_<id>_v1`; nothing else is edited except the generated
+catalogue. The root build discovers it, runs its tests, links it into the server and proves
+its samples through `convert_file`. See
+[FORMAT_CAPSULES.md](capsule/arken_file_conversion_v1/FORMAT_CAPSULES.md).
 
 ## Tools
 
@@ -451,6 +488,7 @@ error message. A rare finalization failure after publication explicitly reports
 that the output exists: inspect its path and digest before retrying.
 
 The stdio server uses MCP 2025-11-25. `--catalog` prints its generated catalogue;
+`--formats-markdown` prints the format catalogue;
 `--version` exits without opening a folder. Hosted upload/download, payments,
 Cloudflare, revenue and aggregate services are separate monorepo integrations.
 
