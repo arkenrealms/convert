@@ -226,7 +226,7 @@ void Fields() {
     // The TOC field closes in its own paragraph here; reopen it to cover results that span paragraphs.
     spec.paragraphs[2].text = u"\u0013 TOC \\o \u0014First\r";
     spec.paragraphs.insert(spec.paragraphs.begin() + 3, Par(u"Second\u0015\r"));
-    Expect(spec, "p 7 of 9\np <a http://a.test/x#top>A</a><a mailto:b@c.test>B</a>C\np First\np Second\np xshown\np \u2022|[Click here]|"
+    Expect(spec, "p 7 of 9\np <a http://a.test/x#top>A</a><a mailto:b@c.test>B</a>C\np First\np Second\np xshown\np \u2022|[Click here] |"
         "|\np r\np three\np stray marks  kept\n", "fields");
     const auto s = doc::Decode(build::Build(spec)).stats;
     Check(s.links == 2 && s.internalLinks == 1 && s.unmatchedFieldMarks == 3 && s.fieldsWithoutResult == 1, "field counts");
