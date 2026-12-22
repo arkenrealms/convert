@@ -2,6 +2,8 @@
 #include "api.hpp"
 namespace arken::image::v1 {
 inline constexpr std::uint32_t maximumIconDimension=256;
+inline constexpr std::uint32_t maximumWebpDimension=16383; // The VP8/VP8L 14-bit size field.
+inline constexpr std::uint32_t maximumAvifDimension=8192;  // One coded AV1 image: the pinned libaom refuses to decode more.
 enum class EncodeError : std::uint32_t {none,unsupported_format,invalid_dimensions,invalid_extent,invalid_options,alpha_requires_matte,output_limit,allocation_failed,encoding_failed};
 enum class AlphaPolicy : std::uint32_t {preserve,flatten_white};
 struct EncodeOptions {
