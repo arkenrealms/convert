@@ -243,12 +243,23 @@ private:
         // The final line end closes the last line; it does not start another one.
         std::size_t last = block.runs.size();
         while (last && block.runs[last - 1].text.empty()) --last;
+        std::size_t cut = 0; // Characters of that line end in run last - 1.
+        if (last) {
+            const std::string_view text = block.runs[last - 1].text;
+            if (text.ends_with("\r\n")) cut = 2;
+            else if (text.back() == '\n' || text.back() == '\r') cut = 1;
+            if (text == "\n") { // The CR of a CR LF may close the run before.
+                auto before = last - 1;
+                while (before && block.runs[before - 1].text.empty()) --before;
+                if (before && block.runs[before - 1].text.back() == '\r') last = before;
+            }
+        }
         sink_.raw("<text:p text:style-name=\"Preformatted_20_Text\">");
         inline_.begin();
         for (auto at = nextText(block.runs, 0); at < last;) {
             const auto following = nextText(block.runs, at + 1);
             std::string_view text = block.runs[at].text;
-            if (following >= last && text.back() == '\n') text.remove_suffix(text.ends_with("\r\n") ? 2 : 1);
+            if (following >= last) text.remove_suffix(cut);
             inline_.text(text, following < last ? block.runs[following].text.front() : '\0');
             at = following;
         }

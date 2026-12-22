@@ -340,6 +340,10 @@ void DocumentEdges() {
     // Code: only the last line end is a terminator.
     Check(body(write({{B(K::code_block, {R("a\n\n"), R("")})}})) == "<text:p text:style-name=\"Preformatted_20_Text\">a<text:line-break/></text:p>", "code terminator");
     Check(body(write({{B(K::code_block, {R("a\r\n", true, false, "http://x")})}})) == "<text:p text:style-name=\"Preformatted_20_Text\">a</text:p>", "code CR LF");
+    for (const auto& runs : std::vector<std::vector<doc::Run>>{{R("a\r"), R(""), R("\n"), R("")}, {R("a\r")}, {R("a"), R("\r\n")}, {R("a"), R("\n")}})
+        Check(body(write({{B(K::code_block, runs)}})) == "<text:p text:style-name=\"Preformatted_20_Text\">a</text:p>", "code line end across runs: " + Dump(runs));
+    Check(body(write({{B(K::code_block, {R("a\r"), R("\r"), R("\n")})}})) == "<text:p text:style-name=\"Preformatted_20_Text\">a<text:line-break/></text:p>", "code CR before a split CR LF");
+    Check(body(write({{B(K::code_block, {R("\n")})}})) == "<text:p text:style-name=\"Preformatted_20_Text\"></text:p>", "code of one line end");
     auto unknown = B(K::paragraph, {R("x")});
     unknown.kind = static_cast<K>(99);
     const auto failed = write({{B(K::paragraph, {R("kept")}), unknown}});
@@ -390,6 +394,8 @@ void Tables() {
         {Cell(C::date, "1900-02-29"), text("1900-02-29"), &Report::datesAsText}, {Cell(C::date, "2023-02-29"), text("2023-02-29"), &Report::datesAsText},
         {Cell(C::date, "2023-13-01"), text("2023-13-01"), &Report::datesAsText}, {Cell(C::date, "2023-04-31"), text("2023-04-31"), &Report::datesAsText},
         {Cell(C::date, "0000-01-01"), text("0000-01-01"), &Report::datesAsText}, {Cell(C::date, "-0044-03-15"), Cell(C::date, "-0044-03-15"), nullptr},
+        {Cell(C::date, "-0004-02-29"), Cell(C::date, "-0004-02-29"), nullptr}, {Cell(C::date, "-0001-02-29"), Cell(C::date, "-0001-02-29"), nullptr},
+        {Cell(C::date, "-0003-02-29"), text("-0003-02-29"), &Report::datesAsText}, {Cell(C::date, "-0100-02-29"), text("-0100-02-29"), &Report::datesAsText},
         {Cell(C::date, "12024-01-01"), Cell(C::date, "12024-01-01"), nullptr}, {Cell(C::date, "2020-01-01T24:00:00"), text("2020-01-01T24:00:00"), &Report::datesAsText},
         {Cell(C::date, "2020-01-01T00:00:00Z"), text("2020-01-01T00:00:00Z"), &Report::datesAsText}, {Cell(C::date, "2020-01-01 00:00:00"), text("2020-01-01 00:00:00"), &Report::datesAsText},
         {Cell(C::date, "2020-01-01T10:20"), text("2020-01-01T10:20"), &Report::datesAsText}, {Cell(C::date, "2020-1-1"), text("2020-1-1"), &Report::datesAsText},

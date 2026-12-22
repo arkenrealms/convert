@@ -133,8 +133,9 @@ Moment ParseMoment(std::string_view value) {
     const auto day = static_cast<unsigned>((rest[4] - '0') * 10 + (rest[5] - '0'));
     static constexpr unsigned days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     if (month < 1 || month > 12 || day < 1) return Moment::invalid;
-    // Before the common era the leap rule depends on the calendar year numbering in use; both are admitted.
-    const bool leap = value.front() == '-' || (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
+    // Before the common era -y is the year y BCE or, counted with a year zero, y + 1 BCE; the leap years of both are admitted.
+    const auto leapYear = [](unsigned y) { return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0); };
+    const bool leap = leapYear(year) || (value.front() == '-' && leapYear(year - 1));
     if (day > days[month - 1] + (month == 2 && leap ? 1u : 0u)) return Moment::invalid;
     if (rest.size() == 6) return Moment::date;
     if (rest[6] != 'T') return Moment::invalid;
