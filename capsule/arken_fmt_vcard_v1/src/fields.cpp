@@ -1,4 +1,5 @@
 #include "fields.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -197,7 +198,7 @@ bool RowReader::scalar(const Value& value, std::string& out) {
             char buffer[64];
             const bool whole = std::fabs(value.real) < 1e15 && value.real == std::floor(value.real);
             const auto result = whole ? std::to_chars(buffer, buffer + sizeof buffer, static_cast<std::int64_t>(value.real))
-                                      : std::to_chars(buffer, buffer + sizeof buffer, value.real);
+                                      : arken::number_text::ToChars(buffer, buffer + sizeof buffer, value.real);
             out.assign(buffer, result.ptr);
             return true;
         }
@@ -444,7 +445,7 @@ std::optional<std::string> GeoPair(std::string_view s, char separator) {
         if (!t.empty() && t[0] == '+') t.remove_prefix(1);
         double value = 0;
         if (t.empty() || t.size() > 40) return std::nullopt;
-        const auto result = std::from_chars(t.data(), t.data() + t.size(), value, std::chars_format::fixed);
+        const auto result = arken::number_text::FromChars(t.data(), t.data() + t.size(), value, std::chars_format::fixed);
         if (result.ec != std::errc{} || result.ptr != t.data() + t.size() || !std::isfinite(value) || std::fabs(value) > limit) return std::nullopt;
         return std::string(t);
     };
