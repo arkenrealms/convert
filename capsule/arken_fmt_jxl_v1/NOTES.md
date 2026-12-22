@@ -109,7 +109,8 @@ seeded mutations of each file, the registry route.
 - Encoder: 72 files (18 images, 4 option sets) read back by FFmpeg and djxl 0.7: lossless exact,
   alpha exact in every lossy file.
 - 11 400 random edits of the 190 corpus files under 200 kB: no crash; the slowest took 6.7 s.
-- AddressSanitizer and UBSan: the tests and the corpus (plus 7 random edits of each file) found only the two uninitialised-flag copies replaced above.
+- AddressSanitizer and UBSan: the tests and the corpus (plus 7 random edits of each file) found only the two uninitialised-flag copies replaced above;
+  with the replacements both are clean (tests, and the jxl-rs and web-platform-tests files with 5 random edits of each).
 
 ## Known gaps
 
