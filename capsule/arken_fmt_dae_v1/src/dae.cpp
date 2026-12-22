@@ -1,4 +1,5 @@
 #include "xml.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -35,7 +36,7 @@ double Number(Text token, std::uint64_t* commas = nullptr) {
     if (token.size() > 1 && token[0] == '+' && token[1] != '-') token.remove_prefix(1);
     double value = 0;
     const auto* end = token.data() + token.size();
-    const auto parsed = std::from_chars(token.data(), end, value);
+    const auto parsed = arken::number_text::FromChars(token.data(), end, value);
     if (parsed.ec == std::errc::result_out_of_range && parsed.ptr == end) {
         // A negative exponent (or none and a leading zero) is a vanishing value, otherwise infinite.
         const auto exponent = token.find_first_of("eE");
@@ -265,7 +266,7 @@ private:
             if (const auto meter = doc_.attribute(unit, "meter")) {
                 double value = 0;
                 const auto text = xml::Trim(*meter);
-                const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+                const auto parsed = arken::number_text::FromChars(text.data(), text.data() + text.size(), value);
                 if (parsed.ec == std::errc{} && value >= 1e-30 && value <= 1e30) system.meter = value;
                 else ++counts_.badAssets;
             }
@@ -996,7 +997,7 @@ private:
         add("up_axis", system.up == Axis::x ? "X_UP" : system.up == Axis::y ? "Y_UP" : "Z_UP");
         if (system.up != Axis::y) add("up_axis_converted", options_.convertUpAxis ? "true" : "false");
         char number[32];
-        add("unit_meter", std::string(number, std::to_chars(number, number + sizeof number, system.meter).ptr));
+        add("unit_meter", std::string(number, arken::number_text::ToChars(number, number + sizeof number, system.meter).ptr));
         if (const auto name = Clean(unitName_); !name.empty()) add("unit_name", name);
         if (fromLibrary_) add("scene_used", "false");
         count("visual_scenes_ignored", sceneCount_ > 1 ? sceneCount_ - 1 : 0);

@@ -1,4 +1,5 @@
 #include "json.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -196,7 +197,7 @@ double Json::number(Ref v) const {
     if (type(v) != Type::number) WrongType();
     const auto token = raw(v);
     double value = 0;
-    const auto parsed = std::from_chars(token.data(), token.data() + token.size(), value);
+    const auto parsed = arken::number_text::FromChars(token.data(), token.data() + token.size(), value);
     if (parsed.ec == std::errc::result_out_of_range) {
         // Too small for a double is zero. Without an exponent that takes a leading "0.".
         const auto exponent = token.find_first_of("eE");

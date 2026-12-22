@@ -1,4 +1,5 @@
 #include "json.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -19,7 +20,7 @@ struct Plan {
 };
 template <class Number> void Append(std::string& out, Number value) {
     char buffer[32];
-    out.append(buffer, std::to_chars(buffer, buffer + sizeof buffer, value).ptr);
+    out.append(buffer, arken::number_text::ToChars(buffer, buffer + sizeof buffer, value).ptr);
 }
 Plan Lay(const Mesh& m) {
     Plan plan;
