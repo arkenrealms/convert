@@ -315,7 +315,8 @@ void Rejections() {
     }
     book.sheet = Grid(Row(0), Rec(35, Le(0, 4)) + Rec(35, Le(0, 4)) + Rec(176, "") + Rec(130) + Rec(36) + Rec(36)); // Future records are skipped whole.
     Accepted(book.Read(), "future records");
-    Accepted([&] { Book empty; empty.sheet = Rec(129) + Rec(130); return empty; }().Read(), "no cell table");
+    book.sheet = Rec(129) + Rec(130);
+    Refused(book, Error::malformed_worksheet, "no cell table");
     book = Book(); book.strings = Rec(159);
     Refused(book, Error::malformed_strings, "unterminated strings");
     book.strings = Rec(159) + Rec(19, Le(0, 1) + Le(0xffffffff, 4)) + Rec(160);
@@ -359,6 +360,11 @@ void Rejections() {
     Refused(book, Error::package_invalid, "external worksheet");
     book = Book(); book.related.push_back(book.related[0]);
     Refused(book, Error::package_invalid, "duplicate relationship id");
+
+    for (const std::size_t part : {1u, 2u}) { // Which of two string or style tables applies is unknowable.
+        book = Book(); book.related.push_back({"rId9", book.related[part].type, book.related[part].target});
+        Refused(book, Error::package_invalid, "two " + book.related[part].type + " parts");
+    }
 
     const auto raw = [](std::string_view bytes) { return xlsb::Decode(kit::AsBytes(bytes)); };
     std::string ole("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", 8);
