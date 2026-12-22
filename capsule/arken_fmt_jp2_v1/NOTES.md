@@ -36,7 +36,7 @@ JP2 file on output are this capsule's own code.
   through skcms (relative colorimetric, no black point compensation; 16-bit input above 8 bits).
   A profile that is sRGB leaves the samples untouched. The first usable `colr` box wins, others
   are counted. Without one, and for bare codestreams, the component count decides, and coarser
-  second and third components mean sYCC (`colour=assumed_*`).
+  second and third components (by up to 4, alike) mean sYCC (`colour=assumed_*`).
 - Palettes (`pclr`/`cmap`), including reordered columns and direct channels. Two repairs for
   known broken writers, both reported: a palette nobody maps over a single component, and a
   column whose entries exceed its declared depth, which is read at its stored width. Indices
@@ -46,7 +46,8 @@ JP2 file on output are this capsule's own code.
   ICC profile), 0 where opacity is 0; channels of unspecified meaning are dropped and counted.
 - Codestream: every progression order, tiles, tile-parts, layers, both wavelets, all code-block
   styles, POC, PPM/PPT, HTJ2K. Tolerated and reported: a missing EOC marker when every tile-part
-  is complete by its own length, bytes after EOC, a tile-part count written one too low, tiles
+  is complete by its own length and the tile-part counts or the length of the `jp2c`
+  box are stated (otherwise a cut between tile-parts looks like the whole file), bytes after EOC, a tile-part count written one too low, tiles
   left out because they cover no sample, an `ihdr` that disagrees with the codestream.
 - JPX: one codestream, at most one compositing layer, colour in `jp2h` or in `jplh`/`cgrp`.
 - Option `ignore_icc_profile` (boolean, default false): samples are read as sRGB or gray. It is
@@ -70,8 +71,9 @@ decodes is undetectable; libraries' remarks are counted as `codec_warnings`.
 ## Limits (checked from the headers, before decoding)
 
 64 MiB source and output, 16384 pixels per side, 16 Mi pixels (or the registry's model limit),
-4 MiB ICC profile, 1 Mi precincts plus code-blocks per tile, 16 Mi packets per image. The last
-two stop headers that ask for gigabytes of bookkeeping with a few bytes.
+4 MiB ICC profile, 1 Mi precincts plus code-blocks per tile, 16 Mi packets per image, 128 Mi positions visited by the packet
+progressions (every POC entry starts over), 16384 tiles (the codec keeps about 12 KiB for each).
+The last four stop headers that ask for gigabytes of bookkeeping or minutes of work with a few bytes.
 
 ## Write profile
 
@@ -96,7 +98,7 @@ comment marker is fixed.
 
 ## Proof
 
-`ctest` runs 73,827 checks: exact expected values for every variant above computed in the test,
+`ctest` runs 75,496 checks: exact expected values for every variant above computed in the test,
 every rejection, limits at and one past the boundary, every prefix of six files, 9,000 seeded
 mutations, determinism, and each registry route and option.
 
@@ -131,3 +133,6 @@ not part of ctest) over uclouvain/openjpeg-data (235 files):
 5. A corrupt ICC profile rejects the file unless `ignore_icc_profile` is given.
 6. No partial decoding of truncated files.
 7. HTJ2K output (OpenJPEG only decodes it).
+8. A tile whose declared length was rewritten to end exactly between two packets decodes
+   without its missing packets: OpenJPEG reads absent packets as empty and says nothing. Files
+   that were merely cut are always found by the declared lengths.
