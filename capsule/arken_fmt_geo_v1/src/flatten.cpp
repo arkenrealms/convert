@@ -14,9 +14,12 @@ struct Part {
     const Value* positions; // an array of positions, or the single position of a Point
     bool single;
 };
-void Parts(const Value& geometry, std::vector<Part>& out) { // recursion bounded by the validator
+void Parts(const Value& geometry, std::vector<Part>& out, Counts& counts) { // recursion bounded by the validator
+    for (const auto& member : geometry.object)
+        if (member.name != "type" && member.name != "coordinates" && member.name != "geometries")
+            counts.add(member.name == "bbox" ? "bboxes_dropped" : "geometry_members_dropped");
     if (const auto* parts = Find(geometry, "geometries")) {
-        for (const auto& part : parts->array) Parts(part, out);
+        for (const auto& part : parts->array) Parts(part, out, counts);
         return;
     }
     const auto& type = Find(geometry, "type")->text;
@@ -38,16 +41,22 @@ void Parts(const Value& geometry, std::vector<Part>& out) { // recursion bounded
 Value Flatten(const Value& collection, Budget& budget, Counts& counts) {
     const auto& features = Find(collection, "features")->array;
     bool elevation = false, shaped = false;
+    for (const auto& member : collection.object)
+        if (member.name != "type" && member.name != "features") counts.add(member.name == "bbox" ? "bboxes_dropped" : "collection_members_dropped");
     std::vector<std::vector<Part>> parts(features.size());
     for (std::size_t f = 0; f < features.size(); ++f) {
         const auto& geometry = *Find(features[f], "geometry");
-        if (geometry.kind == ValueKind::object) Parts(geometry, parts[f]);
+        if (geometry.kind == ValueKind::object) Parts(geometry, parts[f], counts);
         for (const auto& part : parts[f]) {
             elevation = elevation || HasElevation(*part.positions);
             shaped = shaped || !part.single;
         }
         if (parts[f].empty()) counts.add("features_without_geometry_dropped");
-        if (Find(features[f], "id")) counts.add("feature_ids_dropped");
+        for (const auto& member : features[f].object) {
+            if (member.name == "id") counts.add("feature_ids_dropped");
+            else if (member.name == "bbox") counts.add("bboxes_dropped");
+            else if (member.name != "type" && member.name != "geometry" && member.name != "properties") counts.add("feature_members_dropped");
+        }
     }
     auto rows = Value::Array();
     for (std::size_t f = 0; f < features.size(); ++f) {
@@ -75,6 +84,7 @@ Value Flatten(const Value& collection, Budget& budget, Counts& counts) {
             for (std::size_t i = 0; i < count; ++i) {
                 const auto& position = (parts[f][p].single ? *parts[f][p].positions : parts[f][p].positions->array[i]).array;
                 budget.take(1 + 6 + shared.object.size() + columns.list.size(), sharedBytes);
+                if (position.size() > 3) counts.add("position_elements_dropped", position.size() - 3);
                 auto row = Value::Object();
                 std::unordered_set<std::string> used;
                 const auto put = [&](std::string name, Value value) {

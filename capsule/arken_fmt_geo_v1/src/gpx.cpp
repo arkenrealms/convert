@@ -102,7 +102,11 @@ private:
         std::unordered_map<std::string, std::size_t> index;
     };
 
-    [[nodiscard]] bool gpx(Node n) const { return !doc_.nodes[n].undeclared && doc_.space(n) == doc_.space(0); }
+    // In the namespace of the root element; without a declaration, under the same prefix as the root.
+    [[nodiscard]] bool gpx(Node n) const {
+        const auto &node = doc_.nodes[n], &root = doc_.nodes[0];
+        return node.undeclared == root.undeclared && (!root.undeclared || node.prefix == root.prefix) && doc_.space(n) == doc_.space(0);
+    }
     Value leaf(Node n) {
         if (doc_.hasElements(n)) counts_.add("inline_markup_removed");
         return MakeText(budget_, doc_.text(n));
@@ -251,7 +255,7 @@ private:
         }
         if (type == "json") {
             Counts ignored;
-            return ParseJson(text, budget_, ignored);
+            return ParseJson(text, budget_, ignored, 8); // the value sits up to eight levels below the collection
         }
         return TypedText(budget_, type, text, counts_);
     }
@@ -318,7 +322,13 @@ private:
             auto values = describe(child, pointFields, "");
             for (auto& member : values.object) {
                 if (member.name == "ele" && position.array.size() > 2 && IsNumber(member.value)) continue; // the third coordinate
-                const std::string name = member.name == "time" ? "times" : member.name == "times" ? "point_times" : member.name;
+                std::string name = member.name == "time" ? "times" : member.name == "times" ? "point_times" : member.name;
+                // Renaming can meet another value of this point; each column holds one value per position.
+                for (auto known = columns.index.find(name); known != columns.index.end() && columns.cells[known->second].size() > row;
+                     known = columns.index.find(name)) {
+                    name.insert(0, "point_");
+                    counts_.add("renamed_properties");
+                }
                 auto [it, added] = columns.index.try_emplace(name, columns.names.size());
                 if (added) {
                     if (columns.names.size() >= maximumColumns)
@@ -761,10 +771,9 @@ DecodeResult DecodeGpx(registry::Bytes source, const registry::Limits& limits, c
 EncodeResult EncodeGpx(const models::Value& value, const registry::Limits& limits, const EncodeOptions& options) noexcept {
     return detail::Guard<EncodeResult>([&](EncodeResult& result) {
         using namespace detail;
-        Counts counts, ignored;
-        Shape shape;
+        Counts counts;
         Value storage;
-        const auto& collection = EncoderInput(value, storage, limits, ignored, shape);
+        const auto& collection = EncoderInput(value, storage, limits, counts);
         RequireWgs84(collection);
         Output out(limits.maximumOutputBytes);
         GpxWriter(counts, limits.maximumOutputBytes, options.linesAsRoutes).run(collection, out);
