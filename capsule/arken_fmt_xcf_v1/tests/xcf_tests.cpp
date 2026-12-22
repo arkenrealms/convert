@@ -50,13 +50,13 @@ struct Item {
     Source pixel = [](auto x, auto y, auto c) { return static_cast<std::uint8_t>(c == 3 ? 255 : x * 40 + y * 9 + c * 60); };
     Source mask = nullptr;
     std::uint32_t effects = 0; // 1: one hidden filter, 2: one visible filter
-    bool noPixels = false, noTiles = false;
+    bool noPixels = false, noTiles = false, effectMask = false;
 };
 struct Picture {
     std::uint32_t version = 1, width = 4, height = 4, base = 0, precision = 150;
     std::uint8_t compression = 1;
     std::vector<Item> layers = {Item{}};
-    std::uint32_t channels = 0;
+    std::uint32_t channels = 0, paths = 0;
     std::vector<Property> properties;
     std::vector<std::uint8_t> colormap;
 };
@@ -85,7 +85,7 @@ public:
         list(p_.properties);
         const auto slots = reserve(p_.layers.size() + 1);
         const auto channelSlots = reserve(p_.channels + 1);
-        if (p_.version >= 18) reserve(1);
+        const auto pathSlots = p_.version >= 18 ? reserve(p_.paths + 1) : 0;
         for (std::size_t i = 0; i < p_.layers.size(); ++i) {
             patch(slots + i * offsetBytes());
             layer(p_.layers[i]);
@@ -93,6 +93,14 @@ public:
         for (std::size_t i = 0; i < p_.channels; ++i) {
             patch(channelSlots + i * offsetBytes());
             channel(p_.width, p_.height, [](auto x, auto, auto) { return static_cast<std::uint8_t>(x); });
+        }
+        for (std::size_t i = 0; i < p_.paths; ++i) { // name, payload size, properties, version, no strokes
+            patch(pathSlots + i * offsetBytes());
+            name("path");
+            u32(16);
+            list({});
+            u32(1);
+            u32(0);
         }
     }
     File bytes;
@@ -157,7 +165,11 @@ private:
             name("gegl:gaussian-blur");
             if (p_.version >= 22) name("0:0");
             list({{8, {item.effects == 2 ? 1u : 0u}}});
-            reserve(1);
+            const auto slot = reserve(1);
+            if (item.effectMask) {
+                patch(slot);
+                channel(item.width, item.height, [](auto x, auto, auto) { return static_cast<std::uint8_t>(x); });
+            }
         }
     }
     void channel(std::uint32_t width, std::uint32_t height, const Source& source) {
@@ -337,7 +349,10 @@ void Rejections() {
         const auto decoded = xcf::Decode(file);
         Check(decoded.error == E::unsupported_blend_mode && decoded.detail == name, "blend mode not named: " + decoded.detail);
         const auto forced = xcf::Decode(file, {.ignoreBlendModes = true});
-        if (mode < 62) Check(bool(forced) && forced.summary.blendModesIgnored == 1 && forced.summary.ignoredModes.at(0) == name, "blend mode not ignored");
+        Picture plain;
+        plain.version = 10;
+        Check(bool(forced) && forced.summary.blendModesIgnored == 1 && forced.summary.ignoredModes.at(0) == name, "blend mode not ignored");
+        Check(forced.image.rgba8 == xcf::Decode(Write(plain)).image.rgba8, "ignored mode is not Normal");
         picture.layers.pop_back();
         Check(bool(xcf::Decode(Write(picture))) == (mode != 1 && mode < 62), "bottom layer mode");
         picture.layers[0].properties.push_back({8, {0}});
@@ -388,6 +403,30 @@ void Structure() {
     picture.layers[0].effects = 2;
     decoded = xcf::Decode(Write(picture), {.ignoreEffects = true});
     Check(bool(decoded) && decoded.summary.effectsDropped == 1, "ignored filter");
+    // A mask on a filter is checked although the filter is not drawn.
+    picture.layers[0].effectMask = true;
+    const auto masked = Write(picture);
+    picture.layers[0].effectMask = false;
+    const auto unmasked = Write(picture).size();
+    Check(bool(xcf::Decode(masked, {.ignoreEffects = true})), "filter mask");
+    for (std::size_t cut = unmasked; cut < masked.size(); ++cut)
+        Check(!xcf::Decode(std::span(masked).first(cut), {.ignoreEffects = true}), "truncated filter mask accepted");
+    // Paths (their own list since version 18) are dropped and counted, but a cut one is damage.
+    picture = {};
+    picture.version = 18;
+    picture.paths = 2;
+    const auto pathed = Write(picture);
+    decoded = xcf::Decode(pathed);
+    Check(bool(decoded) && decoded.summary.pathsDropped == 2, "paths not counted");
+    for (std::size_t cut = 0; cut < pathed.size(); ++cut) Check(!xcf::Decode(std::span(pathed).first(cut)), "truncated path accepted");
+    // A hidden link layer needs no stored pixels.
+    picture = {};
+    picture.version = 25;
+    picture.layers.push_back(Item{});
+    picture.layers[0].properties = {{8, {0}}, {48, {0}}};
+    picture.layers[0].noPixels = true;
+    decoded = xcf::Decode(Write(picture));
+    Check(bool(decoded) && decoded.summary.layersHidden == 1 && decoded.image.rgba8[3] != 0, "hidden link layer");
     // A level without tiles is all zero.
     picture = {};
     picture.layers[0].noTiles = true;
@@ -501,6 +540,13 @@ void LimitBoundaries() {
     // Two 4x4 RGBA tiles, the canvas buffer and two group buffers.
     Boundary(file, &L::maximumDecodedBytes, E::decoded_limit, 2 * 64 + 20 * 16 + 2 * 16 * 16, "decoded bytes");
     Boundary(file, &L::maximumWorkingBytes, E::memory_limit, 20 * 16 + 2 * 16 * 16, "working bytes");
+
+    // Blending charges at least four bytes a pixel, and the first item of a stack converts nothing.
+    picture = {};
+    picture.base = 1;
+    picture.layers[0].type = 2;
+    picture.layers[0].properties = {{7, {0}}};
+    Boundary(Write(picture), &L::maximumDecodedBytes, E::decoded_limit, 16 * 16 + 16 * 4, "narrow pixels");
 
     // Hostile sharing: thousands of layers that reuse one large pixel store stop at the budget.
     Picture bomb;

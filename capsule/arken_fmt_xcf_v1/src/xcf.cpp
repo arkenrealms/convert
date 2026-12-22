@@ -315,9 +315,13 @@ private:
         at = skipString(skipString(skipString(at))); // name, icon, operation
         if (file_.version >= 22) at = skipString(at);
         bool visible = true;
-        properties(at, [&](std::uint32_t type, std::uint64_t p, std::uint64_t length) {
+        at = properties(at, [&](std::uint32_t type, std::uint64_t p, std::uint64_t length) {
             if (type == propVisible) visible = value(p, length) != 0;
         });
+        if (const auto mask = ReadOffset(file_, at)) { // checked like every other content that is not drawn
+            std::uint32_t width = 0, height = 0;
+            VerifyTiles(file_, channel(mask, width, height), budget_, bytes_);
+        }
         return visible;
     }
     // Layer masks and channels share one structure.
@@ -340,8 +344,13 @@ private:
             VerifyTiles(file_, channel(start, width, height), budget_, bytes_);
         }
         if (file_.version < 18) return;
-        for (at += file_.offsetBytes(); ReadOffset(file_, at) != 0; at += file_.offsetBytes())
-            if (++summary_.pathsDropped > limits_.maximumLayers) Raise(Error::layer_limit);
+        for (at += file_.offsetBytes();; at += file_.offsetBytes()) {
+            const auto path = ReadOffset(file_, at);
+            if (path == 0) break;
+            if (++paths_ > limits_.maximumLayers) Raise(Error::layer_limit);
+            ++summary_.pathsDropped;
+            (void)skipString(skipString(path)); // the name, then the payload with its own length
+        }
     }
 
     // Links the items through their stored paths (parents always precede their children) and
@@ -374,7 +383,8 @@ private:
     // Everything that is not composited is still decoded, so that a damaged file is never
     // accepted because the damage happens to be in a hidden layer.
     void verify(const Layer& l) {
-        if (!l.group) VerifyTiles(file_, open(l), budget_, bytes_);
+        const bool linkedOnly = l.link && l.hierarchy == 0; // a hidden link needs no pixels
+        if (!l.group && !linkedOnly) VerifyTiles(file_, open(l), budget_, bytes_);
         if (l.mask) {
             std::uint32_t width = 0, height = 0;
             VerifyTiles(file_, channel(l.mask, width, height), budget_, bytes_);
@@ -426,7 +436,9 @@ private:
     // Whole-buffer passes count against the expansion budget, so many small layers over a large
     // canvas cannot buy unbounded work.
     void charge(const Buffer& buffer) {
-        const auto bytes = static_cast<std::uint64_t>(buffer.pixels.size()) * sizeof(Pixel);
+        spend(static_cast<std::uint64_t>(buffer.pixels.size()) * sizeof(Pixel));
+    }
+    void spend(std::uint64_t bytes) {
         if (bytes > budget_.decodedBytes) Raise(Error::decoded_limit);
         budget_.decodedBytes -= bytes;
     }
@@ -450,10 +462,20 @@ private:
         buffer.pixels = {};
     }
 
+    Mode ignored(std::string_view name, std::uint32_t replacement) {
+        ++summary_.blendModesIgnored;
+        auto& names = summary_.ignoredModes;
+        if (std::find(names.begin(), names.end(), name) == names.end()) names.emplace_back(name);
+        return *FindMode(replacement);
+    }
     // The rendering rule of one layer: its mode with explicit region and spaces applied.
     Mode rule(const Layer& l, bool bottom) {
         const auto* known = FindMode(l.mode);
-        if (!known) Raise(Error::unsupported_blend_mode, "number " + std::to_string(l.mode));
+        if (!known) {
+            const auto name = "number " + std::to_string(l.mode);
+            if (!options_.ignoreBlendModes) Raise(Error::unsupported_blend_mode, name);
+            return ignored(name, 28);
+        }
         Mode mode = *known;
         if (l.mode == modePassThrough) ++summary_.passThroughAsNormal;
         // The lowest visible item of a stack has nothing to blend with: GIMP draws it as it is.
@@ -466,10 +488,7 @@ private:
         }
         if (mode.operation == Operation::unsupported) {
             if (!options_.ignoreBlendModes) Raise(Error::unsupported_blend_mode, std::string(mode.name));
-            ++summary_.blendModesIgnored;
-            auto& names = summary_.ignoredModes;
-            if (std::find(names.begin(), names.end(), mode.name) == names.end()) names.emplace_back(mode.name);
-            return *FindMode(mode.composite == Space::perceptual ? 0 : 28);
+            return ignored(mode.name, mode.composite == Space::perceptual ? 0 : 28);
         }
         if (l.mode < 23 && l.mode != modeDissolve) return mode; // the GIMP 2.8 modes ignore the three properties
         const auto space = [](std::uint32_t stored, Space fallback) {
@@ -509,8 +528,9 @@ private:
             if (l.visibleEffects && !options_.ignoreEffects) Raise(Error::unsupported_layer_effect);
             summary_.effectsDropped += l.effects;
             const Mode mode = rule(l, bottom);
+            if (bottom) target.space = mode.composite; // still transparent everywhere: nothing to convert
+            else convert(target, mode.composite);
             bottom = false;
-            convert(target, mode.composite);
             Coverage coverage(*this, l);
             if (l.group) drawGroup(l, mode, coverage, target);
             else drawLayer(l, mode, coverage, target);
@@ -574,6 +594,8 @@ private:
                 LoadTile(file_, level, column, row, budget_, bytes_);
                 if (tile.empty()) continue;
                 const std::size_t stride = level.bytesPerPixel;
+                // Blending costs the same however narrow the pixel is: narrow ones count as four bytes.
+                if (stride < 4) spend(std::uint64_t(extent.width) * extent.height * (4 - stride));
                 for (std::int64_t y = tile.y0; y < tile.y1; ++y) {
                     Pixel* out = target.at(tile.x0, y);
                     std::size_t index = static_cast<std::size_t>((y - y0) * extent.width + (tile.x0 - x0));
@@ -696,7 +718,7 @@ private:
     Summary& summary_;
     Budget budget_;
     std::uint64_t working_;
-    std::uint32_t width_ = 0, height_ = 0, base_ = 0, effects_ = 0;
+    std::uint32_t width_ = 0, height_ = 0, base_ = 0, effects_ = 0, paths_ = 0;
     Precision precision_;
     bool floatOpacity_ = false, convert_ = false;
     Space working8_ = Space::linear;
