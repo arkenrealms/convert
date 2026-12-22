@@ -54,13 +54,15 @@ Canonical sfnt: tables sorted by tag, 4-byte aligned, zero padded, recomputed ch
 fields; writing is idempotent. Collections store a table once when tag and contents are equal; each
 `head` keeps its standalone adjustment, so splitting gives back the same files. WOFF compresses the
 canonical file per table (stored when not smaller), so ttf to woff to ttf equals ttf to ttf.
-Encoders validate the model again; checksums that do not match are recomputed and counted.
+Encoders validate the model again; checksums that do not match are recomputed and counted, and so are bytes
+of the model that no table owns, which are dropped.
 
 ## Limits
 
 Source, output and model bytes from the registry (512 MiB of expanded faces by default), 1024
 tables per face, 256 faces, both also capped by `maximumItems`. A deflate stream claiming more than
-1032:1 is refused before allocation.
+1032:1 is refused before allocation. WOFF output of a font above 64 MiB uses the shortest match search, so a
+small WOFF that expands to the model limit cannot buy minutes of compression.
 
 ## Rejected
 
@@ -74,7 +76,7 @@ fixed buffer, stb_image_write deflate.
 
 ## Evidence
 
-- `tests/woff_tests.cpp`: 776210 checks; truncation at every byte of five fontTools-made samples,
+- `tests/woff_tests.cpp`: 776216 checks; truncation at every byte of five fontTools-made samples,
   60000 seeded mutations each read strictly and leniently, limits at their boundaries, deflate
   shapes, every registry route. Also run clean under AddressSanitizer and UBSan, with 653 OTS and W3C files.
 - Oracle fontTools (checksum checking on for our output). For every accepted corpus file the ttf/otf,
