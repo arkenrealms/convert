@@ -131,6 +131,17 @@ void RunLength() {
         Bad({{row.mask, Raw(10, 1)}, {row.colour, packed}}, E::invalid_element, "short mask accepted");
         Bad({{row.mask, Alpha(rgba)}}, E::no_rendition, "mask alone accepted");
     }
+    // Run-length data that happens to be as long as raw RGB (dosbox-staging's old icon) is
+    // still run-length data: 2 + 121 + 129 bytes for the first plane, 258 for the others.
+    Raw flat(16 * 16 * 4, 255), coincidence{133, 9};
+    for (unsigned i = 0; i < 256; ++i)
+        for (unsigned c = 0; c < 3; ++c) flat[i * 4 + c] = static_cast<std::uint8_t>(!c && i < 8 ? 9 : i * 7 + c);
+    for (unsigned c = 0; c < 3; ++c)
+        for (unsigned i = c ? 0 : 8; i < 256; ++i) {
+            if (i % 128 == 0 || (!c && i == 8)) coincidence.push_back(static_cast<std::uint8_t>(127 - i % 128));
+            coincidence.push_back(flat[i * 4 + c]);
+        }
+    Check(coincidence.size() == 768 && Good({{"is32", coincidence}}, "coincidence").image.rgba8 == flat, "run-length data of raw length misread");
     // A stream that starts with zeros on its own account must not lose them.
     Raw black(16 * 16 * 4, 0);
     Raw literal;
@@ -299,6 +310,61 @@ void Structure() {
     auto huge = Png(32, 32); huge[16] = 0x7f; huge[20] = 0x7f;
     Bad({{"ic10", huge}}, E::dimension_limit, "huge PNG accepted");
 }
+Raw Chunk(const char* type, const Raw& data) {
+    Buffer out;
+    Be32(out, data.size());
+    for (int i = 0; i < 4; ++i) out.push_back(static_cast<std::byte>(type[i]));
+    for (const auto b : data) out.push_back(std::byte{b});
+    std::uint32_t crc = 0xffffffffu;
+    for (std::size_t i = 4; i < out.size(); ++i) {
+        crc ^= std::to_integer<std::uint8_t>(out[i]);
+        for (int bit = 0; bit < 8; ++bit) crc = crc & 1 ? (crc >> 1) ^ 0xedb88320u : crc >> 1;
+    }
+    Be32(out, ~crc);
+    return FromBytes(out);
+}
+// The PNG of `picture` with chunks inserted after IHDR.
+Raw Labelled(const image::Image& picture, const std::vector<Raw>& chunks) {
+    auto png = FromBytes(image::EncodeImage(image::Format::png, picture.width, picture.height, picture.rgba8).bytes);
+    std::size_t at = 33;
+    for (const auto& chunk : chunks) {
+        png.insert(png.begin() + static_cast<std::ptrdiff_t>(at), chunk.begin(), chunk.end());
+        at += chunk.size();
+    }
+    return png;
+}
+void ColourLabels() {
+    image::Image picture;
+    picture.width = picture.height = 32;
+    for (unsigned i = 0; i < 1024; ++i)
+        for (const unsigned value : {128u, 64u, 32u, i / 4}) picture.rgba8.push_back(static_cast<std::uint8_t>(value));
+    const Raw gamma{0, 0, 0xb1, 0x8f}, linear{0, 1, 0x86, 0xa0};
+    auto result = Good({{"ic11", Labelled(picture, {Chunk("cICP", {1, 13, 0, 1}), Chunk("gAMA", linear)})}}, "sRGB cICP");
+    Check(result.cicpApplied && result.image.rgba8 == picture.rgba8, "cICP does not win over gAMA");
+    // Display P3 (128, 64, 32) is sRGB (138, 59, 21): linear 0.2159, 0.0513, 0.0144 through
+    // the D65 P3 -> sRGB matrix gives 0.2529, 0.0444, 0.0076.
+    for (const auto& extra : {Raw{}, Chunk("gAMA", gamma), Chunk("sRGB", {0})}) {
+        result = Good({{"ic11", Labelled(picture, {Chunk("cICP", {12, 13, 0, 1}), extra})}}, "Display P3 cICP");
+        const auto* p = &result.image.rgba8[4 * 1000];
+        const auto near = [](int a, int b) { return a - b <= 1 && b - a <= 1; };
+        Check(result.cicpApplied && near(p[0], 138) && near(p[1], 59) && near(p[2], 21) && p[3] == 250,
+            "Display P3 converted to " + std::to_string(p[0]) + ' ' + std::to_string(p[1]) + ' ' + std::to_string(p[2]));
+    }
+    for (const auto& other : {Raw{9, 16, 0, 1}, Raw{12, 13, 0, 0}, Raw{12, 13, 1, 1}, Raw{12, 13, 0}, Raw{1, 1, 0, 1}})
+        Bad({{"ic11", Labelled(picture, {Chunk("cICP", other)})}}, E::unsupported_png, "other cICP accepted");
+    Bad({{"ic11", Labelled(picture, {Chunk("cICP", {1, 13, 0, 1}), Chunk("cICP", {12, 13, 0, 1})})}}, E::unsupported_png, "two cICP chunks accepted");
+    auto broken = Labelled(picture, {Chunk("cICP", {12, 13, 0, 1})}); broken[33 + 14] ^= 1;
+    Bad({{"ic11", broken}}, E::invalid_png, "damaged cICP accepted");
+    const auto good = Labelled(picture, {Chunk("cICP", {12, 13, 0, 1})});
+    for (std::size_t cut = 8; cut < good.size(); ++cut) {
+        const auto partial = icns::Decode(Family({{"ic11", Raw(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(cut))}}));
+        if (partial) Check(false, "truncated PNG with cICP accepted");
+    }
+    // 16-bit PNG elements are rounded to eight bits and reported as such.
+    const auto wide = image::EncodeScalarPng16(16, 16, std::vector<std::uint16_t>(256, 0x8080));
+    result = Good({{"icp4", FromBytes(wide.bytes)}}, "16-bit PNG");
+    Check(result.image.sourceBitsPerChannel == 16 && result.image.rgba8[0] == 0x80 && result.image.rgba8[3] == 255, "16-bit PNG wrong");
+}
 void Encoding() {
     for (const auto& [side, type] : {std::pair{16u, "icp4"}, {32u, "ic11"}, {64u, "ic12"}, {128u, "ic07"}, {256u, "ic08"}, {512u, "ic09"}, {1024u, "ic10"}}) {
         const auto picture = Picture(side, side);
@@ -459,7 +525,7 @@ int main(int argc, char** argv) {
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(icns::revision).c_str()); return 0; }
     try {
         if (argc > 1) return Tool(argc, argv);
-        RunLength(); Argb(); Legacy(); Selection(); Structure(); Encoding(); Mutations(); Registry();
+        RunLength(); Argb(); Legacy(); Selection(); Structure(); ColourLabels(); Encoding(); Mutations(); Registry();
     } catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("ICNS format checks passed: %u\n", checks);
     return 0;

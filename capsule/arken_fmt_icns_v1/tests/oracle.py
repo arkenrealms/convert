@@ -176,6 +176,11 @@ if len(sys.argv) > 3:
                 entry = pillow.icns
                 reader = [IcnsImagePlugin.read_32t if kind == 'it32' else IcnsImagePlugin.read_32][0]
                 rgb = reader(entry.fobj, entry.dct[kind.encode()], (n, n, 1))['RGB']
+                if len(table[kind]) == n * n * 3:
+                    # Pillow takes any payload of this length for raw RGB, run-length or not;
+                    # `expected` above has already checked the run-length reading.
+                    count['rgb24 run-length data as long as raw data (Pillow misreads it)'] += 1
+                    continue
                 assert np.array_equal(np.array(rgb), got[..., :3]), (path, kind)
                 count['rgb24 also exact against Pillow'] += 1
 for key, value in sorted(count.items()):
