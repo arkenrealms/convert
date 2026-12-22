@@ -58,3 +58,7 @@ for mode, b in enumerate((6600, 8850, 12650, 14250, 15850, 18250, 19850, 23050, 
 nb, wb = speech(8000, 1.6), speech(16000, 1.6)
 narrowband(f"{root}/nb-7400-dtx.amr", 7400, nb, True)
 wideband(f"{root}/wb-12650-dtx.awb", 2, wb, True)
+# Hard-clipped speech drives the decoder's fixed-point arithmetic into saturation.
+clipped = np.clip(speech(16000, 0.8).astype(np.int64) * 60, -32768, 32767).astype(np.int16)
+wideband(f"{root}/wb-6600-clipped.awb", 0, clipped, False)
+wideband(f"{root}/wb-23850-clipped.awb", 8, clipped, False)
