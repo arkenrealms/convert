@@ -1,0 +1,23 @@
+{
+  "key": "arken_fmt_zip_v1",
+  "name": "Arken Format: ZIP archive",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only ZIP reading driven by the central directory (stored and deflate, ZIP64, UTF-8 and CP437 names, CRC-32 verified, encryption and overlaps rejected) and deterministic writing over the archive model.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [
+    "arken_fmt_tar_v1"
+  ],
+  "test_dependencies": [],
+  "external_dependencies": [
+    {
+      "recipe": "zlib-1.3.1-v1",
+      "scope": "private",
+      "components": [
+        "codec"
+      ],
+      "reason": "Pinned zlib-licensed zlib library units (no gz* file I/O) for raw DEFLATE inflation and deflation and CRC-32."
+    }
+  ]
+}

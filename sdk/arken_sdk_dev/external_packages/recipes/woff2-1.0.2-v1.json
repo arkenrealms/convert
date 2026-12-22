@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "woff2-1.0.2-v1",
+  "packageId": "woff2",
+  "upstreamVersion": "1.0.2",
+  "dependencyClass": "tracked-source",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "tracked-source",
+    "root": "sdk",
+    "path": "third_party/woff2",
+    "commit": "1bccf208bca986e53a647dfe4811322adb06ecf8",
+    "treeSha256": "0fb26680378881d8dd74b95f1a22d891ef61f29249c65b0915888c163890ec34",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "d42a3e363d99da22b860ab760faa37dfa9781d74c9f3ed634d05109081616513"
+      },
+      {
+        "path": "include/woff2/decode.h",
+        "sha256": "61f72631df4fef3594d42869fe793dbf0229e49007ca49edb496a5d466f63590"
+      },
+      {
+        "path": "include/woff2/encode.h",
+        "sha256": "8c978541026420191f0eb1b29ef025e27d2afe5d478d62143d498f3e0cb85b00"
+      },
+      {
+        "path": "include/woff2/output.h",
+        "sha256": "74e81096a81a890f78bb8331732d686dcc8cbcddaf30a654f5837441448661b2"
+      },
+      {
+        "path": "src/buffer.h",
+        "sha256": "a08c63f421d5b7a9ee1901d73b7553c1900f060b87b2aa5d234d57bd1a522f85"
+      },
+      {
+        "path": "src/font.cc",
+        "sha256": "11a479b093169b970a567bb65a09b88b8be20f66981c9d8e6612da8a03967403"
+      },
+      {
+        "path": "src/font.h",
+        "sha256": "bb429ec55cd821da59e15391583e2e08e14519e25f6349f5461515d7d7a428e1"
+      },
+      {
+        "path": "src/glyph.cc",
+        "sha256": "bb6fb431275974f79b51d166e92e342bc52d4d44f7efad25034f96ad8a637109"
+      },
+      {
+        "path": "src/glyph.h",
+        "sha256": "729dbeea190bde52a85953617209db8f86cbbf49468b825f2290f63d44da3311"
+      },
+      {
+        "path": "src/normalize.cc",
+        "sha256": "b67756025a2fcf1a04c2186246c045aa42b1d1a4c5f999d6edf38ac18883be9c"
+      },
+      {
+        "path": "src/normalize.h",
+        "sha256": "6a1a833fe888eef3d9c39fd6711f27a2991f45bf5e8d14b0a2782cf5025b9ab0"
+      },
+      {
+        "path": "src/port.h",
+        "sha256": "5d972808d797939c3ffd9918511f869b63e22f54c29f7d70996d59ac0303347f"
+      },
+      {
+        "path": "src/round.h",
+        "sha256": "ee898e4214da0a3d7cc9343bf0e0a2746a19c85f197a1ceb11ec50feecf09047"
+      },
+      {
+        "path": "src/store_bytes.h",
+        "sha256": "01a756e967ae40317c20abf85611c5437c73e96bb1521ac7d71c8ca406891131"
+      },
+      {
+        "path": "src/table_tags.cc",
+        "sha256": "e410b3da698a7d8f324d1062cf46cb8823c2dd35a51a14d4a4c491f681b4015f"
+      },
+      {
+        "path": "src/table_tags.h",
+        "sha256": "71e9f9d19769edf333431745f3f2fbdda06d15fdb1bf4fda5476ae79dd0d1240"
+      },
+      {
+        "path": "src/transform.cc",
+        "sha256": "16e6c8105181e5b2d12dab9fc4324ce11320035cd54b793ea61975d657b1c4f3"
+      },
+      {
+        "path": "src/transform.h",
+        "sha256": "f937b2bfddad2800498c98f467368ccfa5289f35c428a47267bdac46c67ff67d"
+      },
+      {
+        "path": "src/variable_length.cc",
+        "sha256": "312ae779051d6a58ba07b1d2ee3f67312d2bfe3b3d2b1826fddbffa303abdeb2"
+      },
+      {
+        "path": "src/variable_length.h",
+        "sha256": "0920156d67a1af76cde6a349b81dc42d488ff555bfe2fd92b990196419ce75b3"
+      },
+      {
+        "path": "src/woff2_common.cc",
+        "sha256": "f31ae8fbad4396a2566cdf454f5817928c615ecd9aa6d25b47698c1e6edc7e6b"
+      },
+      {
+        "path": "src/woff2_common.h",
+        "sha256": "6e3dfe560acc76b99d36ff17dc70c5cb1ae1e11ec6c0f2724e9decf1a2b828fb"
+      },
+      {
+        "path": "src/woff2_dec.cc",
+        "sha256": "d1d6390075cf6fdfabfc90bccc0feafcc9a64f36f1e1bfbdc48df80e919ee873"
+      },
+      {
+        "path": "src/woff2_enc.cc",
+        "sha256": "73b9178d8c17626170bfee3faa2c10f46e40b44e915640a277ff14e3d4f28975"
+      },
+      {
+        "path": "src/woff2_out.cc",
+        "sha256": "3bc9fb694b3e0d226408145f62290442c27b642ac6aa0e3602cb7764b06e5b0e"
+      }
+    ]
+  },
+  "patches": [
+    {
+      "path": "patches/generated/woff2-1.0.2/include/woff2/output.h",
+      "sha256": "236c3ac960ffe371bff7b7c382a709d88396b9f9ae37927a28e9387112230fe1",
+      "replacementPath": "include/woff2/output.h",
+      "expectedSourceSha256": "74e81096a81a890f78bb8331732d686dcc8cbcddaf30a654f5837441448661b2"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/buffer.h",
+      "sha256": "fea67790f387c5fa24c1753591ef8da6ee2eda6036882ceb357386184713c8ac",
+      "replacementPath": "src/buffer.h",
+      "expectedSourceSha256": "a08c63f421d5b7a9ee1901d73b7553c1900f060b87b2aa5d234d57bd1a522f85"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/font.cc",
+      "sha256": "40bf7eed99ebc45ceae8cb9533a89e4bb8d8bd98bc8f23b1e7753037beb99419",
+      "replacementPath": "src/font.cc",
+      "expectedSourceSha256": "11a479b093169b970a567bb65a09b88b8be20f66981c9d8e6612da8a03967403"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/glyph.cc",
+      "sha256": "ea87134e1bf3756f6ebaae0d946a870bd9dd3756db569985de3954db634ae1b9",
+      "replacementPath": "src/glyph.cc",
+      "expectedSourceSha256": "bb6fb431275974f79b51d166e92e342bc52d4d44f7efad25034f96ad8a637109"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/glyph.h",
+      "sha256": "d23b465aa8bccff3b0b72f79ea7b2fed119e950db1dbfbec8be18a6b1c69d817",
+      "replacementPath": "src/glyph.h",
+      "expectedSourceSha256": "729dbeea190bde52a85953617209db8f86cbbf49468b825f2290f63d44da3311"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/normalize.cc",
+      "sha256": "21802a0fa0b89e18c63b6accda16bfeda8d4084a7a3b71496282328db322735d",
+      "replacementPath": "src/normalize.cc",
+      "expectedSourceSha256": "b67756025a2fcf1a04c2186246c045aa42b1d1a4c5f999d6edf38ac18883be9c"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/store_bytes.h",
+      "sha256": "7476497ffd5a0d10b6cfaa7e99282d88621f992d79977f8e486d184fee67395f",
+      "replacementPath": "src/store_bytes.h",
+      "expectedSourceSha256": "01a756e967ae40317c20abf85611c5437c73e96bb1521ac7d71c8ca406891131"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/transform.cc",
+      "sha256": "94dac0e7bc140d26483372964826429c6500a404432191541104fd78bd1cb87a",
+      "replacementPath": "src/transform.cc",
+      "expectedSourceSha256": "16e6c8105181e5b2d12dab9fc4324ce11320035cd54b793ea61975d657b1c4f3"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/woff2_common.cc",
+      "sha256": "f37311e6f107466e4a80591d1a317061fb1e49135f2946a40c96e30b4dd1d4e3",
+      "replacementPath": "src/woff2_common.cc",
+      "expectedSourceSha256": "f31ae8fbad4396a2566cdf454f5817928c615ecd9aa6d25b47698c1e6edc7e6b"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/woff2_common.h",
+      "sha256": "5b432b77a24872bce08dc1284ccb355e8c32a5adf1316ad0f33a8edaeeb87af0",
+      "replacementPath": "src/woff2_common.h",
+      "expectedSourceSha256": "6e3dfe560acc76b99d36ff17dc70c5cb1ae1e11ec6c0f2724e9decf1a2b828fb"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/woff2_dec.cc",
+      "sha256": "805ef6cda468e2c4ca898d3f56bf666001bc70fc7aa9eb0e68d1379630e9e594",
+      "replacementPath": "src/woff2_dec.cc",
+      "expectedSourceSha256": "d1d6390075cf6fdfabfc90bccc0feafcc9a64f36f1e1bfbdc48df80e919ee873"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/woff2_enc.cc",
+      "sha256": "fe8c1159875617ab9a4204896a64e2fa4367a31d353474c805c81beeb0168f64",
+      "replacementPath": "src/woff2_enc.cc",
+      "expectedSourceSha256": "73b9178d8c17626170bfee3faa2c10f46e40b44e915640a277ff14e3d4f28975"
+    },
+    {
+      "path": "patches/generated/woff2-1.0.2/src/woff2_out.cc",
+      "sha256": "b1d31d83acf89c62596cffb70c7e24d6becd738620ed930fdd93868588fa2f75",
+      "replacementPath": "src/woff2_out.cc",
+      "expectedSourceSha256": "3bc9fb694b3e0d226408145f62290442c27b642ac6aa0e3602cb7764b06e5b0e"
+    }
+  ],
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "MIT",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "d42a3e363d99da22b860ab760faa37dfa9781d74c9f3ed634d05109081616513"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "common",
+      "target": "arken::external_woff2_common_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "include"
+      ],
+      "sources": [
+        "src/table_tags.cc",
+        "src/variable_length.cc",
+        "src/woff2_common.cc"
+      ],
+      "compileFeatures": [
+        "cxx_std_17"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ]
+    },
+    {
+      "name": "dec",
+      "target": "arken::external_woff2_dec_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "include"
+      ],
+      "sources": [
+        "src/woff2_dec.cc",
+        "src/woff2_out.cc"
+      ],
+      "compileFeatures": [
+        "cxx_std_17"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ],
+      "linkLibraries": [
+        "arken::external_woff2_common_v1",
+        "arken::external_brotli_dec_v1"
+      ]
+    },
+    {
+      "name": "enc",
+      "target": "arken::external_woff2_enc_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "include"
+      ],
+      "sources": [
+        "src/font.cc",
+        "src/glyph.cc",
+        "src/normalize.cc",
+        "src/transform.cc",
+        "src/woff2_enc.cc"
+      ],
+      "compileFeatures": [
+        "cxx_std_17"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ],
+      "linkLibraries": [
+        "arken::external_woff2_common_v1",
+        "arken::external_brotli_enc_v1"
+      ]
+    }
+  ],
+  "dependencies": [
+    "brotli-1.1.0-v1"
+  ]
+}

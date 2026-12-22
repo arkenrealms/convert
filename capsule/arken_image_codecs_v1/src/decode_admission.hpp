@@ -7,7 +7,7 @@ inline DecodeError AdmitDecode(Format format,Bytes bytes,DecodeOptions const& op
     const bool tiledPng=options.resourceProfile==RasterProfile::tiledPngImport&&format==Format::png;
     if((!tiledPng&&!ValidProfile(options.resourceProfile,format))
         ||!options.maximumPixels||options.maximumPixels>DecodePixelCeiling(options.resourceProfile,format)
-        ||!options.maximumDimension||options.maximumDimension>8192)return DecodeError::resource_limit;
+        ||!options.maximumDimension||options.maximumDimension>DimensionCeiling(options.resourceProfile))return DecodeError::resource_limit;
     return DecodeError::none;
 }
 }

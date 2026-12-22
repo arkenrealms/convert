@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "tinyexr-1.0.13-v1",
+  "packageId": "tinyexr",
+  "upstreamVersion": "1.0.13",
+  "dependencyClass": "tracked-source",
+  "supportedPlatforms": ["macos", "linux", "web"],
+  "source": {
+    "kind": "tracked-source",
+    "root": "sdk",
+    "path": "third_party/tinyexr",
+    "commit": "4946b5d92e13bcc8102ac2c8efd129596a90bf75",
+    "treeSha256": "ce2318230a72f944eb87dc974ca8cd9756a901bd2e9c207ad08b43a9631dba99",
+    "files": [
+      {"path":"tinyexr.h","sha256":"56e041e8ca7e76748d1730790b11c5f5daa5fe03c18cf371ded1e672bec49dbb"},
+      {"path":"exr_reader.hh","sha256":"9e0bfef0487b9c3082165b2a637c75ef91d9fcc4aa55a5f32eb97f77db19f99b"},
+      {"path":"streamreader.hh","sha256":"81f2d1502930ca9ca9957e7607c2a7924d3ef2fe4b08b1a4001245dc6d3fefb6"},
+      {"path":"LICENSE","sha256":"b90388aaadc2b6f77a5c01278697a2a0539eab471a3befc6a081728becdc3390"}
+    ]
+  },
+  "adapter": {"kind":"header-only","version":1},
+  "license": {"spdx":"BSD-3-Clause","distribution":"redistributable","files":[{"path":"LICENSE","sha256":"b90388aaadc2b6f77a5c01278697a2a0539eab471a3befc6a081728becdc3390"}]},
+  "components": [{"name":"decoder","target":"arken::external_tinyexr_v1","kind":"interface","systemIncludeDirectories":["."],"compileDefinitions":["TINYEXR_USE_MINIZ=0","TINYEXR_USE_STB_ZLIB=1","TINYEXR_USE_THREAD=0","TINYEXR_USE_OPENMP=0","TINYEXR_USE_PIZ=1","TINYEXR_USE_ZFP=0"]}],
+  "dependencies": []
+}

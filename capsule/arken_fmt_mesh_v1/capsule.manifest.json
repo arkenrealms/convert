@@ -1,0 +1,12 @@
+{
+  "key": "arken_fmt_mesh_v1",
+  "name": "Arken Format: triangle meshes (STL, OBJ, PLY, OFF)",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only STL, Wavefront OBJ, PLY and OFF decode and encode over an indexed triangle mesh model with optional per-vertex normals, texture coordinates and colours, registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

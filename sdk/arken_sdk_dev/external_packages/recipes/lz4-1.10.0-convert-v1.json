@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "lz4-1.10.0-convert-v1",
+  "packageId": "lz4",
+  "upstreamVersion": "1.10.0",
+  "dependencyClass": "source-package",
+  "supportedPlatforms": [
+    "macos",
+    "linux",
+    "web"
+  ],
+  "source": {
+    "kind": "archive",
+    "urls": [
+      "https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz"
+    ],
+    "sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+    "subdirectory": "lz4-1.10.0",
+    "files": [
+      {
+        "path": "lib/LICENSE",
+        "sha256": "8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c"
+      },
+      {
+        "path": "lib/lz4.c",
+        "sha256": "9396f7de527bc8435de9c7569fb7998e56545a84b4f3c2d808c0235c01774539"
+      },
+      {
+        "path": "lib/lz4hc.c",
+        "sha256": "126cafafdb91767e6e55238298a910903851b35b2cee27ce80ae2280469ee232"
+      },
+      {
+        "path": "lib/lz4frame.c",
+        "sha256": "44f421bea199c7f11da263c717f063228cd2c8c05a8384d327b49cc81ccfbac4"
+      },
+      {
+        "path": "lib/xxhash.c",
+        "sha256": "b667033dc735fb5ea5648e0a61a2e065e5ef5bbda53669730063bd856c643c48"
+      },
+      {
+        "path": "lib/lz4.h",
+        "sha256": "26b82efc53d1570f3b54eef02e9c4764c1ad374ff03cac04e2ced5ea4d4c552f"
+      },
+      {
+        "path": "lib/lz4hc.h",
+        "sha256": "e43824e8a9ba16f54100c4ccbccfa5782a858ca9ab83c48aac303fea3e76e21e"
+      },
+      {
+        "path": "lib/lz4frame.h",
+        "sha256": "b845db4b7ee1bfa64b8f641a94f62e7f636a8b5d673cc61766413782283aaad1"
+      },
+      {
+        "path": "lib/lz4frame_static.h",
+        "sha256": "31ab72a6e97e4fa0bedd4420d24a3f1f8024cbfa1d8ffad88c87cbb4e04f769d"
+      },
+      {
+        "path": "lib/xxhash.h",
+        "sha256": "aefdd236f35130495c18764cabed3f7b216906855fc5e6a9025cd2040bc84444"
+      }
+    ],
+    "maxArchiveBytes": 4194304,
+    "maxEntries": 1024,
+    "maxExtractedBytes": 16777216,
+    "allowSafeSymlinks": false
+  },
+  "adapter": {
+    "kind": "selected-sources",
+    "version": 1
+  },
+  "license": {
+    "spdx": "BSD-2-Clause",
+    "distribution": "redistributable",
+    "files": [
+      {
+        "path": "lib/LICENSE",
+        "sha256": "8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "codec",
+      "target": "arken::external_lz4_v1",
+      "kind": "static",
+      "systemIncludeDirectories": [
+        "lib"
+      ],
+      "sources": [
+        "lib/lz4.c",
+        "lib/lz4hc.c",
+        "lib/lz4frame.c",
+        "lib/xxhash.c"
+      ],
+      "compileFeatures": [
+        "c_std_99"
+      ],
+      "compileOptions": [
+        "-ffp-contract=off"
+      ],
+      "compileDefinitions": [
+        "XXH_NAMESPACE=LZ4_"
+      ]
+    }
+  ],
+  "dependencies": []
+}

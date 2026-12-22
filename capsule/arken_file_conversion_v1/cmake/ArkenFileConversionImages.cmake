@@ -27,7 +27,17 @@ function(arken_add_file_conversion_standalone_media)
     target_link_libraries(arken_file_conversion_documents_v1 PUBLIC arken_file_conversion_images_v1 arken_document_extraction_v1)
     add_library(arken_file_conversion_markup_v1 STATIC "${owner}/src/markup.cpp")
     target_link_libraries(arken_file_conversion_markup_v1 PUBLIC arken_file_conversion_images_v1 arken_markup_conversion_v1)
-    foreach(target IN ITEMS arken_file_conversion_audio_v1 arken_file_conversion_documents_v1 arken_file_conversion_markup_v1)
+    # Format registry: the owners above as built-in formats, per-family limits and the
+    # validated assembly of built-ins plus format capsules (formats.hpp).
+    add_library(arken_file_conversion_formats_v1 STATIC "${owner}/src/formats.cpp" "${owner}/src/format_sniffers.cpp"
+        "${owner}/src/format_samples.cpp")
+    target_link_libraries(arken_file_conversion_formats_v1 PUBLIC arken_format_contract_v1 arken_file_conversion_audio_v1
+        arken_file_conversion_documents_v1 arken_file_conversion_markup_v1)
+    if(ARKEN_IMAGE_CODECS_V1_HEIF) # Without the decoder the heic and avif formats are not registered.
+        target_compile_definitions(arken_file_conversion_formats_v1 PRIVATE ARKEN_IMAGE_HEIF_DECODER=1)
+    endif()
+    foreach(target IN ITEMS arken_file_conversion_audio_v1 arken_file_conversion_documents_v1 arken_file_conversion_markup_v1
+            arken_file_conversion_formats_v1)
         target_compile_features(${target} PUBLIC cxx_std_20)
         target_include_directories(${target} PUBLIC "${owner}/..")
         if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
@@ -45,6 +55,14 @@ function(arken_add_file_conversion_image_tests)
     add_test(NAME FileConversion.Version COMMAND arken-file-conversion-tests --version --invalid)
     set_tests_properties(FileConversion.Native PROPERTIES TIMEOUT 120)
     set_tests_properties(FileConversion.Version PROPERTIES TIMEOUT 5 PASS_REGULAR_EXPRESSION "r4327")
+    add_executable(arken-number-text-tests "${owner}/tests/number_text_tests.cpp")
+    target_compile_features(arken-number-text-tests PRIVATE cxx_std_20)
+    target_include_directories(arken-number-text-tests PRIVATE "${owner}/..")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        target_compile_options(arken-number-text-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+    add_test(NAME FileConversion.NumberText COMMAND arken-number-text-tests)
+    set_tests_properties(FileConversion.NumberText PROPERTIES TIMEOUT 120)
     if(TARGET arken_file_conversion_audio_v1)
         add_executable(arken-file-conversion-media-tests "${owner}/tests/media_tests.cpp")
         target_link_libraries(arken-file-conversion-media-tests PRIVATE arken_file_conversion_audio_v1

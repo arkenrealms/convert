@@ -436,6 +436,20 @@ void prepare(const fs::path& root){
  call("epub_to_markdown",{{"source_path","inputs/drm.epub"},{"output_path","outputs/drm.md"}},"toolError",std::string(D::ErrorMessage(D::TextDocumentError::epub_drm)));
  call("odt_to_txt",{{"source_path","inputs/sheet.ods"},{"output_path","outputs/wrong-kind.txt"}},"toolError",std::string(D::ErrorMessage(D::TextDocumentError::odf_wrong_kind)));
  write(root/"files/inputs/object.json",docx_fixture::Bytes("{\"a\":[1]}"));
+ // Sheet names come from the file and have no length limit in ODS: a reply above the transport's
+ // 4 MiB must be a typed failure that writes nothing, not the end of the server. convert_file
+ // bounds its report instead and converts.
+ std::string tables;for(int i=0;i<5;++i)tables+="<table:table table:name=\"n"+std::to_string(i)+std::string(600000,'y')+"\"><table:table-row><table:table-cell office:value-type=\"string\"><text:p>k</text:p></table:table-cell></table:table-row></table:table>";
+ write(root/"files/inputs/long-names.ods",docx_fixture::Bytes(P::Ods(tables)));
+ call("ods_to_csv",{{"source_path","inputs/long-names.ods"},{"output_path","outputs/long-names-typed.csv"}},"toolError","nothing was written. (reply_limit)");
+ Json names=Json::array();for(int i=0;i<5;++i)names.push_back("n"+std::to_string(i)+std::string(1019,'y')+"...");
+ converted("convert_file",{{"source_path","inputs/long-names.ods"}},"outputs/long-names.csv",docx_fixture::Bytes("k\n"),{{"lossy",true},{"report",Json{{"columns",1},{"formulas",0},{"formulas_without_value",0},{"input_format_source","name"},
+  {"merged_ranges",0},{"ragged_rows",0},{"rows",1},{"selected_sheet",0},{"sheet_count",5},{"sheet_names",names},{"trimmed_repeated_cells",0},{"trimmed_repeated_rows",0}}.dump()}});
+ // Text from the file keeps its type whatever it looks like.
+ tables.clear();for(const char* name:{"42","true"})tables+=std::string("<table:table table:name=\"")+name+"\"><table:table-row><table:table-cell office:value-type=\"string\"><text:p>k</text:p></table:table-cell></table:table-row></table:table>";
+ write(root/"files/inputs/number-names.ods",docx_fixture::Bytes(P::Ods(tables)));
+ converted("convert_file",{{"source_path","inputs/number-names.ods"}},"outputs/number-names.csv",docx_fixture::Bytes("k\n"),{{"report",Json{{"columns",1},{"formulas",0},{"formulas_without_value",0},{"input_format_source","name"},
+  {"merged_ranges",0},{"ragged_rows",0},{"rows",1},{"selected_sheet",0},{"sheet_count",2},{"sheet_names",{"42","true"}},{"trimmed_repeated_cells",0},{"trimmed_repeated_rows",0}}.dump()}});
  call("json_to_csv",{{"source_path","inputs/object.json"},{"output_path","outputs/object.csv"}},"toolError",std::string(T::ErrorMessage(T::Error::json_not_table)));
  call("xlsx_to_csv",{{"source_path","inputs/book.xlsx"},{"output_path","outputs/nope.csv"},{"sheet_name","Nope"}},"toolError",std::string(T::ErrorMessage(T::Error::sheet_not_found)));
  write(root/"files/inputs/macro.xlsx",docx_fixture::Bytes(P::Xlsx({{"S","","<sheetData/>"}},{},"application/vnd.ms-excel.sheet.macroEnabled.main+xml")));
@@ -558,9 +572,11 @@ void verify(const fs::path& root){
   if(kind=="catalogue"){
    std::set<std::string> names;for(const auto& tool:result.at("tools")){
     const std::string name=tool.at("name");names.insert(name);const auto& properties=tool.at("inputSchema").at("properties");
-    check(properties.contains("source_path"),"path schema absent");
+    // The two inspection tools write nothing; list_formats does not even read a file.
+    const bool readOnly=name=="list_formats"||name=="identify_file";
+    check(properties.contains("source_path")==(name!="list_formats"),"path schema absent");
     check(!properties.contains("file_token"),"hosted capability leaked");
-    check(tool.at("annotations").at("idempotentHint")==false,"unsafe idempotence hint");
+    check(tool.at("annotations").at("idempotentHint")==readOnly&&tool.at("annotations").at("readOnlyHint")==readOnly,"unsafe idempotence hint");
     const bool imageOptions=name=="convert_image"||name=="png_to_jpeg"||name=="bmp_to_jpeg"||name=="webp_to_jpeg"||name=="png_to_webp"||name=="png_to_tiff";
     check(properties.contains("webp_quality")==imageOptions&&properties.contains("tiff_deflate")==imageOptions,name+": option schema");
     // Each new option appears exactly on the tools it applies to.
@@ -597,9 +613,10 @@ void verify(const fs::path& root){
     "pptx_to_txt","pptx_to_markdown","odt_to_txt","odt_to_markdown","odp_to_txt","odp_to_markdown","epub_to_txt","epub_to_markdown",
     "convert_markup","html_to_markdown","markdown_to_html","srt_to_vtt","vtt_to_srt",
     "aiff_to_wav","aiff_to_flac","wav_to_aiff","flac_to_aiff",
-    "wav_to_mp3","mp3_to_wav","wav_to_opus","opus_to_wav","wav_to_vorbis","vorbis_to_wav","flac_to_mp3"},
-    "exactly fifty-four tools required");
-   check(names.size()==54,"tool count");
+    "wav_to_mp3","mp3_to_wav","wav_to_opus","opus_to_wav","wav_to_vorbis","vorbis_to_wav","flac_to_mp3",
+    "convert_file","list_formats","identify_file"},
+    "exactly fifty-seven tools required");
+   check(names.size()==57,"tool count");
   }
   if(kind=="converted"){
    const auto& data=test.at("data");const auto& value=result.at("structuredContent");const auto output=data.at("output").get<std::string>();
@@ -618,11 +635,11 @@ void verify(const fs::path& root){
  std::size_t outputs=0;for(const auto& entry:fs::directory_iterator(root/"files/outputs")){(void)entry;++outputs;}
  check(outputs==conversions,"failed request created an output");
  for(const auto& entry:fs::recursive_directory_iterator(root/"files"))check(!entry.path().filename().string().starts_with(".arken-write-"),"temporary stage leaked");
- std::cout<<"PASS "<<index<<" real stdio responses; all 54 tools,"<<converted
+ std::cout<<"PASS "<<index<<" real stdio responses; all 54 typed tools,"<<converted
   <<" conversions with exact files, hashes and reported metadata; codec-owner reasons; no overwrite or escape\n";
 }
 int main(int argc,char** argv){
- for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--version"){std::cout<<"arken-convert-command-tests-r6262\n";return 0;}
+ for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--version"){std::cout<<"arken-convert-command-tests-r8538\n";return 0;}
  try{check(argc==3,"expected --prepare or --verify and fresh proof path");const std::string_view mode=argv[1];
   if(mode=="--prepare")prepare(argv[2]);else if(mode=="--verify")verify(argv[2]);else throw std::runtime_error("unknown proof operation");return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

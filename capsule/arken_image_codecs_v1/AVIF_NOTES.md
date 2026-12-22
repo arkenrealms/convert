@@ -2,10 +2,11 @@
 
 Status: native wrapper (`src/avif.cpp`: `DecodeImage(Format::avif, ...)` and
 `EncodeImage(Format::avif, ...)`) with its native qualification test
-(`tests/avif_tests.cpp`, ctest `ArkenImageCodecsV1.Avif`). AVIF is **not** admitted to any product
-surface: it is absent from `source_formats.hpp` (where it stays preview-only), from
-`SupportsStandaloneInput`/output, the `conversion_files.v1` schema, the standalone MCP commands
-and the README. Nothing here is a release, a browser result or a conversion command.
+(`tests/avif_tests.cpp`, ctest `ArkenImageCodecsV1.Avif`). AVIF is available in the optional HEIF build
+by one product surface: the universal `convert_file` tool of the standalone server, through the
+format registry (`avif`, decode and encode). It is absent from `source_formats.hpp` (where it
+stays preview-only), from `SupportsStandaloneInput`/output, from the typed tools and from the
+hosted and browser profiles.
 
 Build: compiled only with `ARKEN_IMAGE_CODECS_V1_HEIF` (same define, `ARKEN_IMAGE_HEIF_DECODER`, as
 HEIC), over the one combined libheif instance `libheif-1.23.7-hevc-av1-v1`
@@ -63,7 +64,8 @@ other value is `invalid_options` for every format, like `jpegQuality`).
   6 (lossy), full range. No ICC, Exif or XMP is written (no metadata is carried).
 - **Determinism and bounds:** one encoder thread, fixed speed 6; identical input gives identical
   bytes (tested). `maximumOutputBytes` is enforced on the written file (`output_limit`, no partial
-  bytes); pixel and dimension ceilings are the bounded profile's (8 Mi pixels, 8192), and
+  bytes); pixel ceilings are the caller's profile's (8 Mi bounded, 64 Mi photographic) and a side
+  above 8192 is `invalid_dimensions`, because the pinned libaom would not decode the result;
   `largeRaster` / JPEG-only alpha policies are `invalid_options`.
 
 ## 4. Qualified on this host (Linux x86-64, GCC 13.3, native only)
@@ -90,10 +92,24 @@ other value is `invalid_options` for every format, like `jpegQuality`).
   increasing with quality (thresholds 26/32 dB). Opaque input writes no alpha. Quality 0/101/1000
   rejected, 1 and 100 accepted; exact output limit accepted, one byte less `output_limit`.
 
+### 4.1 Large images through the registry
+
+Linux x86-64, Release, one run each on a loaded machine: CPU seconds and peak resident memory of
+a process that runs one registry conversion. References are Pillow 13.0.0 with libavif 1.4.2.
+
+| Conversion | Result | CPU | Peak |
+| --- | --- | --- | --- |
+| 4032x3024 libavif AVIF to PNG | 45.5 dB RGB, 59.7 dB luma against Pillow (chroma upsampling differs) | 4.5 s | 196 MiB |
+| 6000x4000 libavif AVIF to PNG | 47.2 dB RGB | 8.9 s | 369 MiB |
+| 8000x8000 libavif AVIF to PNG | 48.7 dB RGB | 18.8 s | 942 MiB |
+| 4032x3024 PNG to lossless AVIF | Pillow and this decoder reproduce the pixels exactly | 23.3 s | 638 MiB |
+| 4032x3024 PNG to lossy AVIF, quality 60 | 40.7 dB RGBA in Pillow | 15.0 s | 457 MiB |
+| 8000x8000 PNG to lossy AVIF, quality 60 | 47.1 dB RGBA in Pillow | 52.4 s | 2220 MiB |
+
 ## 5. NOT qualified
 
-- **Independent interoperability:** no outside encoder's AVIF beyond the libheif test files, and
-  no outside decoder (browser, libavif, dav1d) has opened this encoder's output.
+- **Independent interoperability:** libavif (through Pillow) reads this encoder's output and wrote
+  the inputs of section 4.1; no browser and no camera file has been tried.
 - **Alpha decode fixtures:** the pinned trees contain no non-`mini` AVIF with alpha; alpha decode
   is proven only on this encoder's own output.
 - **Grids:** no AV1 grid fixture exists in the pinned trees; grid admission is the shared HEIC
@@ -101,8 +117,7 @@ other value is `invalid_options` for every format, like `jpegQuality`).
 - **10/12-bit, HDR, gain maps, `clli`/`mdcv`:** rejected, not converted.
 - **Colour on real AVIF:** ICC/P3/BT.2020 handling is shared code qualified on HEIC fixtures,
   not on AVIF files; no AVIF with ICC or wide-gamut NCLX was decoded.
-- **Real-world files:** phone/camera/browser-exported AVIF, large images (12 MP decode or encode
-  time and memory in pure-C libaom), multi-layer (`a1lx`/`lsel`) and progressive AVIF.
+- **Real-world files:** phone/camera/browser-exported AVIF, multi-layer (`a1lx`/`lsel`) and progressive AVIF.
 - **Browser/Wasm:** not built; native/Wasm parity unproven.
 - **macOS/Clang:** not built here.
 - **Distribution:** libheif LGPL obligations (as for HEIC) plus libaom BSD-2 and the AOM Patent

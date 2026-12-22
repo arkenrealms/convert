@@ -1,0 +1,9 @@
+{
+  "key": "arken_format_contract_v1",
+  "name": "Arken Format Contract",
+  "version": "1.0.0",
+  "description": "Public C++ conversion models, registry and locale-independent number formatting.",
+  "public_dependencies": [],
+  "private_dependencies": [],
+  "test_dependencies": []
+}

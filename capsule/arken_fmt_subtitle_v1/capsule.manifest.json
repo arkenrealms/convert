@@ -1,0 +1,12 @@
+{
+  "key": "arken_fmt_subtitle_v1",
+  "name": "Arken Format: subtitles",
+  "version": "1.0.0",
+  "description": "Format capsule: bounded memory-only subtitle readers and writers (ASS/SSA, SBV, TTML, LRC, MicroDVD with SubViewer and MPL2 input, plus cue-level SRT and WebVTT) over the timed cue model, registered with the standalone converter's format registry.",
+  "public_dependencies": [
+    "arken_format_contract_v1"
+  ],
+  "private_dependencies": [],
+  "test_dependencies": [],
+  "external_dependencies": []
+}

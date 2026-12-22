@@ -7,6 +7,8 @@
 #include "arken/files/workspace/v1/native_files.hpp"
 #include "arken/digest/v1/digest.hpp"
 #include "arken_schema_generated/command-json.hpp"
+#include "format_catalogue.hpp"
+#include <algorithm>
 #include <array>
 #include <limits>
 
@@ -20,7 +22,7 @@ namespace A=arken::audio::v1;
 namespace D=arken::document::v1;
 namespace T=arken::document::v1::tabular;
 namespace M=arken::markup::v1;
-using Json=mcp::Json;
+namespace R=arken::file_conversion::v1::registry;
 namespace {
 // Each family is admitted by its own conversion-owner profile with its own limits; the
 // descriptions below state what that profile actually does, including what it leaves out.
@@ -36,7 +38,7 @@ constexpr Pair pairs[]{
  {10,I::Format::webp,I::Format::jpeg,"Convert WebP to JPEG. An animation converts its first frame only; source_frames reports the frame count. An embedded ICC profile is applied; Exif and XMP are ignored. jpeg_quality is 1-100 (default 95). Transparency requires alpha_policy=flatten_white. Uses relative source_path and a new output_path."},
  {11,I::Format::png,I::Format::webp,"Convert PNG to WebP. Lossless by default: exact RGBA, including the colour of transparent pixels. webp_lossless=false writes lossy VP8 at webp_quality (1-100, default 90) with exact alpha. Metadata is not written. Uses relative source_path and a new output_path."},
  {12,I::Format::gif,I::Format::png,"Convert the first frame of a GIF to PNG. An animated GIF yields one frame, never a sequence; source_frames reports how many frames the file holds. Uses relative source_path and a new output_path."},
- {13,I::Format::tiff,I::Format::png,"Convert TIFF to PNG using the first page; source_frames reports the page count. Classic and BigTIFF; strips or tiles; chunky or planar; none, LZW, Deflate, PackBits or JPEG compression; orientation applied. Gray, palette, RGB, CMYK and YCbCr with ICC profiles applied; 16-bit samples are rounded to 8 bits. CCITT, old-style JPEG, floating-point and Lab TIFF are rejected. Uses relative source_path and a new output_path."},
+ {13,I::Format::tiff,I::Format::png,"Convert TIFF to PNG using the first page; source_frames reports the page count. Classic and BigTIFF; strips or tiles; chunky or planar; none, LZW, Deflate, PackBits, JPEG or CCITT (Modified Huffman, Group 3, Group 4) compression, and old-style JPEG when the file holds one complete JPEG stream; orientation applied. Gray, bilevel, palette, RGB, CMYK and YCbCr with ICC profiles applied; 16-bit samples are rounded to 8 bits. Floating-point and Lab TIFF are rejected. Uses relative source_path and a new output_path."},
  {14,I::Format::png,I::Format::tiff,"Convert PNG to an RGBA TIFF. Uncompressed by default; tiff_deflate=true writes Deflate with a horizontal predictor. Transparency is preserved. Uses relative source_path and a new output_path."},
  {15,I::Format::ico,I::Format::png,"Convert a Windows ICO or CUR to PNG using its largest rendition (largest area, then deepest colour); source_frames reports the rendition count. AND masks become transparency; cursor hotspots are ignored. Uses relative source_path and a new output_path."},
  {16,I::Format::png,I::Format::ico,"Convert a PNG of at most 256x256 pixels to a single-image ICO. Larger images are rejected, never resized. Uses relative source_path and a new output_path."}
@@ -155,7 +157,23 @@ constexpr const char* markupDescription=
  "subtitle conversion keeps cue times, text and b/i/u, and drops cue settings, identifiers, styles, regions and notes. Each drop is counted in the result. "
  "UTF-8 only. Limits: 8 MiB input and output. Existing files are never overwritten.";
 
-enum class Family {image,audio,document,table,markup,unknown};
+// Universal tools over the format registry, ids 56-58. What they reach is data (list_formats),
+// so these descriptions never enumerate formats.
+constexpr const char* convertFileDescription=
+ "Convert a file between any two registered formats; list_formats says which pairs exist and which options each accepts. "
+ "input_format and output_format are format ids; when omitted they come from the file names. Without input_format the content is checked too: when the format the name suggests has a content signature that is missing and the content matches exactly one other format, the content decides; a name whose format has no signature (such as csv or txt) is kept; a source name without a known extension is identified by its content alone (rejected when no format or several match). An explicit input_format is always obeyed. "
+ "options is text holding one JSON object whose values are strings, numbers or booleans, for example {\"jpeg_quality\":80}; an option that no step of the conversion declares is rejected. "
+ "The result names the route, whether writing was lossy (the output format cannot reproduce everything that was read) and report, text holding a JSON object of what was read, selected, dropped or approximated; reading may already select or round, for example one frame of several (source_frames). "
+ "report always holds input_format_source (argument, name or content), name_format when the content overruled the source name, and output_extension_format when the output name has the extension of another format than output_format. "
+ "Other report values are JSON strings, except whole numbers and true/false under the built-in formats' count and flag names (such as rows, width, sample_rate, lossy_output) and names ending in _dropped or _count. "
+ "Limits depend on the source format's family (maximum_source_bytes in list_formats). Uses relative source_path and a new output_path. Existing files are never overwritten.";
+constexpr const char* listFormatsDescription=
+ "List every format convert_file supports as JSON text: id, name, family, extensions, media type, whether it can be read and written, the formats each converts to, and the options and profile notes of every reader, writer, direct conversion and processing step. "
+ "family limits the list to one family, such as image, audio, document, table or archive. Reads no files.";
+constexpr const char* identifyFileDescription=
+ "Identify a file inside the selected folder: the format ids its content signature matches, the format its name suggests, the union of both, its size and SHA-256. A match means plausible, not validated; text formats often have no signature. Nothing is written.";
+
+enum class Family {image,audio,document,table,markup,convertFile,listFormats,identifyFile,unknown};
 Family family(std::uint32_t command) {
  if(command==2)return Family::image;
  for(const auto& p:pairs)if(p.id==command)return Family::image;
@@ -167,6 +185,9 @@ Family family(std::uint32_t command) {
  for(const auto& p:tablePairs)if(p.id==command)return Family::table;
  if(command==40)return Family::markup;
  for(const auto& p:markupPairs)if(p.id==command)return Family::markup;
+ if(command==56)return Family::convertFile;
+ if(command==57)return Family::listFormats;
+ if(command==58)return Family::identifyFile;
  return Family::unknown;
 }
 std::vector<mcp::ToolPresentation> presentations() {
@@ -180,18 +201,31 @@ std::vector<mcp::ToolPresentation> presentations() {
  for(const auto& p:tablePairs)result.push_back({p.id,false,false,false,p.description});
  result.push_back({40,false,false,false,markupDescription});
  for(const auto& p:markupPairs)result.push_back({p.id,false,false,false,p.description});
+ result.push_back({56,false,false,false,convertFileDescription});
+ result.push_back({57,true,false,false,listFormatsDescription});
+ result.push_back({58,true,false,false,identifyFileDescription});
  return result;
+}
+// The schema language keys every request model by a required field, but listing everything
+// needs no argument: list_formats publishes `family` as optional and treats its absence as "all".
+const std::string& commandCatalog() {
+ static const auto value=[] {
+  auto result=Json::parse(S::commandCatalog);bool relaxed=false;
+  for(auto& command:result.at("commands"))if(command.at("commandId")==57)relaxed=command.at("inputSchema").erase("required")==1;
+  J::require(relaxed,"list_formats schema");return result.dump();
+ }();return value;
 }
 const mcp::Server& server() {
  static const auto value=[] {
-  mcp::ServerDescription d{"Arken Convert","r6262",
+  mcp::ServerDescription d{"Arken Convert","r8538",
    "Convert images, audio (WAV, FLAC and AIFF losslessly; Ogg Vorbis, Ogg Opus and MP3 as labelled lossy formats), documents (DOCX, RTF, PPTX, ODT, ODP, EPUB to text or Markdown), tables (CSV, TSV, JSON, XLSX, ODS to CSV, TSV or JSON) "
-   "and markup (HTML and Markdown, SRT and WebVTT) inside the launch-selected folder. Paths are relative; parents must exist. "
-   "Output files are created exclusively, never overwritten; sources are never modified. Limits differ by family: 8 MiB images, 64 MiB audio, 32 MiB documents and tables, 8 MiB markup. "
+   "and markup (HTML and Markdown, SRT and WebVTT) inside the launch-selected folder. "
+   "convert_file reaches every registered format, including ones without a dedicated tool; list_formats enumerates them and identify_file recognises a file. Paths are relative; parents must exist. "
+   "Output files are created exclusively, never overwritten; sources are never modified. Limits differ by family: 8 MiB images (64 MiB through convert_file), 64 MiB audio, 32 MiB documents and tables, 8 MiB markup. "
    "Results state what a conversion did not carry: source_frames for multi-frame images, skipped_metadata, channel_mask_dropped and the lossy and encoder-delay labels for audio, excluded_* counts for documents, "
    "formulas and merged ranges for tables, dropped and degraded counts for markup. "
    "Discovery is free of filesystem effects. No upload, account, network or payment is required.",
-   S::commandCatalog,presentations()};
+   commandCatalog(),presentations()};
   d.toolNameStyle=mcp::ToolNameStyle::familyLocal;return mcp::Server(std::move(d));
  }();return value;
 }
@@ -301,6 +335,11 @@ std::string conversionMessage(const C::MarkupResult& converted) {
  if(converted.line)message.append(" (line ").append(std::to_string(converted.line)).append(")");
  return message;
 }
+// The stdio transport ends the session on a larger reply, and names taken from a source file
+// decide the size of some results, so every variable reply is measured before it is sent.
+bool deliverable(const Json& reply) {
+ return reply.at("body").get_ref<const std::string&>().size()<=mcp::maximumConfiguredCatalogBytes;
+}
 std::string digest(std::span<const std::byte> bytes) {
  const auto value=arken::digest::v1::sha256(bytes);std::array<char,71> hash{};
  J::require(value&&arken::digest::v1::format_sha256(*value,hash),"output digest");
@@ -334,6 +373,10 @@ struct Session::Impl {
    "so nothing was written.");
   result.output_path.value=output;result.output_bytes.value=static_cast<std::uint32_t>(bytes.size());
   result.sha256.value=digest(bytes);
+  // Measured with the longer durable=false, before anything is written.
+  result.durable.value=false;
+  if(!deliverable(mcp::toolReply(id,J::write(result),false)))return error(id,"conversionFailed",
+   "The description of this conversion, such as the sheet names of the source, is too large for one reply; nothing was written. (reply_limit)");
   const auto written=files->create(output,bytes);published=written.published;result.durable.value=written.durable;
   if(!written) {
    if(written.published){auto detail=J::write(result);detail["code"]="outputPublished";
@@ -341,6 +384,109 @@ struct Session::Impl {
     detail["published"]=true;return mcp::toolReply(id,detail,true);}
    return error(id,written.error,"Output was not created. Choose a new relative path with an existing parent; existing files are never overwritten.");
   }
+  return mcp::toolReply(id,J::write(result),false);
+ }
+ static Json rejected(const Json& id,const R::Failure& failure) {
+  return error(id,failure.code=="empty_output"?"emptyOutput":"conversionFailed",boundedText(failure.message,2048)+" ("+boundedText(failure.code,128)+")");
+ }
+ static Json unreadable(const Json& id,std::string_view code,std::uint64_t maximum) {
+  return error(id,code,"Input must be a nonempty regular file inside the selected folder, no larger than "+std::to_string(maximum/(1024*1024))+" MiB.");
+ }
+ static std::string_view fileName(std::string_view path){return path.substr(path.find_last_of('/')+1);}
+ static std::string joined(const std::vector<std::string>& names) {
+  std::string result;for(const auto& name:names)result+=(result.empty()?"":", ")+name;return result;
+ }
+ static bool claims(const R::FormatInfo& format,std::string_view name) {
+  R::Registry one;one.addFormat(format);return one.formatForFileName(name)!=nullptr;
+ }
+ // What the content says after a failure to read it as `used`; empty when it does not disagree.
+ static std::string contentHint(const R::FormatInfo& used,const std::vector<std::string>& matches) {
+  if(std::ranges::find(matches,used.id)!=matches.end())return {};
+  if(!matches.empty())return " The content looks like "+joined(matches)+", not "+used.id+".";
+  return used.sniff?" The content has no "+used.id+" signature and matches no other registered format.":"";
+ }
+ Json convertFile(const Json& id,const Json& arguments,bool& published) {
+  const auto v=J::read<S::convert_file_request>(arguments);paths(v);
+  const auto& registry=formatAssembly().registry;const auto& sourcePath=v.source_path.value;const auto& outputPath=v.output_path.value;
+  R::Options options;
+  if(v.options){auto parsed=readOptions(v.options->value);
+   if(!parsed)return rejected(id,{"invalid_options","options must be text holding one JSON object whose values are strings, numbers or booleans."});
+   options=std::move(*parsed);}
+  const auto* named=v.input_format?nullptr:registry.formatForFileName(fileName(sourcePath));
+  const auto* input=v.input_format?registry.format(v.input_format->value):named;
+  if(v.input_format&&!input)return rejected(id,{"unknown_input_format","The input format is not registered; list_formats names the available ids."});
+  const auto* output=v.output_format?registry.format(v.output_format->value):registry.formatForFileName(fileName(outputPath));
+  if(!v.output_format&&!output&&registry.formatsForFileName(fileName(outputPath)).size()>1)
+   return rejected(id,{"ambiguous_output_format","This extension belongs to several formats. Set output_format."});
+  if(!output)return rejected(id,{"unknown_output_format",v.output_format?"The output format is not registered; list_formats names the available ids."
+   :"The output file name does not end with a registered extension; set output_format."});
+  const auto unavailable=[&](const std::string& why={}){return rejected(id,{"conversion_unavailable","No conversion is registered from "+input->id+" to "+output->id+"."+why});};
+  if(v.input_format&&!registry.canConvert(input->id,output->id))return unavailable();
+  // Only an explicit format fixes the family before the content is known.
+  const auto maximum=v.input_format?R::FamilyLimits(input->family).maximumSourceBytes:R::MaximumFamilySourceBytes();
+  const auto source=files->read(sourcePath,maximum);
+  if(!source)return unreadable(id,source.error,input?R::FamilyLimits(input->family).maximumSourceBytes:maximum);
+  const auto matches=R::SniffFormats(registry,source.bytes);
+  const char* inputSource=v.input_format?"argument":"name";
+  if(!v.input_format) {
+   // One content signature beats a name whose own signature is missing; none or several leave the name in charge,
+   // and so does a format without a signature (csv, txt), which the content cannot contradict.
+   if(!named&&registry.formatsForFileName(fileName(sourcePath)).size()>1) {
+    input=registry.resolveSharedExtension(fileName(sourcePath),matches);
+    if(!input)return rejected(id,{"ambiguous_input_format","This extension belongs to several formats. Set input_format."});
+    inputSource="content";
+   } else if(matches.size()==1&&(!named||(named->sniff&&matches.front()!=named->id))){input=registry.format(matches.front());inputSource="content";}
+   if(!input)return matches.empty()
+    ?rejected(id,{"unknown_input_format","Neither the file name nor the content identifies the source format; set input_format."})
+    :rejected(id,{"ambiguous_input_format","The content matches several formats ("+joined(matches)+"); set input_format."});
+   if(!registry.canConvert(input->id,output->id))
+    return unavailable(named&&input!=named?" The content is "+input->id+" although the file name suggests "+named->id+".":contentHint(*input,matches));
+   const auto admitted=R::FamilyLimits(input->family).maximumSourceBytes;
+   if(source.bytes.size()>admitted)return unreadable(id,"RangeError",admitted);
+  }
+  const auto converted=registry.convert(input->id,output->id,source.bytes,options,R::FamilyLimits(input->family));
+  if(!converted){auto failure=*converted.failure;failure.message+=contentHint(*input,matches);return rejected(id,failure);}
+  S::convert_file_result result;result.media_type.value=converted.mediaType;
+  result.input_format.value=input->id;result.output_format.value=output->id;
+  result.route.value=converted.route;result.lossy.value=lossy(converted);
+  // Serialized before anything is written; bounded and valid UTF-8 whatever the source holds.
+  auto report=reportJson(converted.report);
+  report["input_format_source"]=inputSource;
+  if(named&&input!=named)report["name_format"]=named->id;
+  // Formats may share an extension (.ogg), so the name is right when the output format claims it at all.
+  if(const auto* suggested=registry.formatForFileName(fileName(outputPath));suggested&&suggested!=output&&!claims(*output,fileName(outputPath)))
+   report["output_extension_format"]=suggested->id;
+  result.report.value=report.dump();
+  return publish(id,outputPath,converted.bytes,std::move(result),published);
+ }
+ Json listFormats(const Json& id,const Json& arguments) {
+  const auto& assembly=formatAssembly();std::string family;
+  if(!arguments.empty())family=J::read<S::list_formats_request>(arguments).family.value;
+  if(!arguments.empty()&&std::ranges::none_of(assembly.registry.formats(),[&](const auto& f){return f.family==family;}))
+   return rejected(id,{"unknown_family","No registered format belongs to this family; omit family to list everything."});
+  S::list_formats_result result;result.revision.value=std::string(R::revision);result.formats.value=formatListing(assembly,family).dump();
+  auto reply=mcp::toolReply(id,J::write(result),false);
+  return deliverable(reply)?reply:rejected(id,{"reply_limit","The list is too large for one reply; set family."});
+ }
+ Json identifyFile(const Json& id,const Json& arguments) {
+  const auto v=J::read<S::identify_file_request>(arguments);
+  J::require(!v.source_path.value.empty()&&v.source_path.value.size()<=4096,"path bounds");
+  const auto maximum=R::MaximumFamilySourceBytes();const auto source=files->read(v.source_path.value,maximum);
+  if(!source)return unreadable(id,source.error,maximum);
+  const auto& registry=formatAssembly().registry;auto matches=R::SniffFormats(registry,source.bytes);
+  S::identify_file_result result;result.source_path=v.source_path;
+  const auto text=[](const std::string& value){S::text item;item.value=value;return item;};
+  for(const auto& match:matches)result.content_formats.push_back(text(match));
+  const auto name=fileName(v.source_path.value);
+  const auto* named=registry.formatForFileName(name);
+  if(!named)named=registry.resolveSharedExtension(name,matches);
+  if(named){
+   result.name_format=text(named->id);
+   if(std::ranges::find(matches,named->id)==matches.end())matches.push_back(named->id);}
+  else for(const auto* candidate:registry.formatsForFileName(name))
+   if(std::ranges::find(matches,candidate->id)==matches.end())matches.push_back(candidate->id);
+  for(const auto& match:matches)result.formats.push_back(text(match));
+  result.source_bytes.value=count(source.bytes.size());result.sha256.value=digest(source.bytes);
   return mcp::toolReply(id,J::write(result),false);
  }
  Json image(const Json& id,std::uint32_t command,const Json& arguments,bool& published) {
@@ -509,17 +655,23 @@ Session::~Session()=default;
 std::unique_ptr<Session> Session::open(const std::filesystem::path& root,std::string& error) noexcept {
  try {
   auto files=arken::files::workspace::v1::NativeFiles::open(root,error);if(!files)return {};
+  if(!formatAssembly()){error=formatAssembly().errorText();return {};}
   (void)server();auto value=std::make_unique<Impl>();value->files=std::move(files);
   return std::unique_ptr<Session>(new Session(std::move(value)));
  }catch(const std::exception&){error="Conversion server could not initialize.";return {};}
 }
 std::string catalog(){
- auto result=Json::parse(S::commandCatalog);
+ auto result=Json::parse(commandCatalog());
  const auto descriptions=presentations();
  for(auto& c:result.at("commands")) {
   for(const auto& p:descriptions)if(c.at("commandId")==p.commandId)c["description"]=p.description;
  }
  return result.dump();
+}
+std::string formatsMarkdown() {
+ const auto& assembly=formatAssembly();
+ if(!assembly)throw std::runtime_error(assembly.errorText());
+ return formatMarkdown(assembly);
 }
 Json Session::request(std::string_view text) noexcept {
  Json id=nullptr;
@@ -534,6 +686,9 @@ Json Session::request(std::string_view text) noexcept {
   case Family::document:return impl_->document(id,command,plan.arguments,published);
   case Family::table:return impl_->table(id,command,plan.arguments,published);
   case Family::markup:return impl_->markup(id,command,plan.arguments,published);
+  case Family::convertFile:return impl_->convertFile(id,plan.arguments,published);
+  case Family::listFormats:return impl_->listFormats(id,plan.arguments);
+  case Family::identifyFile:return impl_->identifyFile(id,plan.arguments);
   case Family::unknown:break;
   }
   throw std::invalid_argument("Unknown conversion");

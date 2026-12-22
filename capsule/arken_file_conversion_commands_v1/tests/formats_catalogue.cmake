@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.25)
+execute_process(COMMAND "${SERVER}" --formats-markdown RESULT_VARIABLE result OUTPUT_VARIABLE generated ERROR_VARIABLE error)
+if(NOT result EQUAL 0)
+ message(FATAL_ERROR "Cannot generate the format catalogue: ${error}")
+endif()
+set(committed "")
+if(EXISTS "${COMMITTED}")
+ file(READ "${COMMITTED}" committed)
+endif()
+if(NOT committed STREQUAL generated)
+ message(FATAL_ERROR "docs/FORMATS.md does not match the linked formats. Regenerate it from the repository root:\n"
+  "  ${SERVER} --formats-markdown > ${COMMITTED}")
+endif()

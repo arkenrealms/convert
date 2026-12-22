@@ -265,7 +265,7 @@ function(_arken_visit_module module_key caller_key caller_manifest)
         SET
     )
     if(NOT _manifest_path_is_set)
-        message(FATAL_ERROR "Unknown module dependency '${module_key}'.")
+        message(FATAL_ERROR "Unknown module dependency '${module_key}' (declared by '${caller_key}' in '${caller_manifest}').")
     endif()
     get_property(_manifest_path GLOBAL PROPERTY "ARKEN_MODULE_PATH_${_key_ident}")
     if("${_manifest_path}" STREQUAL "")

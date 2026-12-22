@@ -31,8 +31,9 @@ Error Map(TE error) noexcept {
     }
 }
 bool Presentation(DocumentInput input) noexcept { return input == DocumentInput::pptx || input == DocumentInput::odp; }
+}
 // Counts what the model holds; the result reports it next to the text.
-void Count(const document::Document& model, DocumentResult& result) {
+void CountDocumentBlocks(const document::Document& model, DocumentResult& result) noexcept {
     for (const auto& block : model.blocks) {
         switch (block.kind) {
         case document::BlockKind::paragraph: ++result.paragraphs; break;
@@ -44,7 +45,6 @@ void Count(const document::Document& model, DocumentResult& result) {
         case document::BlockKind::code_block: ++result.codeBlocks; break;
         }
     }
-}
 }
 document::ConvertOptions StandaloneDocumentOptions() noexcept {
     document::ConvertOptions options;
@@ -86,7 +86,7 @@ DocumentResult ConvertStandaloneDocument(const DocumentOptions& options, std::sp
                 ? document::SerializeText(extracted.document, settings.serialize)
                 : document::SerializeMarkdown(extracted.document, settings.serialize);
             if (!text) return Failure(Map(text.error), text.error);
-            Count(extracted.document, result);
+            CountDocumentBlocks(extracted.document, result);
         } else {
             // DocumentInput 3-6 are TextDocumentFormat pptx=1, odt=2, odp=3, epub=4.
             const auto format = static_cast<document::TextDocumentFormat>(input - 2);
@@ -101,7 +101,7 @@ DocumentResult ConvertStandaloneDocument(const DocumentOptions& options, std::sp
                 const auto reason = text.error == document::Error::output_limit ? TE::output_limit : TE::allocation_failed;
                 return Failure(Map(reason), document::Error::none, reason);
             }
-            Count(extracted.document, result);
+            CountDocumentBlocks(extracted.document, result);
             result.report = extracted.report;
         }
         const auto* begin = reinterpret_cast<const std::byte*>(text.text.data());
