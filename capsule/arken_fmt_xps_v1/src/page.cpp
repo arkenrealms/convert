@@ -350,14 +350,14 @@ public:
 private:
     using Scope = std::vector<Resource>;
 
-    void define(const Resource& resource) {
+    void define(Resource&& resource) {
         if (scope_.size() >= 100'000) Fail(Error::work_limit);
         session_.work(1);
-        scope_.push_back(resource);
+        scope_.push_back(std::move(resource));
     }
     const Resource* lookup(std::string_view key) {
         for (auto i = scope_.size(); i-- > 0;) {
-            session_.work(1);
+            session_.work(scope_[i].key.size() == key.size() ? 1 + key.size() / 16 : 1);
             if (scope_[i].key == key) return &scope_[i];
         }
         return nullptr;
@@ -392,6 +392,8 @@ private:
         for (const auto& event : events) {
             if (!session_.replayLeft) Fail(Error::work_limit);
             --session_.replayLeft;
+            // The attributes are read again every time, however large they are.
+            for (const auto& attribute : event.attributes) session_.work(attribute.value.size() * 2);
             if (event.start) start(event);
             else end();
         }
@@ -508,7 +510,9 @@ private:
             if (const auto* source = event.find("Source")) {
                 const auto key = Container::Resolve(part_, *source);
                 if (key.empty()) Fail(Error::missing_part);
-                dictionary_ = remote(key);
+                const auto& entries = remote(key);
+                for (const auto& entry : entries) session_.work(16 + entry.key.size() / 4); // copied for every element that uses it
+                dictionary_ = entries;
             }
         } else if (name == "ImageBrush") ++counts.images;
         for (const auto& attribute : event.attributes)
@@ -527,7 +531,7 @@ private:
         scope_.resize(frame.scope);
         // Resources live until the element that owns the property element ends.
         if (frame.kind == Kind::dictionary) {
-            for (const auto& resource : dictionary_) define(resource);
+            for (auto& resource : dictionary_) define(std::move(resource));
             dictionary_.clear();
             const auto size = scope_.size();
             frames_.back().scope = size; // the X.Resources frame must not drop them
