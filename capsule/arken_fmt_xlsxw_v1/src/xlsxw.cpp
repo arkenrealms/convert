@@ -306,6 +306,16 @@ std::string SerialText(const Serial& serial, std::string_view original) {
     if (serial.milliseconds % dayMilliseconds == 0) return std::to_string(serial.milliseconds / dayMilliseconds);
     return Shortest(static_cast<double>(serial.milliseconds) / static_cast<double>(dayMilliseconds));
 }
+// True when the text is the serial of this moment in the 1900 or the 1904 system, which an XLSX
+// source keeps behind a date. Any other number, such as a bare year, is a display text.
+bool SourceSerial(const Serial& serial, std::string_view original) {
+    constexpr std::int64_t offset1904 = 1462 * dayMilliseconds;
+    Number number;
+    double value = 0;
+    if (!ParseNumber(original, number) || !ToDouble(number, value) || !(value >= 0 && value < 3e6)) return false;
+    const auto milliseconds = std::llround(value * static_cast<double>(dayMilliseconds));
+    return milliseconds == serial.milliseconds || milliseconds + offset1904 == serial.milliseconds;
+}
 bool KnownError(std::string_view s) {
     for (const std::string_view known : {"#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#GETTING_DATA"})
         if (s == known) return true;
@@ -524,8 +534,7 @@ private:
         if (serial.rounded) ++counts_.fractionsRounded;
         if (serial.style == elapsed || serial.style == elapsedFraction) ++counts_.elapsedTimes;
         const auto text = SerialText(serial, cell.formatted);
-        // A number behind a date is a serial, perhaps of the 1904 system, not a display text.
-        if (Number original; !ParseNumber(cell.formatted, original)) Carried(cell, text);
+        if (!SourceSerial(serial, cell.formatted)) Carried(cell, text);
         constexpr std::array<std::uint64_t, styleCount> widths{0, 0, 10, 19, 23, 8, 12, 12, 16};
         Put(serial.style, {}, text, widths[serial.style]);
     }

@@ -38,7 +38,7 @@ worksheet. Deterministic: ZIP times are fixed at 1980-01-01.
   that would read as such an escape becomes `_x005F_` (`escaped_characters`, per distinct string). CR is
   written as `&#13;`, which every XML reader restores. Text starting with `=` stays text.
 - Unknown error literals and boolean words become text (`errors_as_text`, `booleans_as_text`).
-- `formatted` display texts are not written (`display_texts_dropped`). Empty rows and columns after
+- `formatted` display texts are not written (`display_texts_dropped`); the serial an XLSX source keeps behind a date is not one, a bare year is. Empty rows and columns after
   the last cell leave no trace (`trailing_empty_rows`, `trailing_empty_columns`).
 - `lossy_output` is reported only when one of those counts makes it true.
 
@@ -67,7 +67,7 @@ ordered map keyed by length, so no input makes them quadratic.
 
 ## Evidence
 
-- `Fmt.xlsxw.xlsxw_tests` (22,932 checks): exact values and serials, calendar sweeps, every fallback,
+- `Fmt.xlsxw.xlsxw_tests` (22,933 checks): exact values and serials, calendar sweeps, every fallback,
   grid and cell bounds at the limit and one past it, budgets at the byte, 4,000 seeded random
   tables (typed refusal, or equal on a second trip and identical bytes), truncation, the registry route. Read back
   by the built-in reader. Also passes under AddressSanitizer and UBSan.
