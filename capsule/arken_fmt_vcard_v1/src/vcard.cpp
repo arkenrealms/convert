@@ -246,6 +246,9 @@ private:
             }
             auto value = component(parts[i]);
             if (value.empty()) continue;
+            if (i >= 2 && !old_)
+                for (const auto part : SplitEscaped(parts[i], ','))
+                    if (part.find("\\,") != std::string_view::npos) context_.counts.add("list_values_containing_commas");
             auto& item = add(columns[i]);
             item.text("", std::move(value));
             if (!first) first = &item;
@@ -297,7 +300,7 @@ private:
             const auto end = addresses.size() < 256 ? addresses.end() : addresses.begin() + 256;
             auto at = std::find_if(addresses.begin(), end, [&](const Item& item) {
                 return !item.get("formatted") && item.str("type") == label.str("type"); });
-            if (at != end) at->text("formatted", label.str("formatted"));
+            if (at != end) at->text("formatted", std::string(label.str("formatted")));
             else addresses.push_back(std::move(label));
         }
         labelLines_.clear();
@@ -341,7 +344,9 @@ private:
             const auto text = DecodedValue(line, context_);
             for (const auto part : SplitEscaped(text, ',')) {
                 auto value = std::string(Trim(Unescape(part)));
-                if (!value.empty()) into.push_back(std::move(value));
+                if (value.empty()) continue;
+                if (into.size() == maximumPropertiesPerEntry) Fail("value_limit", "A contact has more list values than this conversion admits.");
+                into.push_back(std::move(value));
             }
             return {ColumnCount, nullptr};
         }
@@ -358,7 +363,7 @@ private:
             if (n == messenger.property) {
                 auto placed = typed(Impp, line, true, messenger.scheme);
                 if (placed.second->get("")) {
-                    placed.second->text("", std::string(messenger.scheme) + placed.second->str(""));
+                    placed.second->text("", std::string(messenger.scheme) + std::string(placed.second->str("")));
                     context_.counts.add("messaging_properties_mapped");
                 }
                 return placed;

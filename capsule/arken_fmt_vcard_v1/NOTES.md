@@ -15,7 +15,8 @@ calendar entry, so the rows bridge to tables. No third-party code.
   removed, in vCard 2.1 too (what its writers do, although the 2.1 text keeps the blank).
 - Group prefixes, quoted parameter values, the bare parameters of 2.1 (`TEL;HOME;VOICE:`),
   RFC 6868 `^n ^^ ^'` in vCard 4.0 and iCalendar.
-- Transfer encodings: quoted-printable (with soft breaks), base64 (indented or not), 7bit, 8bit.
+- Transfer encodings: quoted-printable (after a soft break the next line continues as it is; a leading
+  blank there is content, not a fold), base64 (indented or not), 7bit, 8bit.
 - `CHARSET`: UTF-8, ISO-8859-1, Windows-1252. Any other name is accepted only for ASCII content.
   Undeclared bytes that are not UTF-8 are read as Windows-1252 in vCard 2.1 (counted) and
   rejected elsewhere, unless `source_charset` says what they are.
@@ -110,13 +111,13 @@ two cards is a shorter valid file.
 ## Limits
 
 Registry source, output, model and item limits; per file: 32 levels of nesting, 100,000 properties
-per entry, 64 parameters per property, 1,024 parameter values per property, 100,000 parts per value.
+per entry, 100,000 nicknames, categories or resources per entry, 64 parameters per property, 1,024 parameter values per property, 100,000 parts per value.
 Exceeding one gives `source_limit`, `output_limit`, `model_limit`, `item_limit`, `nesting_limit`,
 `parameter_limit` or `value_limit`.
 
 ## Evidence
 
-Tests (`Fmt.vcard.vcard_tests`, 84,475 checks): exact columns and exact output for every version,
+Tests (`Fmt.vcard.vcard_tests`, over 84,000 checks): exact columns and exact output for every version,
 every rejection above, every truncation point and 6,000 seeded mutations of each sample (read,
 written both ways, read again), limits at their boundary, registry routes. The same tests and the
 corpus below also ran clean under AddressSanitizer and UBSan.
