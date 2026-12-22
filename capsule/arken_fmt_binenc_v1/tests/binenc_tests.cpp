@@ -184,6 +184,12 @@ void RadixDecoding() {
     Rejects(hex(":0300300002337A1E\n"), "unsupported_variant", 0, "Intel HEX");
     Rejects(hex("00000000: 6162 6364  abcd\n"), "unsupported_variant", 0, "xxd dump");
     Rejects(hex("0000 - 61 62 63 64   abcd\n"), "unsupported_variant", 0, "openssl dump");
+    Rejects(hex("\t0x0000:  4500 0073\n"), "unsupported_variant", 1, "tcpdump dump");
+    Rejects(hex("000000 61 62 63\n000003\n"), "unsupported_variant", 0, "od -Ax dump");
+    Rejects(hex("\n0000  61 62 63 64\r\n0004  65\r\n"), "unsupported_variant", 1, "offset dump");
+    Gives(hex("0000 6162\n6364 6566\n"), "\0\0abcdef"sv, "grouped hex that begins with zeros");
+    Gives(hex("00000000\n00000004\n"), "\0\0\0\0\0\0\0\4"sv, "wrapped hex that begins with zeros");
+    Gives(hex("0000:0001 0x0000"), "\0\0\0\1\0\0"sv, "separated hex that begins with zeros");
     Rejects(hex(" \n"), "empty_payload", {}, "blank hex");
     Check(b::EncodeHex(Raw("a"), {false, 3}).failure->code == "invalid_options", "odd hex wrap accepted");
     Check(b::EncodeBase64(Raw("a"), {false, true, 65537}).failure->code == "invalid_options", "huge wrap accepted");

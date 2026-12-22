@@ -89,7 +89,7 @@ void arken_fmt_binenc_register(registry::Registry& target) {
             return Convert(binenc::EncodeHex(source, options, limits));
         });
     Step(target, "hex", "bin", {},
-        "Digit pairs in either case, with whitespace, 0x prefixes and single ':' or '-' separators between bytes. Intel HEX records, xxd and openssl address dumps and groups with an odd digit count are rejected." + Strict,
+        "Digit pairs in either case, with whitespace, 0x prefixes and single ':' or '-' separators between bytes. Intel HEX records, dumps with addresses (xxd, od -Ax, tcpdump, openssl) and groups with an odd digit count are rejected." + Strict,
         [](registry::Bytes source, const Options&, const binenc::Limits& limits) { return Convert(binenc::DecodeHex(source, limits)); });
     const OptionSpec hexAlphabet{"hex_alphabet", "boolean", "false", "Use the extended hex alphabet (0-9, A-V) instead of A-Z, 2-7."};
     Step(target, "bin", "base32", {hexAlphabet, WrapSpec("76"), {"padding", "boolean", "true", "Write the final = characters."}},
