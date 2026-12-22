@@ -171,6 +171,26 @@ void Vorbis() {
             CheckTones(decoded, 500, what);
         }
 }
+// The report covers what was done here, also when the audiofx filter ran first and had nothing to do.
+void Reports() {
+    const auto last = [](const registry::Report& report, std::string_view name) {
+        std::string found;
+        for (const auto& [key, value] : report)
+            if (key == name) found = value;
+        return found;
+    };
+    auto source = Tone(44100, 2, 0.1);
+    source.channelMask = 0x3;
+    for (const char* to : {"opus", "amr"}) {
+        const std::string what = to;
+        const auto plain = Convert(source, to), dithered = Convert(source, to, Opt({{"dither", "tpdf"}}));
+        Check(plain && last(plain.report, "dither").empty() && last(plain.report, "audio_processing_exact") == "false", what + ": processing report");
+        Check(dithered && last(dithered.report, "dither") == "tpdf" && last(dithered.report, "audio_processing_exact") == "false", what + ": dither not reported");
+        Check(last(plain.report, "source_channel_mask_replaced") == (what == "amr" ? "true" : ""), what + ": channel mask report");
+    }
+    const auto widened = Convert(Tone(8000, 1, 0.1, 8), "amr", Opt({{"dither", "tpdf"}}));
+    Check(widened && last(widened.report, "dither") == "not_needed" && last(widened.report, "audio_processing_exact") == "true", "amr: exact widening report");
+}
 // Every rate a source may declare ends in a file, whichever encoder wrote it.
 void Sweep() {
     for (const std::uint32_t rate : {1000u, 3000u, 8000u, 8001u, 8999u, 9000u, 10000u, 14999u, 15000u, 18999u, 19000u, 25999u, 26000u, 39999u, 40000u, 49999u, 50000u, 50400u, 200000u, 200001u, 383999u})
@@ -264,6 +284,11 @@ void Direct() {
     Check(run("mp3", high, Opt({{"mp3_rate_control", "vbr"}, {"mp3_bitrate_kbps", "128"}})) == "invalid_options", "mp3 conflict");
     Check(run("vorbis", Tone(384000, 1, 0.1), Opt({{"vorbis_quality", "101"}})) == "invalid_options", "vorbis option");
     Check(run("amr", cd, Opt({{"mode", "5"}})) == "invalid_options" || run("amr", cd, Opt({{"mode", "5"}})) == "invalid_mode", "amr option");
+    { // the codec's options are refused before the audio is processed
+        auto broken = cd;
+        broken.samples.pop_back();
+        Check(run("amr", broken, Opt({{"mode", "5"}})) == run("amr", cd, Opt({{"mode", "5"}})), "amr option checked after the resampling");
+    }
 
     for (const char* format : {"opus", "mp3", "vorbis", "amr"}) {
         const std::string what = format;
@@ -315,7 +340,7 @@ void OptionsMatchBuiltIns() {
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--version")) { std::printf("%s\n", std::string(arken::fmt::audioauto::revision).c_str()); return 0; }
-    try { Opus(); Mp3(); Vorbis(); Sweep(); Amr(); ErrorsStay(); Direct(); OptionsMatchBuiltIns(); }
+    try { Opus(); Mp3(); Vorbis(); Sweep(); Reports(); Amr(); ErrorsStay(); Direct(); OptionsMatchBuiltIns(); }
     catch (const std::exception& error) { std::fprintf(stderr, "FAILED: %s\n", error.what()); return 1; }
     std::printf("audioauto checks passed: %u\n", checks);
     return 0;
