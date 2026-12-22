@@ -37,11 +37,11 @@ void* Reallocate(void* pointer,std::size_t size){return size<=maximumAllocation?
 #endif
 
 namespace arken::image::v1::detail {
-DecodeResult DecodeLargeRasterPixels(std::span<const std::byte> bytes,std::uint32_t expectedWidth,std::uint32_t expectedHeight){
+DecodeResult DecodeLargeRasterPixels(std::span<const std::byte> bytes,std::uint32_t expectedWidth,std::uint32_t expectedHeight,std::uint64_t maximumPixels){
     DecodeResult result;
     if(bytes.size()>static_cast<std::size_t>(std::numeric_limits<int>::max())
         ||!expectedWidth||!expectedHeight||expectedWidth>8192||expectedHeight>8192
-        ||std::uint64_t(expectedWidth)*expectedHeight>32ull*1024*1024){
+        ||std::uint64_t(expectedWidth)*expectedHeight>maximumPixels || maximumPixels>64ull*1024*1024){
         result.issue.code=DecodeError::resource_limit;return result;
     }
     int width=0,height=0,components=0;

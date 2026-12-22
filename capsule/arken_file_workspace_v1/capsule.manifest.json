@@ -16,14 +16,16 @@
     "files.workspace.layout.v1",
     "files.workspace.checkpoint.v1",
     "files.workspace.native-root-binding.v1",
-    "files.workspace.native-directory.v1"
+    "files.workspace.native-directory.v1",
+    "files.workspace.native-external-output.v1"
   ],
   "platforms": [
     "native",
     "wasm"
   ],
   "entrypoints": {
-    "cpp": "arken/files/workspace/v1/command.hpp"
+    "cpp": "arken/files/workspace/v1/command.hpp",
+    "nativeExternalOutput": "arken/files/workspace/v1/native_external_output.hpp"
   },
   "public_dependencies": [],
   "private_dependencies": [

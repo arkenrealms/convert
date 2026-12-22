@@ -1,6 +1,9 @@
 #include "reader.hpp"
 #include "large_raster.hpp"
+#include "resource_profile.hpp"
+#include "arken_image_codecs_v1/animation.hpp"
 #include <cstdlib>
+#include <cerrno>
 #include <cstring>
 #include <memory>
 
@@ -10,8 +13,25 @@ namespace {
 // Explicit offline PNG map imports admit 32M RGBA pixels plus one filter
 // byte per row. Default callers retain their smaller decoded-pixel budget.
 constexpr std::size_t maximum_allocation=128u*1024u*1024u+8192u;
-void* raster_allocate(std::size_t size){return size<=maximum_allocation?std::malloc(size):nullptr;}
-void* raster_reallocate(void* pointer,std::size_t size){return size<=maximum_allocation?std::realloc(pointer,size):nullptr;}
+void* raster_allocate(std::size_t size){
+    if(size>maximum_allocation){errno=EOVERFLOW;return nullptr;}
+    auto* value=std::malloc(size);if(!value&&size)errno=ENOMEM;return value;
+}
+void* raster_reallocate(void* pointer,std::size_t size){
+    if(size>maximum_allocation){errno=EOVERFLOW;return nullptr;}
+    auto* value=std::realloc(pointer,size);if(!value&&size)errno=ENOMEM;return value;
+}
+// Observe this synchronous decoder call's allocator failure without global
+// mutable decoder state. Preserve the caller's thread-local errno afterward.
+struct RasterAllocationObservation {
+    int previous=errno;
+    RasterAllocationObservation(){errno=0;}
+    ~RasterAllocationObservation(){errno=previous;}
+    arken::image::v1::DecodeError failure() const noexcept {
+        using Error=arken::image::v1::DecodeError;
+        return errno==ENOMEM?Error::allocation_failed:errno==EOVERFLOW?Error::resource_limit:Error::invalid_layout;
+    }
+};
 }
 #define STBI_NO_STDIO
 #define STBI_NO_HDR
@@ -199,7 +219,8 @@ DecodeError png_profile(Bytes bytes,bool allow16,bool scalarData=false,ColourPro
 // A pixel-count limit alone does not bound IDAT expansion: a PNG can declare
 // one pixel and inflate megabytes of ignored trailing scanlines. Validate the
 // exact admitted filtered extent before the decoder can grow an inflate buffer.
-DecodeError png_inflate_shape(Bytes bytes,std::uint32_t width,std::uint32_t height,const DecodeOptions& options){
+DecodeError png_inflate_shape(Bytes bytes,std::uint32_t width,std::uint32_t height,const DecodeOptions& options,
+    std::vector<std::uint8_t>* destination=nullptr){
     if(bytes.size()<33||U8(bytes,26)||U8(bytes,27)||U8(bytes,28)>1)return DecodeError::invalid_layout;
     const auto depth=U8(bytes,24),type=U8(bytes,25);
     const unsigned channels=type==0||type==3?1:type==2?3:type==4?2:type==6?4:0;
@@ -213,8 +234,41 @@ DecodeError png_inflate_shape(Bytes bytes,std::uint32_t width,std::uint32_t heig
         const auto h=interlaced?(height>y0[pass]?(height-y0[pass]+dy[pass]-1)/dy[pass]:0):height;
         if(w&&h)extent+=(((std::uint64_t(w)*channels*depth+7)/8)+1)*h;
     }
-    const auto limit=options.resourceProfile==RasterProfile::largeRaster?maximumLargeRasterAllocation:maximum_allocation;
+    const auto limit=options.resourceProfile!=RasterProfile::bounded?maximumLargeRasterAllocation:maximum_allocation;
     if(!extent||extent>limit||extent>std::uint64_t(std::numeric_limits<int>::max()))return DecodeError::resource_limit;
+    // png_profile already verified every chunk, its CRC and the final IEND.
+    // Only IHDR + one IDAT + IEND with plain, non-interlaced RGBA8 has
+    // no conversion or pass assembly left. Keep the normal decoder for
+    // every other layout, including colour metadata and split streams.
+    constexpr std::size_t idat=33,overhead=idat+12+12;
+    if(destination&&options.resourceProfile==RasterProfile::bounded&&type==6&&depth==8&&!interlaced
+        &&bytes.size()>=overhead+6&&be32(bytes,idat+4)==0x49444154u&&be32(bytes,idat)==bytes.size()-overhead){
+        const auto stream=bytes.subspan(idat+8,bytes.size()-overhead);
+        if(stream.size()>std::size_t(std::numeric_limits<int>::max()))return DecodeError::invalid_layout;
+        auto& rgba=*destination;
+        rgba.resize(static_cast<std::size_t>(extent));
+        if(stbi_zlib_decode_buffer(reinterpret_cast<char*>(rgba.data()),int(extent),
+            reinterpret_cast<const char*>(stream.data()),int(stream.size()))!=int(extent))return DecodeError::invalid_layout;
+        // Each destination precedes its unread source by y+1 bytes.
+        // Unfilter forward into the same allocation and retain exactly
+        // stride*height samples. The image owner charges vector capacity.
+        const auto stride=std::size_t(width)*4;
+        for(std::size_t y=0;y<height;++y){
+            auto* out=rgba.data()+y*stride;
+            const auto* src=out+y;
+            const unsigned filter=*src++;
+            if(filter>4)return DecodeError::invalid_layout;
+            if(!filter){std::memmove(out,src,stride);continue;}
+            const auto* prior=y?out-stride:nullptr;
+            for(std::size_t x=0;x<stride;++x){
+                const int left=x>=4?out[x-4]:0,up=prior?prior[x]:0,corner=prior&&x>=4?prior[x-4]:0;
+                const int predictor=filter==1?left:filter==2?up:filter==3?(left+up)/2:stbi__paeth(left,up,corner);
+                out[x]=static_cast<std::uint8_t>(src[x]+predictor);
+            }
+        }
+        rgba.resize(stride*height);
+        return DecodeError::none;
+    }
     std::vector<std::byte> compressed;
     for(std::size_t at=8;at<bytes.size();){
         if(!Range(bytes,at,12))return DecodeError::truncated;
@@ -683,12 +737,101 @@ ScalarDecodeResult DecodeScalarPng16(Bytes bytes,const DecodeOptions& options){
     ScalarDecodeResult result;result.width=w;result.height=h;
     result.samples.assign(pixels.get(),pixels.get()+std::size_t(w)*h);return result;
 }
-DecodeResult DecodeRaster(Format format,Bytes bytes,const DecodeOptions& options){
+
+} // namespace arken::image::v1::detail
+namespace arken::image::v1 {
+AnimationResult DecodeGifAnimation(std::span<const std::byte> bytes,
+                                   const AnimationOptions &limits) noexcept {
+  using namespace detail;
+  AnimationResult out;
+  std::size_t at = 0;
+  try {
+    const auto require = [&](bool ok, DecodeError code) { if (!ok) throw code; };
+    require(bytes.size() <= limits.maximumSourceBytes && bytes.size() <= INT_MAX, DecodeError::input_too_large);
+    require(bytes.size() >= 14, DecodeError::truncated);
+    require(!std::memcmp(bytes.data(), "GIF87a", 6) || !std::memcmp(bytes.data(), "GIF89a", 6), DecodeError::wrong_magic);
+    const auto width = U16(bytes, 6), height = U16(bytes, 8);
+    require(width && height && width <= limits.maximumDimension && height <= limits.maximumDimension, DecodeError::invalid_dimensions);
+    require(limits.maximumFrames && limits.maximumFrames <= 240 && limits.maximumDecodedBytes <= 128u * 1024u * 1024u, DecodeError::resource_limit);
+    const auto frameBytes = std::uint64_t(width) * height * 4;
+    require(frameBytes <= limits.maximumDecodedBytes, DecodeError::resource_limit);
+    at = 13;
+    const auto skip = [&](std::size_t count) { require(Range(bytes, at, count), DecodeError::truncated); at += count; };
+    if (U8(bytes, 10) & 128) skip(3u << ((U8(bytes, 10) & 7) + 1));
+    const auto blocks = [&] {
+      for (;;) { require(at < bytes.size(), DecodeError::truncated); const auto count = U8(bytes, at++); if (!count) return; skip(count); }
+    };
+    std::uint32_t delay = 0;
+    bool control = false, trailer = false;
+    while (at < bytes.size()) {
+      const auto marker = U8(bytes, at++);
+      if (marker == 0x3b) { trailer = true; break; }
+      if (marker == 0x21) {
+        require(at < bytes.size(), DecodeError::truncated);
+        const auto extension = U8(bytes, at++);
+        if (extension == 0xf9) {
+          require(!control && Range(bytes, at, 6), DecodeError::invalid_layout);
+          require(U8(bytes, at) == 4 && U8(bytes, at + 5) == 0, DecodeError::invalid_layout);
+          const auto flags = U8(bytes, at + 1);
+          require(!(flags & 0xe2) && ((flags >> 2) & 7) <= 3, DecodeError::unsupported_content);
+          delay = std::uint32_t(U16(bytes, at + 2)) * 10;
+          require(delay > 0, DecodeError::unsupported_content);
+          at += 6; control = true;
+        } else if (extension == 0xfe) blocks();
+        else if (extension == 0xff) {
+          require(at < bytes.size() && U8(bytes, at) == 11, DecodeError::invalid_layout);
+          skip(12); blocks();
+        } else throw DecodeError::unsupported_content;
+      } else if (marker == 0x2c) {
+        require(Range(bytes, at, 9), DecodeError::truncated);
+        const auto x = U16(bytes, at), y = U16(bytes, at + 2), w = U16(bytes, at + 4), h = U16(bytes, at + 6);
+        const auto flags = U8(bytes, at + 8);
+        require(w && h && std::uint32_t(x) + w <= width && std::uint32_t(y) + h <= height && !(flags & 0x18), DecodeError::invalid_layout);
+        require(control && delay, DecodeError::unsupported_content);
+        at += 9;
+        if (flags & 128) skip(3u << ((flags & 7) + 1));
+        require(at < bytes.size() && U8(bytes, at) >= 2 && U8(bytes, at) <= 8, DecodeError::unsupported_compression);
+        ++at; blocks();
+        require(out.frameDelaysMs.size() < limits.maximumFrames &&
+                    frameBytes <= limits.maximumDecodedBytes / (out.frameDelaysMs.size() + 1), DecodeError::resource_limit);
+        require(delay <= limits.maximumDurationMs && out.durationMs <= limits.maximumDurationMs - delay, DecodeError::resource_limit);
+        out.durationMs += delay; out.frameDelaysMs.push_back(delay);
+        delay = 0; control = false;
+      } else throw DecodeError::invalid_layout;
+    }
+    require(trailer && at == bytes.size() && !control && !out.frameDelaysMs.empty(), DecodeError::invalid_layout);
+    int x = 0, y = 0, frames = 0, components = 0, *delaysRaw = nullptr;
+    std::unique_ptr<unsigned char, decltype(&stbi_image_free)> decoded(
+      stbi_load_gif_from_memory(reinterpret_cast<const unsigned char *>(bytes.data()), int(bytes.size()),
+                               &delaysRaw, &x, &y, &frames, &components, 4), stbi_image_free);
+    std::unique_ptr<int, decltype(&stbi_image_free)> delays(delaysRaw, stbi_image_free);
+    require(decoded && delays, DecodeError::invalid_layout);
+    require(x == width && y == height && frames == int(out.frameDelaysMs.size()), DecodeError::invalid_layout);
+    std::uint32_t elapsed = 0;
+    for (int frame = 0; frame < frames; ++frame) {
+      require(delays.get()[frame] == int(out.frameDelaysMs[frame]), DecodeError::invalid_layout);
+      if (elapsed <= out.durationMs / 2) out.posterFrame = frame;
+      elapsed += out.frameDelaysMs[frame];
+      if (frame && std::memcmp(decoded.get(), decoded.get() + frameBytes * frame, frameBytes)) out.framesDiffer = true;
+    }
+    out.frameCount = frames;
+    out.poster.width = width; out.poster.height = height; out.poster.frameCount = frames;
+    const auto *poster = decoded.get() + frameBytes * out.posterFrame;
+    out.poster.rgba8.assign(poster, poster + frameBytes);
+  } catch (DecodeError error) { out = {}; out.issue = {error, at}; }
+    catch (const std::bad_alloc &) { out = {}; out.issue = {DecodeError::allocation_failed, at}; }
+    catch (...) { out = {}; out.issue = {DecodeError::invalid_layout, at}; }
+  return out;
+}
+} // namespace arken::image::v1
+namespace arken::image::v1::detail {
+DecodeResult DecodeRasterWithIntent(Format format,Bytes bytes,const DecodeOptions& options,bool storedData){
+    const RasterAllocationObservation allocation;
     if(options.frameIndex||options.directionIndex||options.mipIndex)return Failure(DecodeError::selection_out_of_range);
     if(bytes.size()>static_cast<std::size_t>(std::numeric_limits<int>::max()))return Failure(DecodeError::input_too_large);
     if(format==Format::bmp)return DecodeBmp(bytes,options);
     JpegInfo jpeg;std::uint32_t frames=1;DecodeError profile=DecodeError::none;ColourProfile colour;bool cmyk=false;
-    if(format==Format::png)profile=png_profile(bytes,options.allowPng16BitRenderingDerivative,false,&colour);
+    if(format==Format::png)profile=png_profile(bytes,!storedData&&options.allowPng16BitRenderingDerivative,storedData,&colour);
     else if(format==Format::gif)profile=gif_profile(bytes,frames);
     else if(format==Format::jpeg){
         profile=jpeg_profile(bytes,jpeg);
@@ -698,12 +841,20 @@ DecodeResult DecodeRaster(Format format,Bytes bytes,const DecodeOptions& options
     int width=0,height=0,components=0;auto data=reinterpret_cast<const unsigned char*>(bytes.data());
     if(!stbi_info_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components))return Failure(DecodeError::invalid_layout);
     if(width<=0||height<=0||!Dimensions(static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),options))return Failure(DecodeError::invalid_dimensions);
-    if(format==Format::png){const auto shape=png_inflate_shape(bytes,width,height,options);if(shape!=DecodeError::none)return Failure(shape);}
+    if(format==Format::png){
+        DecodeResult png;
+        const auto shape=png_inflate_shape(bytes,width,height,options,&png.image.rgba8);
+        if(shape!=DecodeError::none)return Failure(shape);
+        if(!png.image.rgba8.empty()){
+            png.image.width=width;png.image.height=height;
+            return png;
+        }
+    }
     const auto expected_width=width,expected_height=height;
     if(format==Format::png&&U8(bytes,24)==16){
         if(std::uint64_t(width)*height*8>maximum_allocation)return Failure(DecodeError::resource_limit);
         std::unique_ptr<stbi_us,decltype(&stbi_image_free)> pixels(stbi_load_16_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
-        if(!pixels)return Failure(DecodeError::invalid_layout);
+        if(!pixels)return Failure(allocation.failure());
         if(width!=expected_width||height!=expected_height)return Failure(DecodeError::invalid_dimensions);
         DecodeResult result;result.image.width=width;result.image.height=height;result.image.sourceBitsPerChannel=16;
         result.image.rgba8.resize(std::size_t(width)*height*4);
@@ -727,12 +878,12 @@ DecodeResult DecodeRaster(Format format,Bytes bytes,const DecodeOptions& options
         orient(result.image,jpeg.orientation);
         return result;
     }
-    if(options.resourceProfile==RasterProfile::largeRaster){
-        result=DecodeLargeRasterPixels(bytes,width,height);
+    if(options.resourceProfile!=RasterProfile::bounded){
+        result=DecodeLargeRasterPixels(bytes,width,height,options.maximumPixels);
         if(!result)return result;
     }else{
         std::unique_ptr<unsigned char,decltype(&stbi_image_free)> pixels(stbi_load_from_memory(data,static_cast<int>(bytes.size()),&width,&height,&components,4),stbi_image_free);
-        if(!pixels)return Failure(DecodeError::invalid_layout);
+        if(!pixels)return Failure(allocation.failure());
         if(width!=expected_width||height!=expected_height)return Failure(DecodeError::invalid_dimensions);
         result.image.width=static_cast<std::uint32_t>(width);result.image.height=static_cast<std::uint32_t>(height);
         result.image.rgba8.assign(pixels.get(),pixels.get()+std::size_t(width)*height*4);
@@ -742,5 +893,23 @@ DecodeResult DecodeRaster(Format format,Bytes bytes,const DecodeOptions& options
     if(!apply_colour(colour,result.image))return Failure(DecodeError::unsupported_content);
     result.image.frameCount=frames;
     return result;
+}
+DecodeResult DecodeRaster(Format format,Bytes bytes,const DecodeOptions& options){
+    return DecodeRasterWithIntent(format,bytes,options,false);
+}
+}
+namespace arken::image::v1 {
+DecodeResult DecodeDataPng8(std::span<const std::byte> bytes,const DecodeOptions& options) noexcept {
+    try {
+        if(bytes.empty())return detail::Failure(DecodeError::truncated);
+        if(bytes.size()>options.maximumSourceBytes)return detail::Failure(DecodeError::input_too_large);
+        if((options.resourceProfile!=RasterProfile::tiledPngImport&&
+            !detail::ValidProfile(options.resourceProfile,Format::png))||!options.maximumPixels||
+            options.maximumPixels>detail::DecodePixelCeiling(options.resourceProfile,Format::png)||
+            !options.maximumDimension||options.maximumDimension>8192)
+            return detail::Failure(DecodeError::resource_limit);
+        return detail::DecodeRasterWithIntent(Format::png,bytes,options,true);
+    }catch(const std::bad_alloc&){return detail::Failure(DecodeError::allocation_failed);}
+    catch(...){return detail::Failure(DecodeError::invalid_layout);}
 }
 }

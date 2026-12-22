@@ -53,6 +53,8 @@
     "bounded_png_bmp_jpeg_rgba8_decode",
     "bounded_blp1_jpeg_component_alpha_decode",
     "bounded_gif_first_frame_rgba8_decode",
+    "bounded_complete_gif_animation_validation_timing_and_poster",
+    "bounded_native_full_frame_apng_encoding",
     "bounded_deterministic_png_rgba8_encode",
     "validated_aotm_v1_sourcefree_runtime_profile",
     "bounded_png_bmp_jpeg_rgba8_encode",

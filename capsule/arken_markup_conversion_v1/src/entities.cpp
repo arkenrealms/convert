@@ -96,3 +96,6 @@ char32_t NumericReference(std::uint64_t value) noexcept {
     return char32_t(value);
 }
 }
+namespace arken::markup::v1 {
+char32_t NamedCharacterReference(std::string_view name) noexcept {return detail::LookupEntity(name);}
+}

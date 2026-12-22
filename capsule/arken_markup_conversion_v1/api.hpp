@@ -13,6 +13,9 @@
 // the same bytes and report on every run and platform.
 namespace arken::markup::v1 {
 inline constexpr std::string_view revision="arken-markup-conversion-v1-r1";
+// Exact, case-sensitive name without '&' or ';'. Zero means unsupported.
+// The caller owns delimiter, numeric-reference and attribute policies.
+[[nodiscard]] char32_t NamedCharacterReference(std::string_view name) noexcept;
 
 enum class Format : std::uint32_t {html=1, markdown=2, srt=3, vtt=4};
 

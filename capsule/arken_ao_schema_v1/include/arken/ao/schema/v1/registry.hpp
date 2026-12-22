@@ -110,6 +110,12 @@ inline constexpr AlgorithmId sha256_algorithm_id{arken::identity::v1::ArkenId{{
     0x9cu, 0x57u, 0x89u, 0x95u, 0x6eu, 0x4du, 0xdcu, 0x1cu,
 }}};
 
+// Standard encoded image asset, not an AO container. SHA-256("image/png")
+// truncated to 128 bits with issued-id bits. PNG retains its own extension,
+// signature and codec; it must never be admitted by find_ao_format.
+inline constexpr AoFormatId png_format_id{arken::identity::v1::ArkenId{{
+    0x96,0x48,0x5a,0xbc,0xb6,0x72,0x8e,0xbe,0x8b,0xf5,0x72,0xc8,0x93,0x57,0xab,0x84}}};
+
 // Creation/contribution families use the AO core v2 envelope. Allocations are SHA-256 of
 // the canonical registry name, truncated to 128 bits with issued-id bits.
 inline constexpr AoFormatId apcb_format_id{arken::identity::v1::ArkenId{{
@@ -474,6 +480,15 @@ inline constexpr AoChunkTypeId aodb_type_chunk_type_id{arken::identity::v1::Arke
 
 #define ARKEN_AODB_TABLE_ID(name, ...) \
     inline constexpr AoTableTypeId name{arken::identity::v1::ArkenId{{__VA_ARGS__}}}
+// SHA-256 of the canonical registry names, truncated with issued-ID bits.
+inline constexpr AoChunkTypeId aodb_grid_chunk_type_id{arken::identity::v1::ArkenId{{
+    0xce,0x99,0xd6,0x47,0x5f,0x14,0x85,0x65,0x80,0x19,0x85,0x42,0x9a,0xe0,0xb6,0x6b}}};
+inline constexpr AoChunkTypeId aodb_cell_key_chunk_type_id{arken::identity::v1::ArkenId{{
+    0x65,0xd1,0x1d,0x0e,0x55,0x7e,0x8c,0x58,0x82,0x7a,0xd7,0xc3,0x49,0x66,0x38,0x90}}};
+ARKEN_AODB_TABLE_ID(aodb_grid_profile_table_type_id,
+    0xe8,0xea,0xda,0xef,0x2c,0xd9,0x88,0x1d,0x8e,0x34,0xf9,0x2e,0x66,0x67,0xbd,0xdd);
+ARKEN_AODB_TABLE_ID(aodb_cell_key_table_type_id,
+    0xc3,0x1e,0x31,0xea,0x0d,0x38,0x81,0x07,0x84,0x23,0xf7,0x7c,0x19,0x2e,0x62,0x23);
 ARKEN_AODB_TABLE_ID(aodb_asset_reference_table_type_id,
     0xd4u,0x4cu,0x75u,0xb1u,0x21u,0x16u,0x89u,0xd1u,0x8au,0xceu,0x8bu,0x26u,0x63u,0xf0u,0x97u,0xa3u);
 ARKEN_AODB_TABLE_ID(aodb_asset_use_index_table_type_id,
@@ -547,6 +562,9 @@ inline constexpr AoChunkTypeId parametric_output_chunk_type_id{
 class AoSchemaRegistry final
 {
   public:
+    // Asset tables may name standard media without claiming an AO envelope.
+    [[nodiscard]] bool supports_asset_format(AoFormatId id) const noexcept;
+    [[nodiscard]] std::string_view asset_format_name(AoFormatId id) const noexcept;
     [[nodiscard]] AoFormatLookup find_ao_format(AoFormatId id) const noexcept;
     [[nodiscard]] AoFormatLookup find_ao_format(
         std::array<std::uint8_t, 4u> magic) const noexcept;

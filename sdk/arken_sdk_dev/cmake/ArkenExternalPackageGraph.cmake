@@ -1,5 +1,8 @@
 include_guard(GLOBAL)
 
+option(ARKEN_EXTERNAL_PACKAGES_QUALIFICATION_MODE
+    "Revalidate complete acquired source trees and generate package release evidence" OFF)
+
 set(_ARKEN_EXTERNAL_PACKAGE_MODULE_DIR "${CMAKE_CURRENT_LIST_DIR}/external_packages")
 include("${_ARKEN_EXTERNAL_PACKAGE_MODULE_DIR}/ArkenExternalPackageJson.cmake")
 include("${_ARKEN_EXTERNAL_PACKAGE_MODULE_DIR}/ArkenExternalPackageCache.cmake")
@@ -20,7 +23,7 @@ function(_arken_extpkg_default_cache_root out_var)
             NORMALIZE
             OUTPUT_VARIABLE _cache_root
         )
-    elseif(APPLE AND DEFINED ENV{HOME} AND NOT "$ENV{HOME}" STREQUAL "")
+    elseif(CMAKE_HOST_APPLE AND DEFINED ENV{HOME} AND NOT "$ENV{HOME}" STREQUAL "")
         set(_cache_root "$ENV{HOME}/Library/Caches/Arken/external-packages/v1")
     elseif(DEFINED ENV{XDG_CACHE_HOME} AND NOT "$ENV{XDG_CACHE_HOME}" STREQUAL "")
         set(_cache_root "$ENV{XDG_CACHE_HOME}/arken/external-packages/v1")
@@ -1158,13 +1161,19 @@ function(arken_resolve_external_packages)
     else()
         set(_release_inventory_args "")
     endif()
-    arken_generate_external_package_release_evidence(
-        GRAPH_RECEIPT "${_graph_receipt}"
-        SPDX_INPUT "${_spdx_receipt}"
-        ${_release_inventory_args}
-        WORKSPACE_ROOT "${ARG_WORKSPACE_ROOT}"
-        OUTPUT_PATH "${_release_evidence}"
-    )
+    if(ARKEN_EXTERNAL_PACKAGES_QUALIFICATION_MODE)
+        arken_generate_external_package_release_evidence(
+            GRAPH_RECEIPT "${_graph_receipt}"
+            SPDX_INPUT "${_spdx_receipt}"
+            ${_release_inventory_args}
+            WORKSPACE_ROOT "${ARG_WORKSPACE_ROOT}"
+            OUTPUT_PATH "${_release_evidence}"
+        )
+    else()
+        # Do not advertise a prior qualification as this development configure.
+        file(REMOVE "${_release_evidence}")
+        set(_release_evidence "")
+    endif()
     if(NOT TARGET arken-external-package-inspect)
         add_custom_target(
             arken-external-package-inspect

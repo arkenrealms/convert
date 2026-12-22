@@ -39,7 +39,10 @@ DecodeResult DecodeDc6(Bytes b,const DecodeOptions& o){
         if(!(code&128)){
             if(count>end-begin)return Failure(DecodeError::truncated,begin);
             const auto y=flip?row:image.height-1-row;
-            for(std::uint32_t i=0;i<count;++i)PalettePixel(image,std::size_t(y)*image.width+x+i,o.palette,U8(b,begin+i),true);
+            for(std::uint32_t i=0;i<count;++i){
+                const auto index=U8(b,begin+i);
+                if(index||!o.dc6TransparentIndexZero)PalettePixel(image,std::size_t(y)*image.width+x+i,o.palette,index,true);
+            }
             begin+=count;
         }
         x+=count;

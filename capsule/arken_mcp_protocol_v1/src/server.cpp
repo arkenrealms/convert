@@ -5,6 +5,23 @@
 #include <stdexcept>
 
 namespace arken::mcp::v1 {
+Json imageContent(std::span<const std::byte> bytes, std::string_view mimeType) {
+  if (bytes.empty() || bytes.size() > 1400u * 1024u || mimeType != "image/png")
+    throw std::invalid_argument("MCP image must be a bounded PNG");
+  constexpr std::string_view alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string encoded;
+  encoded.reserve((bytes.size() + 2) / 3 * 4);
+  for (std::size_t at = 0; at < bytes.size(); at += 3) {
+    const auto count = std::min<std::size_t>(3, bytes.size() - at);
+    std::uint32_t value = std::to_integer<unsigned>(bytes[at]) << 16;
+    if (count > 1) value |= std::to_integer<unsigned>(bytes[at + 1]) << 8;
+    if (count > 2) value |= std::to_integer<unsigned>(bytes[at + 2]);
+    encoded += alphabet[(value >> 18) & 63]; encoded += alphabet[(value >> 12) & 63];
+    encoded += count > 1 ? alphabet[(value >> 6) & 63] : '=';
+    encoded += count > 2 ? alphabet[value & 63] : '=';
+  }
+  return {{"type", "image"}, {"mimeType", mimeType}, {"data", std::move(encoded)}};
+}
 namespace J = ::arken::schema::cpp::v1::tool_json;
 std::string shortToolName(std::string_view name) {
   const auto first=name.find('.');
