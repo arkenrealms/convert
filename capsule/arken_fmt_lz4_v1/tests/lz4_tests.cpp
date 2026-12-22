@@ -162,7 +162,15 @@ void Variants() {
     Check(bool(read) && read.bytes == ToBytes(text) && read.legacyFrames == 1 && read.uncheckedFrames == 1, "lz4 legacy fixture");
     // The kernel appends the uncompressed size to its legacy stream.
     read = lz::Decompress(Join({legacy, Word(640)}));
-    Check(bool(read) && read.bytes == ToBytes(text) && read.legacySizeTrailer, "legacy size trailer");
+    Check(bool(read) && read.bytes == ToBytes(text) && read.legacySizeTrailers == 1, "legacy size trailer");
+    for (const std::size_t tail : {std::size_t{1}, std::size_t{3}, std::size_t{4}, std::size_t{500}}) {
+        read = lz::Decompress(Join({legacy, Word(640), Noise(tail, 1), ToBytes("x"), Noise(tail, 256)}));
+        Check(bool(read) && read.bytes == ToBytes(text) && read.trailingBytesIgnored == 2 * tail + 1, "rest of a boot file after the size trailer");
+    }
+    read = lz::Decompress(Join({legacy, Word(640), Plain("next"), Buffer(2)}));
+    Check(bool(read) && read.frames == 2 && read.zeroPaddingBytes == 2 && !read.trailingBytesIgnored, "frame after the size trailer");
+    Reject(Join({legacy, Word(640), Plain("next"), ToBytes("trailing")}), Error::trailing_data, "trailing data after a later frame");
+    Reject(Join({legacy, Word(0x7fffffff), ToBytes("trailing")}), Error::trailing_data, "unverified size");
     Reject(Join({legacy, Word(641)}), Error::truncated, "wrong legacy size trailer");
 
     read = lz::Decompress(Join({Skippable(0, "user"), Plain("one"), Legacy(literal7), Legacy(literal7), Skippable(15, ""), Plain(""), Plain("two"), Buffer(9)}));
@@ -401,8 +409,9 @@ int Expand(const std::string& from, const std::string& to) {
         return 1;
     }
     std::ofstream(to, std::ios::binary).write(reinterpret_cast<const char*>(read.bytes.data()), static_cast<std::streamsize>(read.bytes.size()));
-    std::printf("frames=%llu legacy=%llu skippable=%llu trailer=%d padding=%llu\n", static_cast<unsigned long long>(read.frames),
-        static_cast<unsigned long long>(read.legacyFrames), static_cast<unsigned long long>(read.skippableFrames), int(read.legacySizeTrailer),
+    std::printf("frames=%llu legacy=%llu skippable=%llu trailer=%llu ignored=%llu padding=%llu\n", static_cast<unsigned long long>(read.frames),
+        static_cast<unsigned long long>(read.legacyFrames), static_cast<unsigned long long>(read.skippableFrames), static_cast<unsigned long long>(read.legacySizeTrailers),
+        static_cast<unsigned long long>(read.trailingBytesIgnored),
         static_cast<unsigned long long>(read.zeroPaddingBytes));
     return 0;
 }

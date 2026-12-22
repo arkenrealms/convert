@@ -56,16 +56,25 @@ public:
             }
             if (rest.size() < 4) {
                 if (first) return Error::not_lz4;
+                if (afterSize_) {
+                    result_.trailingBytesIgnored = rest.size();
+                    return Error::none;
+                }
                 return afterLegacy_ || MagicPrefix(rest) ? Error::truncated : Error::trailing_data;
             }
             const auto magic = Le32(rest, 0);
             const bool known = magic == frameMagic || magic == legacyMagic || IsSkippable(magic);
+            if (!known && afterSize_) { // the verified size proves the stream complete: a kernel image cut out of its boot file
+                result_.trailingBytesIgnored = rest.size();
+                return Error::none;
+            }
             if (!known) return result_.frames ? Error::trailing_data : Error::not_lz4;
+            afterSize_ = false;
             if (result_.frames + result_.skippableFrames >= limits_.maximumFrames) return Error::frame_limit;
             at_ += 4;
             const auto error = magic == frameMagic ? frame() : magic == legacyMagic ? legacy() : skippable();
             if (error != Error::none) return error;
-            afterLegacy_ = magic == legacyMagic;
+            afterLegacy_ = magic == legacyMagic && !afterSize_;
         }
         if (result_.frames) return Error::none;
         return result_.skippableFrames ? Error::no_data_frame : Error::not_lz4;
@@ -178,9 +187,12 @@ private:
         while (left() >= 4) {
             const auto word = Le32(source_, at_);
             const std::size_t size = result_.bytes.size() - start;
-            if (left() == 4 && size && word == size) { // the kernel's size_append after `lz4 -l`
+            // The Linux build appends the uncompressed size to `lz4 -l` output. Only a frame whose
+            // blocks are all full can go on, so elsewhere the value is not another block's size.
+            if (size && word == size && (left() == 4 || size % legacyBlockBytes != 0)) {
                 at_ += 4;
-                result_.legacySizeTrailer = true;
+                ++result_.legacySizeTrailers;
+                afterSize_ = true;
                 break;
             }
             if (word == 0 || word > legacyBound) break;
@@ -202,7 +214,7 @@ private:
     const Limits& limits_;
     DecompressResult& result_;
     std::size_t at_ = 0;
-    bool afterLegacy_ = false;
+    bool afterLegacy_ = false, afterSize_ = false; // the previous frame was legacy without / with a verified size
     std::unique_ptr<std::byte[]> scratch_;
     std::size_t scratchBytes_ = 0;
     std::unique_ptr<XXH32_state_t, FreeState> state_;
