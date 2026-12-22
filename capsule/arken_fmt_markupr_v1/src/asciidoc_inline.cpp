@@ -87,11 +87,8 @@ bool Asciidoc::macro(Runs& out, sv s, std::size_t& at, const Style& style, unsig
     if (name.ends_with("://")) { // address, optionally with a text in brackets
         if (!style.link.empty()) return false;
         auto end = at + length;
-        std::size_t open = 0;
-        while (end < s.size() && !space(s[end]) && s[end] != '[' && s[end] != '<' && s[end] != '>' && s[end] != '"' && s[end] != '`' && !begins(s.substr(end), "\xE2\x80\x8B")) {
-            open += s[end] == '(';
+        while (end < s.size() && !space(s[end]) && s[end] != '[' && s[end] != '<' && s[end] != '>' && s[end] != '"' && s[end] != '`' && !begins(s.substr(end), "\xE2\x80\x8B"))
             ++end;
-        }
         b.work(end - at);
         if (end == at + length) return false;
         Style inner = style;
