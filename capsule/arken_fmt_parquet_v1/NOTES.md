@@ -51,7 +51,7 @@ sort order are not content and are not reported.
 `unsupported_compression` (names ZSTD, LZ4, LZ4_RAW, BROTLI, LZO), `unsupported_encoding` (names
 ALP, unknown encodings and pairs the format does not define), `encrypted` (footer or column),
 `external_column_data`, `no_columns`, `invalid_text`, `invalid_value` (a time outside its day, an
-empty or over 512-bit decimal, a wide timestamp beyond about 317 million years),
+empty decimal, one over 512 bits or stored in over 512 bytes, a wide timestamp beyond about 317 million years),
 `checksum_mismatch`, and `truncated`, `wrong_magic`, `malformed_metadata`, `invalid_schema`,
 `malformed_page`, `corrupt_values`, `corrupt_compressed_data` for damage.
 
@@ -88,7 +88,8 @@ sizes that Snappy or deflate could not reach are refused before allocation.
     Four damaged files are rejected here although pyarrow reads them (a wrong total row count, a
     missing column metadata, a second dictionary page, contradictory page sizes), as are four with
     impossible times of day and two checksum mismatches, which pyarrow does not check by default.
-- What the corpus changed: zero repetition levels in V2 pages of flat columns, null pages in any
+- What the corpus changed: zero repetition levels in V2 pages of flat columns, V2 pages
+  whose row count was left at zero (parquet-go), null pages in any
   codec, and UTC times that crossed midnight (a Redshift export) are accepted.
 
 ## Known gaps

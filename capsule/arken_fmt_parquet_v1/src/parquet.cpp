@@ -339,7 +339,8 @@ private:
     }
     Bytes levelsV2(const Column& column, const ColumnChunk& chunk, const PageHeader& header, Bytes stored, std::size_t expected,
                    std::vector<std::uint8_t>& buffer, std::size_t count) {
-        if (header.rows != header.values) fail(Error::malformed_page, column, "has a page whose row count is wrong");
+        // A flat page has one row per value; parquet-go leaves the row count at zero.
+        if (header.rows != header.values && header.rows != 0) fail(Error::malformed_page, column, "has a page whose row count is wrong");
         if (header.definitionBytes < 0 || header.repetitionBytes < 0) fail(Error::malformed_page, column, "has a page with invalid level sizes");
         // Some writers store repetition levels for flat columns too; they can only be zero.
         const auto repetition = static_cast<std::size_t>(header.repetitionBytes);
@@ -436,16 +437,20 @@ DecodeResult Decode(std::span<const std::byte> source, const Options& options, c
         result.detail = std::move(text);
         return result;
     };
-    try {
-        DecodeResult result;
-        if (options.binary > Binary::base64) return failed(Error::invalid_options, std::string(ErrorMessage(Error::invalid_options)));
-        detail::Decoder(detail::Bytes(reinterpret_cast<const std::uint8_t*>(source.data()), source.size()), options, limits, result).run();
-        return result;
-    } catch (detail::Stop& stop) {
-        if (stop.detail.empty()) stop.detail = std::string(ErrorMessage(stop.error));
-        return failed(stop.error, std::move(stop.detail));
+    try { // the outer handler also covers building the message of a failure
+        try {
+            DecodeResult result;
+            if (options.binary > Binary::base64) return failed(Error::invalid_options, std::string(ErrorMessage(Error::invalid_options)));
+            detail::Decoder(detail::Bytes(reinterpret_cast<const std::uint8_t*>(source.data()), source.size()), options, limits, result).run();
+            return result;
+        } catch (detail::Stop& stop) {
+            if (stop.detail.empty()) stop.detail = std::string(ErrorMessage(stop.error));
+            return failed(stop.error, std::move(stop.detail));
+        }
     } catch (...) {
-        return failed(Error::allocation_failed, {});
+        DecodeResult result;
+        result.error = Error::allocation_failed; // no text: it could need memory
+        return result;
     }
 }
 

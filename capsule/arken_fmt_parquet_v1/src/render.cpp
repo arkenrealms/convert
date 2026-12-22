@@ -96,9 +96,12 @@ std::string Decimal(std::int64_t value, std::int64_t scale) {
     const auto magnitude = value < 0 ? ~static_cast<std::uint64_t>(value) + 1 : static_cast<std::uint64_t>(value);
     return Point(std::to_string(magnitude), value < 0, scale);
 }
-// Big-endian two's complement of any width; at most 64 significant bytes.
+// Big-endian two's complement; at most 64 significant bytes. The stored width is bounded as well: a
+// dictionary lets every row refer to one long sign-extended value, and each reference scans it.
+constexpr std::size_t maximumDecimalBytes = 512;
 std::string Decimal(Bytes value, std::int64_t scale, const std::string& label) {
     if (value.empty()) Raise(Error::invalid_value, "Column '" + label + "' holds a decimal value without any bytes.");
+    if (value.size() > maximumDecimalBytes) Raise(Error::invalid_value, "Column '" + label + "' holds a decimal value stored in more than 512 bytes.");
     const bool negative = value[0] & 0x80;
     const std::uint8_t sign = negative ? 0xff : 0;
     while (value.size() > 1 && value[0] == sign && ((value[1] & 0x80) != 0) == negative) value = value.subspan(1);

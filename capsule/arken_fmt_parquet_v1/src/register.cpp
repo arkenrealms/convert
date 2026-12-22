@@ -55,7 +55,10 @@ void arken_fmt_parquet_register(registry::Registry& target) {
         settings.binary = binary == "text" ? parquet::Binary::text : binary == "hex" ? parquet::Binary::hex
             : binary == "base64" ? parquet::Binary::base64 : parquet::Binary::automatic;
         auto decoded = parquet::Decode(source, settings, Bounded(limits));
-        if (!decoded) return registry::DecodeFailure(std::string(parquet::ErrorCode(decoded.error)), std::move(decoded.detail));
+        if (!decoded) {
+            if (decoded.detail.empty()) decoded.detail = std::string(parquet::ErrorMessage(decoded.error));
+            return registry::DecodeFailure(std::string(parquet::ErrorCode(decoded.error)), std::move(decoded.detail));
+        }
         registry::Decoded result;
         const auto& r = decoded.report;
         result.report = {{"rows", std::to_string(r.rows)}, {"columns", std::to_string(r.columns)}, {"row_groups", std::to_string(r.rowGroups)},
