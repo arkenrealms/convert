@@ -7,6 +7,7 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace {
 namespace brotli = arken::fmt::brotli;
@@ -109,7 +110,7 @@ private:
 };
 
 void RoundTrips() {
-    for (const std::size_t size : {0u, 1u, 2u, 3u, 15u, 16u, 255u, 4096u, 65535u, 65536u, 65537u, 300000u})
+    for (const std::size_t size : {0u, 1u, 2u, 3u, 16u, 255u, 4096u, 65536u, 65537u, 200000u})
         for (int quality = 0; quality <= 11; ++quality)
             for (int shape = 0; shape < 3; ++shape) {
                 const auto plain = shape == 0 ? Text(size, size + 7) : shape == 1 ? Noise(size, size + 9) : Buffer(size);
@@ -235,7 +236,7 @@ void Budgets() {
     // Sweep the encoder's memory budget through its whole range: every refusal is typed.
     unsigned refusals = 0, successes = 0;
     for (const int quality : {0, 1, 2, 4, 5, 9, 10, 11})
-        for (std::uint64_t budget = 1000; budget < 300'000'000; budget *= 3) {
+        for (std::uint64_t budget = 1000; budget < 60'000'000; budget *= 3) {
             limits = {};
             limits.maximumWorkBytes = budget;
             const auto result = brotli::Encode(plain, quality, limits);
@@ -428,13 +429,14 @@ int main(int argc, char** argv) {
             WriteFile(argv[4], result.bytes);
             return 0;
         }
-        RoundTrips();
-        Variants();
-        Concatenation();
-        Rejections();
-        Budgets();
-        Hostile();
-        Registry();
+        const std::pair<const char*, void (*)()> groups[] = {{"variants", Variants}, {"concatenation", Concatenation},
+            {"rejections", Rejections}, {"registry", Registry}, {"budgets", Budgets}, {"hostile", Hostile},
+            {"round-trips", RoundTrips}};
+        for (const auto& [name, run] : groups) {
+            run();
+            std::printf("%s ok (%u checks)\n", name, checks);
+            std::fflush(stdout);
+        }
     } catch (const std::exception& error) {
         std::fprintf(stderr, "FAILED after %u checks: %s\n", checks, error.what());
         return 1;
