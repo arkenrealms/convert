@@ -173,16 +173,16 @@ bool ParseHeader(Reader& reader, const Limits& limits, bool multipart, bool tile
     }
     constexpr std::uint32_t required = channels | compression | data | display;
     if ((seen & required) != required) Invalid("a required attribute is missing");
-    if (typeText.empty()) {
-        if (multipart) Invalid("a part has no type");
+    if (!multipart) {
+        // The version flags rule; early writers left contradicting type attributes behind.
         part.tiled = tiledFlag;
         part.deep = deepFlag;
-    } else if (typeText == "scanlineimage") part.tiled = !multipart && tiledFlag; // the version flag rules in single-part files
+    } else if (typeText.empty()) Invalid("a part has no type");
+    else if (typeText == "scanlineimage") part.tiled = false;
     else if (typeText == "tiledimage") part.tiled = true;
     else if (typeText == "deepscanline") part.deep = true;
     else if (typeText == "deeptile") part.deep = part.tiled = true;
     else Invalid("a part has an unknown type");
-    if (deepFlag && !multipart) part.deep = true;
 
     if (part.data.xMax < part.data.xMin || part.data.yMax < part.data.yMin) Invalid("the data window is empty");
     if (part.deep) {
