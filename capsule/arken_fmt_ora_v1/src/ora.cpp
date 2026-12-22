@@ -11,6 +11,8 @@ constexpr std::string_view mergedName = "mergedimage.png", stackName = "stack.xm
     mimetypeName = "mimetype", oraType = "image/openraster", kraType = "application/x-krita";
 constexpr std::string_view normalBlend = "svg:src-over";
 constexpr std::uint64_t maximumMimetypeBytes = 256;
+// All layers together. A few kilobytes of PNG can hold a 4 MiB profile that every layer inflates again.
+constexpr std::uint64_t maximumLayerProfileBytes = 64ull * 1024 * 1024;
 
 const std::string* Find(const std::vector<XmlAttribute>& attributes, std::string_view name) {
     for (const auto& attribute : attributes)
@@ -281,6 +283,9 @@ private:
         const auto size = PngSize("A layer image", png);
         CheckSize("A layer image", size.width, size.height, limits_);
         charge(std::uint64_t{size.width} * size.height);
+        const auto profile = ProfileBytes(png, profiles_);
+        if (profile > profiles_) Fail("limit_exceeded", "The colour profiles of the layers are larger in total than this conversion admits.");
+        profiles_ -= profile;
         const auto pixels = DecodePng("A layer image", std::move(png), limits_, result_.grayProfileApplied);
         result_.image.sourceBitsPerChannel = std::max(result_.image.sourceBitsPerChannel, pixels.sourceBitsPerChannel);
         const std::int64_t left = std::max(0, node.x), top = std::max(0, node.y);
@@ -316,7 +321,7 @@ private:
     const Stack& stack_;
     const Limits& limits_;
     DecodeResult& result_;
-    std::uint64_t canvas_, work_;
+    std::uint64_t canvas_, work_, profiles_ = maximumLayerProfileBytes;
     std::vector<std::vector<float>> buffers_;
 };
 
@@ -350,6 +355,8 @@ void ReadOra(Bytes bytes, const Limits& limits, bool layersOnly, DecodeResult& r
         }
     }
     // No flattened image, or one that is not a picture of the whole canvas.
+    if (result.mergedImageMismatch && !result.layers)
+        InvalidStack("The flattened image is not the size of the canvas and stack.xml has no layers to use instead.");
     result.source = Source::layers;
     Compositor(package, stack, limits, result).run();
     result.membersRead = package.membersRead();

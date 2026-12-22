@@ -48,17 +48,19 @@ any other stack; a decimal comma in `opacity` is accepted.
   duplicate names of a needed member, inconsistent headers, prefixed data (`zip_malformed`).
   An *empty* ZIP64 record in a local header is harmless and accepted: some Krita builds write one
   for every member.
-- `stack.xml` or `maindoc.xml` that is not well-formed UTF-8 XML, is UTF-16, or has a DOCTYPE with an
+- A `mergedimage.png` that is not the size of the canvas in an ORA without layers (`invalid_stack`).
+- `stack.xml` or `maindoc.xml` that is not well-formed XML (UTF-8 is assumed, not validated), is UTF-16, or has a DOCTYPE with an
   internal subset (`xml_*`); invalid sizes, offsets, opacity or visibility (`invalid_stack`).
-- PNG with a cICP chunk other than sRGB, or animated PNG (`unsupported_png`); gray ICC profiles
-  without a readable tone curve (`unsupported_colour_profile`).
+- PNG with a cICP chunk other than sRGB (also when a gray ICC profile is present), or animated PNG (`unsupported_png`); gray ICC profiles
+  without a readable tone curve (`unsupported_colour_profile`). A repeated colour chunk, or one with a
+  bad checksum, is `invalid_png`.
 
 ## Limits
 
 Defaults in `ora.hpp`: 64 MiB source, 32 Mi pixels and 8192 per side for the canvas and every image,
 160 MiB per member, 1 GiB inflated in total, 8 MiB XML, XML depth 128, 4096 layers and groups,
 512 MiB of compositor buffers (16 bytes per canvas pixel, one more canvas per nested translucent
-group), 256 Mi composited pixels. The registry lowers them with its own limits: the server's image
+group), 256 Mi composited pixels, 64 MiB of inflated ICC profiles over all layers. The registry lowers them with its own limits: the server's image
 family admits 8 MiB sources and 1 Mi pixels, which many real Krita files exceed.
 
 No options. No new third-party code: stb_image 2.30 (public domain/MIT, `stb-image-2.30-v1`) inflates.
@@ -92,3 +94,4 @@ No options. No new third-party code: stb_image 2.30 (public domain/MIT, `stb-ima
 2. KRA without a flattened image (needs a renderer for Krita's tiles and layer types).
 3. Pictures over 32 Mi pixels or 8192 per side; HDR PNG described by cICP.
 4. True ZIP64 packages.
+5. ICC conversion of 16-bit pictures works on the samples already rounded to 8 bits.

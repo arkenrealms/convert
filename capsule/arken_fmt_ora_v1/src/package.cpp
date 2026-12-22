@@ -10,20 +10,6 @@ constexpr std::uint32_t encryptedFlags = 0x0001 | 0x0040 | 0x2000, patchedFlag =
 constexpr std::uint32_t aesMethod = 99, stored = 0, deflated = 8;
 constexpr std::uint32_t aesExtra = 0x9901, zip64Marker = 0xffffffffu;
 
-std::uint32_t Crc32(Bytes bytes) noexcept {
-    static constexpr auto table = [] {
-        std::array<std::uint32_t, 256> values{};
-        for (std::uint32_t i = 0; i < 256; ++i) {
-            auto c = i;
-            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xedb88320u ^ (c >> 1) : c >> 1;
-            values[i] = c;
-        }
-        return values;
-    }();
-    auto c = 0xffffffffu;
-    for (const auto b : bytes) c = table[(c ^ std::to_integer<std::uint32_t>(b)) & 0xff] ^ (c >> 8);
-    return ~c;
-}
 std::string_view Text(Bytes bytes, std::uint64_t at, std::uint64_t size) {
     return {reinterpret_cast<const char*>(bytes.data()) + at, static_cast<std::size_t>(size)};
 }
@@ -42,6 +28,21 @@ void CheckExtra(Bytes extra) {
         p += 4 + std::size_t{size};
     }
 }
+}
+
+std::uint32_t Crc32(Bytes bytes) noexcept {
+    static constexpr auto table = [] {
+        std::array<std::uint32_t, 256> values{};
+        for (std::uint32_t i = 0; i < 256; ++i) {
+            auto c = i;
+            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xedb88320u ^ (c >> 1) : c >> 1;
+            values[i] = c;
+        }
+        return values;
+    }();
+    auto c = 0xffffffffu;
+    for (const auto b : bytes) c = table[(c ^ std::to_integer<std::uint32_t>(b)) & 0xff] ^ (c >> 8);
+    return ~c;
 }
 
 Package::Package(Bytes bytes, const Limits& limits) : bytes_(bytes), budget_(limits.maximumInflatedBytes) {
@@ -68,7 +69,6 @@ Package::Package(Bytes bytes, const Limits& limits) : bytes_(bytes), budget_(lim
     if (centralOffset_ + centralSize != end) Malformed("The ZIP directory does not match its end record.");
     if (std::uint64_t{entries} * 46 > centralSize) Malformed("The ZIP directory is too small for its member count.");
     entries_.reserve(entries);
-    index_.reserve(entries);
     auto p = centralOffset_;
     for (std::uint32_t i = 0; i < entries; ++i) {
         if (end - p < 46 || U32(bytes, p) != centralSignature) Malformed("The ZIP directory is damaged.");

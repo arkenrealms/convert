@@ -1,6 +1,6 @@
 #pragma once
 #include "arken_fmt_ora_v1/ora.hpp"
-#include <unordered_map>
+#include <map>
 
 namespace arken::fmt::ora::detail {
 using Bytes = std::span<const std::byte>;
@@ -18,6 +18,8 @@ inline bool Range(Bytes b, std::uint64_t at, std::uint64_t size) { return at <= 
 [[nodiscard]] bool InflateExact(Bytes input, std::size_t expected, std::vector<std::byte>& output);
 // Raw deflate of unknown size up to `maximum`; trailing input is ignored.
 [[nodiscard]] bool InflateUpTo(Bytes input, std::size_t maximum, std::vector<std::byte>& output);
+
+[[nodiscard]] std::uint32_t Crc32(Bytes) noexcept; // package.cpp
 
 // package.cpp. Central-directory-driven ZIP reader. Members are located, never trusted: a member
 // is validated against its local header, inflated within bounds and CRC-checked when it is read.
@@ -39,7 +41,7 @@ private:
     std::uint64_t centralOffset_ = 0, budget_;
     std::uint32_t read_ = 0;
     std::vector<Entry> entries_;
-    std::unordered_map<std::string_view, std::size_t> index_;
+    std::map<std::string_view, std::size_t> index_; // ordered: names are hostile and std::hash is predictable
 };
 
 // xml.cpp. Bounded, iterative XML 1.0 event reader (UTF-8). A DOCTYPE is skipped only when it
@@ -62,4 +64,6 @@ struct PreparedPng {
     std::optional<std::vector<std::uint8_t>> toneCurve; // 256 entries: stored gray to sRGB gray
 };
 [[nodiscard]] PreparedPng PreparePng(std::vector<std::byte> png);
+// Inflated size of the embedded ICC profile (0 without one); above `maximum` when it does not fit.
+[[nodiscard]] std::uint64_t ProfileBytes(Bytes png, std::uint64_t maximum);
 } // namespace arken::fmt::ora::detail
