@@ -198,6 +198,12 @@ void Xml() {
     Is("<data>AAECAw</data>", "B00010203\n");
     Is("<data>AAECAwQ=</data>", "B0001020304\n");
     Is("<data/>", "B\n");
+    Is("<data>AAECAwQ==</data>", "B0001020304\n");
+    Is("<data>AAEC==</data>", "B000102\n");
+    for (const auto* odd : {"AA", "AA=", "AAA", "AAA==", "AAAA=", "AAAA=="})
+        Check(Read(Wrap("<data>" + std::string(odd) + "</data>")).statistics.paddingRepaired == 1, "padding repair not counted");
+    for (const auto* even : {"", "AA==", "AAA=", "AAAA"})
+        Check(Read(Wrap("<data>" + std::string(even) + "</data>")).statistics.paddingRepaired == 0, "padding repair miscounted");
     Is("<array/>", "[0\n");
     Is("<array> <!-- c --> <true/><array><false/></array></array>", "[2\nT\n[1\nF\n");
     Is("<dict><key>b</key><true/><key>a</key><dict/></dict>", "{2\nK62\nT\nK61\n{0\n");
@@ -265,7 +271,7 @@ void Xml() {
         Fails(Wrap("<date>" + std::string(bad) + "</date>"), Error::invalid_date);
     Fails(Wrap("<date>0000-01-01T00:00:00+00:01</date>"), Error::date_range);
     Fails(Wrap("<date>9999-12-31T23:59:59-00:01</date>"), Error::date_range);
-    for (const auto* bad : {"A", "AAAAA", "A===", "AA=", "AAA==", "AA==AA==", "AA-_", "====", "AAAA="})
+    for (const auto* bad : {"A", "AAAAA", "A===", "A=", "AA==AA==", "AA-_", "====", "AA=A"})
         Fails(Wrap("<data>" + std::string(bad) + "</data>"), Error::invalid_base64);
 
     const auto located = Read("<plist>\n<dict>\n\xc3\xa9");
@@ -298,7 +304,19 @@ void Encodings() {
     Fails("<?xml version=\"1.0\" encoding=\"us-ascii\"?><plist><string>\xc3\xa9</string></plist>", Error::invalid_text);
     Fails("<?xml version=\"1.0\" encoding=\"Shift_JIS\"?><plist><true/></plist>", Error::unsupported_encoding);
     Fails("<?xml version=\"1.0\" encoding=\"UTF-16\"?><plist><true/></plist>", Error::unsupported_encoding);
-    Fails("<\0\0\0p\0\0\0"sv, Error::unsupported_encoding);
+    std::u32string wider = U"<plist><string>caf\u00e9 \U0001F600</string></plist>";
+    for (const bool big : {false, true})
+        for (const bool mark : {false, true}) {
+            std::string bytes;
+            for (const auto c : (mark ? U"\ufeff" : U"") + wider)
+                for (int i = 0; i < 4; ++i) bytes += static_cast<char>((c >> (big ? 24 - i * 8 : i * 8)) & 0xff);
+            const auto read = Read(bytes);
+            Check(Dump(read.value) == expected && read.statistics.encoding == (big ? "utf-32be" : "utf-32le"), "UTF-32 text");
+            Check(plist::Sniff(Raw(bytes)), "UTF-32 was not detected");
+            Check(Read(std::string_view(bytes).substr(0, bytes.size() - 1)).error == Error::truncated, "UTF-32 length");
+        }
+    Fails("<\0\0\0\0\0\x11\0"sv, Error::invalid_text);
+    Fails("<\0\0\0\0\xd8\0\0"sv, Error::invalid_text);
 }
 
 std::string Real(double v) { return Big(std::bit_cast<std::uint64_t>(v), 8); }
@@ -328,6 +346,8 @@ void Binary() {
     BinaryIs(Build({"\x62\x00\xe9\x20\xac"s.substr(0, 5)}), "Sc3a9e282ac\n");
     BinaryIs(Build({"\x62\xd8\x3d\xde\x00"s.substr(0, 5)}), "Sf09f9880\n");
     BinaryIs(Build({"\x72\xc3\xa9"}), "Sc3a9\n");
+    BinaryIs(Build({"\x52\xc3\xa9"}), "Sc3a9\n");
+    Check(Read(Build({"\x52\xc3\xa9"})).statistics.mislabelledStrings == 1, "UTF-8 behind the ASCII marker not counted");
     BinaryIs(Build({"\x80\x07"}), "{1\nK434624554944\nI7\n");
     BinaryIs(Build({"\x87" + Big(UINT64_MAX, 8)}), "{1\nK434624554944\nI18446744073709551615\n");
     BinaryIs(Build({"\x8f" + Big(0, 8) + Big(9, 8)}), "{1\nK434624554944\nI9\n");
@@ -448,6 +468,11 @@ void Writing() {
         "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
         "<plist version=\"1.0\">\n<dict>\n\t<key>z&lt;</key>\n\t<array>\n\t\t<data>\n\t\tAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n"
         "\t\tAAAAAAA=\n\t\t</data>\n\t\t<real>1e+16</real>\n\t</array>\n\t<key>y</key>\n\t<dict/>\n</dict>\n</plist>\n", "XML layout is wrong");
+    for (const auto& [number, text] : {std::pair(100000.0, "100000.0"), std::pair(0.0001, "0.0001"), std::pair(0.00001, "1e-05"),
+             std::pair(-0.0, "-0.0"), std::pair(9007199254740992.0, "9007199254740992.0"), std::pair(1e16, "1e+16"), std::pair(-1.5e300, "-1.5e+300"),
+             std::pair(std::numeric_limits<double>::infinity(), "+infinity"), std::pair(-0.00012345678901234567, "-0.00012345678901234567")})
+        Check(Text(Put(Value::Real(number), Flavour::xml).bytes).find("<real>" + std::string(text) + "</real>") != std::string::npos,
+            std::string("real layout: ") + text);
     plist::WriteOptions options;
     options.sortKeys = true;
     Check(Dump(plist::Read(plist::Write(nested, options).bytes).value).starts_with("{2\nK79\n{0\nK7a3c\n"), "keys not sorted");
