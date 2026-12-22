@@ -496,9 +496,23 @@ std::string Canonical(const Value& v) {
     options.sortKeys = true;
     return Written(v, options);
 }
+// AddressSanitizer keeps the stack frames a throw skips and searches them on later calls, so a
+// debug build of the full sweeps outlasts the CTest timeout; there they are a tenth as long.
+#if defined(__SANITIZE_ADDRESS__)
+#define ARKEN_TOML_SHORT_SWEEPS 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define ARKEN_TOML_SHORT_SWEEPS 1
+#endif
+#endif
+#ifdef ARKEN_TOML_SHORT_SWEEPS
+constexpr int sweepDivisor = 10;
+#else
+constexpr int sweepDivisor = 1;
+#endif
 void Sweeps(const std::string& source) {
     Random random{0x9e3779b97f4a7c15ull};
-    for (int i = 0; i < 20'000; ++i) {
+    for (int i = 0; i < 20'000 / sweepDivisor; ++i) {
         auto v = Value::Object();
         for (auto n = random.below(5); n; --n) v.object.push_back({"k" + std::to_string(n), Generated(random, 4)});
         toml::WriteOptions options;
@@ -519,7 +533,7 @@ void Sweeps(const std::string& source) {
     Check(accepted < source.size(), "every truncation accepted");
     std::size_t survivors = 0;
     static constexpr std::string_view alphabet = "\"'\\[]{}=.,#\n\r\t -_+:0123456789abxouUeTZ\x80\xff";
-    for (int i = 0; i < 100'000; ++i) {
+    for (int i = 0; i < 100'000 / sweepDivisor; ++i) {
         auto mutated = source;
         for (auto n = 1 + random.below(4); n; --n) {
             const auto at = random.below(mutated.size());
