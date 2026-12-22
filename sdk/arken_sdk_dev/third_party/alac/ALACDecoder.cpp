@@ -252,7 +252,7 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 
 				chanBits = mConfig.bitDepth - (bytesShifted * 8);
 				
-				RequireAction( bytesShifted == 0 || (escapeFlag == 0 && mConfig.bitDepth >= 24), status = kALAC_ParamError; goto Exit; );
+				RequireAction( bytesShifted == 0 || (escapeFlag == 0 && shift < mConfig.bitDepth), status = kALAC_ParamError; goto Exit; );
 
 				// check for partial frame to override requested numSamples
 				numSamples = fullSamples;
@@ -261,7 +261,7 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 					numSamples  = BitBufferRead( bits, 16 ) << 16;
 					numSamples |= BitBufferRead( bits, 16 );
 				}
-				RequireAction( numSamples > 0 && numSamples <= fullSamples, status = kALAC_ParamError; goto Exit; );
+				RequireAction( numSamples <= fullSamples, status = kALAC_ParamError; goto Exit; );
 				RequireAction( channelIndex == 0 || numSamples == *outNumSamples, status = kALAC_ParamError; goto Exit; );
 
 				if ( escapeFlag == 0 )
@@ -345,6 +345,13 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 
 					for ( i = 0; i < numSamples; i++ )
 						mShiftBuffer[i] = (uint16_t) BitBufferRead( &shiftBits, (uint8_t) shift );
+
+					// the 16- and 20-bit output code knows no shift, although the format allows it
+					if ( mConfig.bitDepth < 24 )
+					{
+						for ( i = 0; i < numSamples; i++ )
+							mMixBufferU[i] = (mMixBufferU[i] << shift) | mShiftBuffer[i];
+					}
 				}
 
 				// convert 32-bit integers into output buffer
@@ -408,7 +415,7 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 
 				chanBits = mConfig.bitDepth - (bytesShifted * 8) + 1;
 				
-				RequireAction( bytesShifted == 0 || (escapeFlag == 0 && mConfig.bitDepth >= 24), status = kALAC_ParamError; goto Exit; );
+				RequireAction( bytesShifted == 0 || (escapeFlag == 0 && shift < mConfig.bitDepth), status = kALAC_ParamError; goto Exit; );
 				RequireAction( escapeFlag != 0 || chanBits <= 32, status = kALAC_ParamError; goto Exit; );
 
 				// check for partial frame length to override requested numSamples
@@ -418,7 +425,7 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 					numSamples  = BitBufferRead( bits, 16 ) << 16;
 					numSamples |= BitBufferRead( bits, 16 );
 				}
-				RequireAction( numSamples > 0 && numSamples <= fullSamples, status = kALAC_ParamError; goto Exit; );
+				RequireAction( numSamples <= fullSamples, status = kALAC_ParamError; goto Exit; );
 				RequireAction( channelIndex == 0 || numSamples == *outNumSamples, status = kALAC_ParamError; goto Exit; );
 
 				if ( escapeFlag == 0 )
@@ -539,6 +546,24 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 					{
 						mShiftBuffer[i + 0] = (uint16_t) BitBufferRead( &shiftBits, (uint8_t) shift );
 						mShiftBuffer[i + 1] = (uint16_t) BitBufferRead( &shiftBits, (uint8_t) shift );
+					}
+
+					// un-mix here and append the shifted bits, so that the output code only interleaves
+					if ( mConfig.bitDepth < 24 )
+					{
+						for ( i = 0; i < numSamples; i++ )
+						{
+							int32_t		l = mMixBufferU[i], r = mMixBufferV[i];
+
+							if ( mixRes != 0 )
+							{
+								l = l + r - ((mixRes * r) >> mixBits);
+								r = l - r;
+							}
+							mMixBufferU[i] = (l << shift) | mShiftBuffer[2 * i + 0];
+							mMixBufferV[i] = (r << shift) | mShiftBuffer[2 * i + 1];
+						}
+						mixBits = mixRes = 0;
 					}
 				}
 

@@ -14,7 +14,7 @@
     "root": "sdk",
     "path": "third_party/alac",
     "commit": "c38887c5c5e64a4b31108733bd79ca9b2496d987",
-    "treeSha256": "936fab11b62479e9ab497295eadef1a8efb98e42f7dd4fc4850dada4d22ef59b",
+    "treeSha256": "1c512c1ede022baf761330e0ca6dab15e0e08d96f44e89e33308cb3b7774088c",
     "files": [
       {
         "path": "ALACAudioTypes.h",
@@ -30,7 +30,7 @@
       },
       {
         "path": "ALACDecoder.cpp",
-        "sha256": "f49ee0047b39a02539bbf581f44310bfba87297e0d10ca3b1f49533f0947163f"
+        "sha256": "6ba6648bbf7e8f1d95667fe41cc7d8e46f875dd98b7ccfe707051e61fac9a7eb"
       },
       {
         "path": "ALACDecoder.h",
@@ -46,7 +46,7 @@
       },
       {
         "path": "ARKEN_CHANGES.md",
-        "sha256": "59dbd4b13dc188cca084b508da6d5953869e7c1d26380f2658a26537d7896220"
+        "sha256": "d03d740b451151027fdbffabf257e9b29d297b50cc6d5ae9f0345967e07745db"
       },
       {
         "path": "EndianPortable.c",

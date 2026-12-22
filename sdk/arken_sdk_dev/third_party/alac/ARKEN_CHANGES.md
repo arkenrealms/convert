@@ -6,13 +6,14 @@ releases. Left out: `codec/makefile`, `codec/APPLE_LICENSE.txt` (an older licenc
 source file and the repository LICENSE say Apache-2.0) and `convert-utility/`.
 
 Files not listed below are byte-identical to upstream. The listed files carry a "Modified" notice
-after their licence header. The samples decoded from valid streams are unchanged, and so
-is the bitstream written, except for the 32-bit pairs named below.
+after their licence header. The samples decoded from valid streams are unchanged except for
+shifted 16- and 20-bit packets, and the bitstream written is unchanged except for 32-bit pairs; both
+are described below.
 
 | File | Change |
 | --- | --- |
 | `ALACBitUtilities.h/.c` | Reads past the end return zero bits, writes past the end are dropped, and both set `BitBuffer::overrun`. Upstream left bounds checks to the caller, and the callers had none. |
-| `ALACDecoder.cpp` | The configuration (frame length, bit depth, Rice limit), partial-frame sample counts, shift-off flags and mix shift are validated; predictor buffers hold 32 extra items because the predictor touches up to 31 samples of a shorter packet; a packet is valid only when every channel and the end element were read (upstream filled missing channels with silence). |
+| `ALACDecoder.cpp` | The configuration (frame length, bit depth, Rice limit), partial-frame sample counts, shift-off flags and mix shift are validated; predictor buffers hold 32 extra items because the predictor touches up to 31 samples of a shorter packet; a packet is valid only when every channel and the end element were read (upstream filled missing channels with silence); shifted-off bytes are applied to 16- and 20-bit audio too (upstream dropped them; FFmpeg applies them). |
 | `ag_dec.c` | Every bit load is bounded by the packet; the remaining size is computed from the current position (upstream used the whole packet size); shift counts stay in range. |
 | `dp_dec.c` | A zero `denshift` no longer shifts by -1. |
 | `ag_enc.c` | Byte-wise stores instead of unaligned 32-bit pointers; the output size is checked in the loop. |
