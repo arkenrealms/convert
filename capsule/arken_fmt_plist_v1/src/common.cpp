@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "arken_file_conversion_v1/number_text.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -207,7 +208,7 @@ double ToDouble(const Instant& instant) noexcept {
     std::uint32_t scale = 100'000'000;
     for (int i = 0; i < 9; ++i, scale /= 10) *at++ = static_cast<char>('0' + fraction / scale % 10);
     double value = 0;
-    std::from_chars(text, at, value);
+    arken::number_text::FromChars(text, at, value);
     return negative ? -value : value;
 }
 
