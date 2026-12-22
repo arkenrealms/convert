@@ -27,3 +27,11 @@ if(NOT arken_document_text_documents_added)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/text_documents.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/pptx.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/odf_text.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/epub.cpp")
 endif()
+# Document kit (kit.hpp): public ZIP/deflate/XML helpers and the deterministic
+# ZIP writer for format capsules. Added once per build.
+get_property(arken_document_kit_added GLOBAL PROPERTY ARKEN_DOCUMENT_EXTRACTION_KIT)
+if(NOT arken_document_kit_added)
+    set_property(GLOBAL PROPERTY ARKEN_DOCUMENT_EXTRACTION_KIT TRUE)
+    target_sources(arken_document_extraction_v1 PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/kit.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/kit_deflate.cpp")
+endif()
